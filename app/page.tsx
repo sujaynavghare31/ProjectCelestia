@@ -22,6 +22,7 @@ import {
   Menu,
   Moon,
   Orbit,
+  RotateCcw,
   PanelTop,
   Sparkles,
   Sun,
@@ -40,7 +41,7 @@ import type { CelestialLanguage } from "@/lib/kundali-types";
 import { useKundaliStore } from "@/lib/kundali-store";
 import { TABLES, chaldeanSum, computeProfile, digitSum, kuaOf, masterReduce, pythSum, reduce, relationLabel } from "@/lib/numerology";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
-import { isLocalClerkFallback } from "@/lib/clerk-config";
+import { isLocalClerkFallback, isLocalMode } from "@/lib/clerk-config";
 import CelestiaLoader from "@/components/ui/CelestiaLoader";
 
 const gridNumbers = [4, 9, 2, 3, 5, 7, 8, 1, 6];
@@ -81,19 +82,21 @@ const arrowCoordinates: Record<number, [number, number]> = {
 };
 
 const navigationItems = [
-  { id: "panchang", label: "Panchang", icon: CalendarDays },
+  { id: "panchang", label: "Panchang & Muhurat", icon: CalendarDays },
   { id: "kundali", label: "Kundali", icon: Compass },
   { id: "numerology", label: "Numerology", icon: Sparkles },
   { id: "jamakkol", label: "Jamakkol", icon: Orbit },
   { id: "match", label: "Match Making", icon: Heart },
+  { id: "returns", label: "Returns", icon: RotateCcw },
   { id: "about", label: "About", icon: Info },
 ] as const;
 const mobileNavigationItems = [
-  { id: "panchang", label: "Panchang", icon: CalendarDays },
+  { id: "panchang", label: "Panchang & Muhurat", icon: CalendarDays },
   { id: "kundali", label: "Kundali", icon: Compass },
   { id: "numerology", label: "Numerology", icon: Sparkles },
   { id: "jamakkol", label: "Jamakkol", icon: Orbit },
   { id: "match", label: "Match Making", icon: Heart },
+  { id: "returns", label: "Returns", icon: RotateCcw },
 ] as const;
 
 function NumerologyTabLoading() {
@@ -102,7 +105,7 @@ function NumerologyTabLoading() {
   );
 }
 
-const PanchangDashboard = dynamic(() => import("@/components/panchang/PanchangDashboard"), {
+const PanchangAndMuhurat = dynamic(() => import("@/components/panchang/PanchangAndMuhurat"), {
   loading: () => <CelestiaLoader label="Loading Panchang…" sublabel="Preparing today's calendar and insights…" tone="dashboard" />,
 });
 const About = dynamic(() => import("@/components/About"), {
@@ -116,6 +119,10 @@ const EnterpriseCommerceTab = dynamic(() => import("@/components/numerology/Ente
 const SynergyBondsTab = dynamic(() => import("@/components/numerology/SynergyBondsTab"), { loading: NumerologyTabLoading });
 const NumerologyWorkbench = dynamic(() => import("@/components/numerology/NumerologyWorkbench"), {
   loading: NumerologyTabLoading,
+});
+const ReturnsTab = dynamic(() => import("@/components/returns/ReturnsTab"), {
+  ssr: false,
+  loading: () => <CelestiaLoader label="Opening returns…" sublabel="Preparing Tithi Pravesh, Tajik and solar return…" tone="dashboard" />,
 });
 const MatchTab = dynamic(() => import("@/components/match/MatchTab"), {
   ssr: false,
@@ -432,7 +439,7 @@ function HomeContent({ isSignedIn }: { isSignedIn: boolean }) {
               <span>Load chart</span>
             </Link>
             {isSignedIn ? (
-              <UserButton />
+              isLocalMode ? <span title="Running on this computer — no sign-in needed" className="inline-flex h-9 items-center whitespace-nowrap rounded-xl bg-emerald-50 px-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Local</span> : <UserButton />
             ) : (
               <Link href="/login" prefetch={true} className="inline-flex h-9 items-center whitespace-nowrap rounded-xl px-2 text-xs font-semibold text-slate-700 transition hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:text-slate-200 dark:hover:bg-slate-800">
                 Sign in
@@ -455,7 +462,7 @@ function HomeContent({ isSignedIn }: { isSignedIn: boolean }) {
               <span>Load</span>
             </Link>
             {isSignedIn ? (
-              <UserButton />
+              isLocalMode ? <span title="Running on this computer — no sign-in needed" className="inline-flex h-9 items-center whitespace-nowrap rounded-xl bg-emerald-50 px-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Local</span> : <UserButton />
             ) : (
               <Link href="/login" prefetch={true} className="inline-flex h-9 items-center justify-center rounded-xl px-2 text-xs font-semibold text-slate-700 transition hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:text-slate-200 dark:hover:bg-slate-800">
                 Sign in
@@ -568,10 +575,11 @@ function HomeContent({ isSignedIn }: { isSignedIn: boolean }) {
               className="min-w-0 max-w-full overflow-x-clip"
             >
               <TabsList aria-label="Dashboard sections" className="hidden">
-                <TabsTrigger value="panchang"><CalendarDays className="size-3.5" /> Panchang</TabsTrigger>
+                <TabsTrigger value="panchang"><CalendarDays className="size-3.5" /> Panchang &amp; Muhurat</TabsTrigger>
                 <TabsTrigger value="kundali"><Compass className="size-3.5" /> Kundali &amp; Charts</TabsTrigger>
                 <TabsTrigger value="numerology"><Sparkles className="size-3.5" /> Numerology</TabsTrigger>
                 <TabsTrigger value="match"><Heart className="size-3.5" /> Match Making</TabsTrigger>
+                <TabsTrigger value="returns"><RotateCcw className="size-3.5" /> Returns</TabsTrigger>
                 <TabsTrigger value="about"><Info className="size-3.5" /> About</TabsTrigger>
               </TabsList>
 
@@ -853,8 +861,9 @@ function HomeContent({ isSignedIn }: { isSignedIn: boolean }) {
               </TabsContent>
 
               <TabsContent value="kundali" className="mt-3 focus-visible:outline-none"><KundaliDashboard navigationRequest={dashboardNavigationRequest} isSignedIn={isSignedIn} /></TabsContent>
-              <TabsContent value="panchang" className="mt-6 focus-visible:outline-none"><PanchangDashboard /></TabsContent>
+              <TabsContent value="panchang" className="mt-6 focus-visible:outline-none"><PanchangAndMuhurat /></TabsContent>
               <TabsContent value="match" className="mt-3 focus-visible:outline-none"><MatchTab /></TabsContent>
+              <TabsContent value="returns" className="mt-3 focus-visible:outline-none">{activeTab === "returns" && <ReturnsTab />}</TabsContent>
               <TabsContent value="about" className="mt-0 focus-visible:outline-none"><About /></TabsContent>
             </Tabs>
           </div>
@@ -875,5 +884,5 @@ function ClerkHome() {
 }
 
 export default function Home() {
-  return isLocalClerkFallback ? <HomeContent isSignedIn={false} /> : <ClerkHome />;
+  return isLocalClerkFallback ? <HomeContent isSignedIn={isLocalMode} /> : <ClerkHome />;
 }

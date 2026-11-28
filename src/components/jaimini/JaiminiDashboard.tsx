@@ -12,6 +12,7 @@ import type { AspectReport } from "@/src/lib/jaimini/aspects";
 import { asOfTimestamp, dateInTimezone, parseLocalMs } from "@/src/lib/jaimini/time";
 import { timeMinutes } from "@/src/lib/jaimini/specialLagnas";
 import { timeUpagrahaMoments } from "@/src/lib/jaimini/upagrahas";
+import { charaKarakas, grahaArudhas } from "@/src/lib/jaimini/jhoraExtras";
 import EphemerisLoader from "@/components/dashboard-tabs/ephemeris-loader";
 
 type JaiminiRendererProps = {
@@ -43,11 +44,13 @@ const SECTION_TABS = [
   ["dashas", "Dashas"], ["arudha", "Arudha"], ["karakamsha", "Karakamsha"],
   ["lagnas", "Special Lagnas"], ["upagrahas", "Upagrahas"], ["yogas", "Yogas"],
   ["argala", "Argala"], ["strength", "Strength"], ["aspects", "Aspects"],
-  ["karakas", "Karakas"], ["dispositors", "Dispositors"], ["sutras", "Sutras"],
+  ["karakas", "Karakas"], ["jhora", "Additional info"], ["sutras", "Sutras"],
 ] as const;
 
 type SolarEvents = { sunrise: string; sunset: string; nextSunrise: string };
 type SolarContext = {
+  /** Birth profile the sunrise data was calculated for (stale data is ignored). */
+  key: string;
   sunriseMs: number;
   sunsetMs: number;
   nextSunriseMs: number;
@@ -118,14 +121,15 @@ function localDateTime(ms: number, timezone: string) {
 
 async function fetchSolarEvents(date: string, profile: BirthProfile): Promise<SolarEvents> {
   const response = await fetch(`/api/panchang?date=${encodeURIComponent(date)}&lat=${profile.lat}&lng=${profile.lng}`);
-  const payload = await response.json() as { solarEvents?: Partial<SolarEvents>; error?: string };
+  const payload = await response.json() as { solarEvents?: Partial<SolarEvents> & { hinduSunrise?: string | null; hinduSunset?: string | null; hinduNextSunrise?: string | null }; error?: string };
   if (!response.ok || !payload.solarEvents?.sunrise || !payload.solarEvents.sunset || !payload.solarEvents.nextSunrise) {
     throw new Error(payload.error ?? `Sunrise and sunset could not be calculated for ${date}.`);
   }
   return {
-    sunrise: payload.solarEvents.sunrise,
-    sunset: payload.solarEvents.sunset,
-    nextSunrise: payload.solarEvents.nextSunrise,
+    // Jagannatha Hora uses the Hindu sunrise (centre of the disc, no refraction) when available.
+    sunrise: payload.solarEvents.hinduSunrise ?? payload.solarEvents.sunrise,
+    sunset: payload.solarEvents.hinduSunset ?? payload.solarEvents.sunset,
+    nextSunrise: payload.solarEvents.hinduNextSunrise ?? payload.solarEvents.nextSunrise,
   };
 }
 
@@ -298,9 +302,11 @@ export default function JaiminiDashboard({
   asOfDate,
 }: Props) {
   const [scheme, setScheme] = useState<7 | 8>(7);
-  const [asOf, setAsOf] = useState(asOfDate ?? dateInTimezone(Date.now(), profile.timezone));
+  const [asOf] = useState(asOfDate ?? dateInTimezone(Date.now(), profile.timezone));
   const [dashaKey, setDashaKey] = useState("charaKnRao");
   const [presentOnly, setPresentOnly] = useState(true);
+  const [lagnaFocus, setLagnaFocus] = useState("Lagna");
+  const [kkVarga, setKkVarga] = useState<1 | 9>(9);
   const [solarContext, setSolarContext] = useState<SolarContext | null>(null);
   const [solarLoading, setSolarLoading] = useState(false);
   const [solarError, setSolarError] = useState("");
@@ -308,11 +314,10 @@ export default function JaiminiDashboard({
   const [activeSection, setActiveSection] = useState("dashas");
   const [activeTabNode, setActiveTabNode] = useState<HTMLButtonElement | null>(null);
   const tabBarRef = useRef<HTMLElement | null>(null);
-  const navigationIntent = useRef<string | null>(null);
-  const navigationResetTimeout = useRef<number | null>(null);
   const deepLinkHandled = useRef(false);
   const asOfMs = useMemo(() => asOfTimestamp(asOf, profile.timezone), [asOf, profile.timezone]);
 
+  const solarKey = JSON.stringify([profile.date, profile.time, profile.timezone, profile.lat, profile.lng, data?.calculatedAt ?? ""]);
   useEffect(() => {
     if (!profile.date || chartMode === "transit" || !data) {
       setSolarContext(null);
@@ -358,7 +363,7 @@ export default function JaiminiDashboard({
         (byMoment.get(momentMs) ?? samples[index]).ascendant.longitude,
       ]));
       if (active) {
-        setSolarContext({ sunriseMs, sunsetMs, nextSunriseMs, weekday, sunriseSunLongitude: sunriseSun.longitude, ascendants });
+        setSolarContext({ key: solarKey, sunriseMs, sunsetMs, nextSunriseMs, weekday, sunriseSunLongitude: sunriseSun.longitude, ascendants });
       }
     })().catch((loadError: unknown) => {
       if (active) setSolarError(loadError instanceof Error ? loadError.message : "Sunrise-based Jaimini positions could not be calculated.");
@@ -369,7 +374,8 @@ export default function JaiminiDashboard({
   }, [data, profile, chartMode, solarRetry]);
 
   const result = useMemo(() => {
-    if (!data || chartMode === "transit" || loading || !solarContext) return null;
+    if (!data || chartMode === "transit" || loading || !solarContext || solarContext.key !== solarKey) return null;
+    try {
     const planetNames = PLANET_NAMES;
     const planets = planetNames.map((name) => data.planets.find((p) => p.name === name)?.longitude ?? 0) as number[];
     if (data.planets.some((p) => p.name === "Rahu") && !data.planets.some((p) => p.name === "Ketu")) {
@@ -400,31 +406,11 @@ export default function JaiminiDashboard({
         return longitude;
       },
     });
-  }, [data, profile, scheme, asOfMs, solarContext, chartMode, loading]);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (!visible) return;
-      const nextSection = visible.target.id.replace("jaimini-", "");
-      if (navigationIntent.current && navigationIntent.current !== nextSection) return;
-      if (navigationIntent.current === nextSection) {
-        navigationIntent.current = null;
-        if (navigationResetTimeout.current !== null) {
-          window.clearTimeout(navigationResetTimeout.current);
-          navigationResetTimeout.current = null;
-        }
-      }
-      setActiveSection(nextSection);
-    }, { rootMargin: "-20% 0px -60% 0px", threshold: 0 });
-    const sections = SECTION_TABS
-      .map(([id]) => document.getElementById(`jaimini-${id}`))
-      .filter((section): section is HTMLElement => section !== null);
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
-  }, [result]);
+    } catch (calculationError) {
+      console.error("[jaimini] calculation failed", calculationError);
+      return null;
+    }
+  }, [data, profile, scheme, asOfMs, solarContext, chartMode, loading, solarKey]);
 
   useEffect(() => {
     const tabBar = tabBarRef.current;
@@ -438,9 +424,6 @@ export default function JaiminiDashboard({
     }
   }, [activeTabNode]);
 
-  useEffect(() => () => {
-    if (navigationResetTimeout.current !== null) window.clearTimeout(navigationResetTimeout.current);
-  }, []);
 
   useEffect(() => {
     if (!result || deepLinkHandled.current) return;
@@ -451,20 +434,9 @@ export default function JaiminiDashboard({
   }, [result]);
 
   function jumpToSection(id: string) {
-    const section = document.getElementById(`jaimini-${id}`);
-    if (!section) return;
-    navigationIntent.current = id;
-    if (navigationResetTimeout.current !== null) window.clearTimeout(navigationResetTimeout.current);
-    navigationResetTimeout.current = window.setTimeout(() => {
-      navigationIntent.current = null;
-      navigationResetTimeout.current = null;
-    }, 1800);
     setActiveSection(id);
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${id}`);
-    requestAnimationFrame(() => {
-      section.scrollIntoView({ behavior: "smooth", block: "start" });
-      section.focus({ preventScroll: true });
-    });
+    requestAnimationFrame(() => document.getElementById(`jaimini-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   }
 
   if (loading || (chartMode === "transit" && !error)) return (
@@ -547,17 +519,33 @@ export default function JaiminiDashboard({
     };
   });
 
+  const specialLagnaRows: Array<[string, number, string]> = [
+    ["BL", result.specialLagnas.bl, "Bhava Lagna"], ["HL", result.specialLagnas.hl, "Hora Lagna"], ["GL", result.specialLagnas.gl, "Ghati Lagna"],
+    ["VgL", result.specialLagnas.vgL, "Vighati Lagna"], ["SL", result.specialLagnas.sl, "Sree Lagna"], ["PP", result.specialLagnas.pp, "Pranapada"],
+    ["VL", result.specialLagnas.vl, "Varnada Lagna"], ["IL", result.specialLagnas.il, "Indu Lagna"], ["BB", result.specialLagnas.bb, "Bhrigu Bindu"],
+  ];
+  const specialLagnaMarkers = specialLagnaRows.map(([label, longitude]) => {
+    const normalized = ((longitude % 360) + 360) % 360;
+    const signIndex = Math.floor(normalized / 30);
+    return { ...data.ascendant, id: `special-${label}`, name: label, symbol: label, longitude: normalized, sign: signIndex, signName: SIGN_NAMES[signIndex], degree: normalized - signIndex * 30, house: houseFromLagna(normalized) };
+  });
+  const focusLongitude = lagnaFocus === "Lagna" ? data.ascendant.longitude : (specialLagnaRows.find(([label]) => label === lagnaFocus)?.[1] ?? data.ascendant.longitude);
+  const focusSign = Math.floor((((focusLongitude % 360) + 360) % 360) / 30);
+  const focusAscendant = lagnaFocus === "Lagna" ? data.ascendant : { ...data.ascendant, name: "Ascendant", longitude: ((focusLongitude % 360) + 360) % 360, sign: focusSign, signName: SIGN_NAMES[focusSign], degree: (((focusLongitude % 360) + 360) % 360) - focusSign * 30 };
+
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-border bg-card p-4">
         <div><p className="text-sm font-semibold">{profile.name || "Native"} · Jaimini</p><p className="mt-1 text-xs text-muted-foreground">{profile.date} {profile.time} · {profile.city} · {profile.lat.toFixed(3)}, {profile.lng.toFixed(3)}</p></div>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="grid gap-1 text-xs text-muted-foreground">As-of date<input type="date" value={asOf} onChange={(e)=>setAsOf(e.target.value)} className="h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground" /></label>
           <fieldset className="flex h-9 items-center rounded-lg border border-border p-1 text-xs"><legend className="sr-only">Karaka scheme</legend><button type="button" onClick={()=>setScheme(7)} className={scheme===7?"rounded-md bg-primary px-2 py-1 text-primary-foreground":"rounded-md px-2 py-1"}>7 karaka</button><button type="button" onClick={()=>setScheme(8)} className={scheme===8?"rounded-md bg-primary px-2 py-1 text-primary-foreground":"rounded-md px-2 py-1"}>8 karaka</button></fieldset>
         </div>
       </header>
+      <nav ref={tabBarRef} className="flex w-full flex-wrap gap-1 rounded-xl border border-border bg-card/95 p-1 shadow-sm" aria-label="Jaimini analysis sections">
+        {SECTION_TABS.map(([id,label])=><button key={id} ref={activeSection === id ? setActiveTabNode : null} type="button" aria-controls={`jaimini-${id}`} aria-pressed={activeSection === id} onClick={()=>jumpToSection(id)} className={`shrink-0 rounded-lg px-3 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${activeSection===id?"bg-primary font-bold text-primary-foreground":"font-medium text-muted-foreground hover:bg-muted"}`}>{label}</button>)}
+      </nav>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(360px,0.8fr)_1.2fr]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(520px,1.1fr)_1fr]">
         <section className="rounded-xl border border-border bg-card p-3 shadow-sm">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Jaimini chart</h2>
@@ -566,16 +554,19 @@ export default function JaiminiDashboard({
               <button type="button" aria-pressed={chartStyle === "south"} onClick={() => onChartStyleChange("south")} className={`min-h-9 rounded-md px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${chartStyle === "south" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>South Indian</button>
             </div>
           </div>
-          <div className="mx-auto aspect-square w-full max-w-[620px]">
-            <ChartRenderer
-              style={chartStyle === "south" ? "south" : "diamond"}
-              ascendant={data.ascendant}
-              planets={data.planets}
-              points={jaiminiMarkers}
-              varga={1}
-              language={language}
-              preferences={{ ...viewPreferences, showFortune: true, showBhavaCusps: false, showArudhaPadas: false }}
-            />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <figure className="min-w-0">
+              <figcaption className="mb-1 text-center text-xs font-medium text-muted-foreground">Rashi (D1) · Jaimini points</figcaption>
+              <div className="mx-auto aspect-square w-full max-w-[460px]">
+                <ChartRenderer style={chartStyle === "south" ? "south" : "diamond"} ascendant={data.ascendant} planets={data.planets} points={jaiminiMarkers} varga={1} language={language} preferences={{ ...viewPreferences, showFortune: true, showBhavaCusps: false, showArudhaPadas: false }} />
+              </div>
+            </figure>
+            <figure className="min-w-0">
+              <figcaption className="mb-1 text-center text-xs font-medium text-muted-foreground">Navamsa (D9)</figcaption>
+              <div className="mx-auto aspect-square w-full max-w-[460px]">
+                <ChartRenderer style={chartStyle === "south" ? "south" : "diamond"} ascendant={data.ascendant} planets={data.planets} points={[]} varga={9} language={language} preferences={{ ...viewPreferences, showFortune: false, showBhavaCusps: false, showArudhaPadas: false }} />
+              </div>
+            </figure>
           </div>
         </section>
         <div className="grid gap-4 md:grid-cols-2">
@@ -584,7 +575,7 @@ export default function JaiminiDashboard({
             <dl className="mt-3 divide-y divide-border">{result.karakas.map((k)=><div key={k.name} className="flex justify-between py-2 text-xs"><dt className="text-muted-foreground">{k.name}</dt><dd className="font-semibold">{PLANET_NAMES[k.planet]}</dd></div>)}</dl>
           </section>
           <section className="rounded-xl border border-border bg-card p-4">
-            <h2 className="text-sm font-semibold">Key points</h2>
+            <h2 className="text-sm font-semibold">Key points with Lagna(s)</h2>
             <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">{pointRows.map(({ label, longitude, reason })=><div key={label} className="flex items-center justify-between gap-2"><dt className="text-muted-foreground">{label}</dt><dd title={reason ?? signDms(longitude)} className="text-right font-semibold text-[#C2410C]">{signDms(longitude)} · H{houseFromLagna(longitude)}</dd></div>)}</dl>
           </section>
           <section className="rounded-xl border border-border bg-card p-4 md:col-span-2">
@@ -597,44 +588,116 @@ export default function JaiminiDashboard({
           </section>
         </div>
       </div>
-
-      <nav ref={tabBarRef} className="sticky top-16 z-20 flex w-full snap-x snap-mandatory gap-1 overflow-x-auto rounded-xl border border-border bg-card/95 p-1 shadow-sm backdrop-blur-sm" aria-label="Jaimini analysis sections">
-        {SECTION_TABS.map(([id,label])=><button key={id} ref={activeSection === id ? setActiveTabNode : null} type="button" aria-controls={`jaimini-${id}`} aria-current={activeSection === id ? "location" : undefined} onClick={()=>jumpToSection(id)} className={`shrink-0 snap-start rounded-lg px-3 py-2 text-xs underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${activeSection===id?"bg-accent font-bold text-accent-foreground underline":"font-medium text-muted-foreground hover:bg-muted"}`}>{label}</button>)}
-      </nav>
-
-      <section id="jaimini-dashas" tabIndex={-1} className="scroll-mt-32 rounded-xl border border-border bg-card p-4">
+      {activeSection === "dashas" && (
+      <section id="jaimini-dashas" tabIndex={-1} className="rounded-xl border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-sm font-semibold">Dasha periods</h2><select aria-label="Dasha system" value={dashaKey} onChange={(e)=>setDashaKey(e.target.value)} className="h-9 rounded-lg border border-border bg-background px-3 text-xs">{Object.entries(DASHA_LABELS).map(([key,label])=> <option key={key} value={key}>{label}</option>)}</select></div>
         <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">Sign</th><th className="px-3 py-2">Years</th><th className="px-3 py-2">Start</th><th className="px-3 py-2">End</th></tr></thead><tbody className="divide-y divide-border">{dasha?.periods.map((p,i)=><tr key={`${p.sign}-${i}`} className={p.isCurrent?"bg-accent/50":""}><th className="px-3 py-2">{SIGN_NAMES[p.sign]}</th><td className="px-3 py-2 font-mono">{p.years.toFixed(p.years%1?2:0)}</td><td className="px-3 py-2">{formatDate(p.start,asOfTimezone)}</td><td className="px-3 py-2">{formatDate(p.end,asOfTimezone)}</td></tr>)}</tbody></table></div>
         {dasha?.antardashas && <div className="mt-4"><h3 className="text-xs font-semibold">Antardashas · current Mahadasha</h3><div className="mt-2 flex gap-2 overflow-x-auto pb-2">{dasha.periods.map((md,i)=>md.isCurrent?dasha.antardashas?.[Object.keys(dasha.antardashas).find((k)=>k.endsWith(`-${i}`))??""]?.map((ad,j)=><span key={j} className={`shrink-0 rounded-lg border px-3 py-2 text-xs ${ad.isCurrent?"border-primary bg-primary text-primary-foreground":"border-border"}`}>{SIGN_NAMES[ad.sign]}<small className="block opacity-70">{formatDate(ad.start,asOfTimezone)}</small></span>):null)}</div></div>}
       </section>
-
-      <section id="jaimini-yogas" tabIndex={-1} className="scroll-mt-32 rounded-xl border border-border bg-card p-4">
+      )}
+      {activeSection === "yogas" && (
+      <section id="jaimini-yogas" tabIndex={-1} className="rounded-xl border border-border bg-card p-4">
         <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-semibold">Jaimini yogas · {result.yogas.filter((y)=>y.present).length} present</h2><label className="text-xs text-muted-foreground"><input type="checkbox" checked={presentOnly} onChange={(e)=>setPresentOnly(e.target.checked)} className="mr-2" />Present only</label></div>
         <div className="mt-3 grid gap-2 md:grid-cols-2">{result.yogas.filter((y)=>!presentOnly||y.present).map((y)=><div key={y.id} className={`rounded-lg border px-3 py-2 ${y.present?"border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/20":"border-border"}`}><p className="text-xs font-semibold">{y.present?"✓ ":""}{y.name}</p><p className="mt-1 text-[11px] text-muted-foreground">{y.category} · {y.meaning}</p></div>)}</div>
       </section>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section id="jaimini-arudha" tabIndex={-1} className="scroll-mt-32 rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Arudha padas</h2><dl className="mt-3 grid grid-cols-2 gap-2 text-xs">{result.arudhas.map((s,i)=><div key={i} className="flex justify-between rounded-lg bg-muted/40 px-3 py-2"><dt className="text-muted-foreground">A{i+1}</dt><dd className="font-semibold">{SIGN_NAMES[s]}</dd></div>)}</dl></section>
-        <section id="jaimini-karakamsha" tabIndex={-1} className="scroll-mt-32 rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Karakamsha</h2><p className="mt-2 text-xs text-muted-foreground">KK: <strong className="text-foreground">{SIGN_NAMES[result.kk]}</strong></p><div className="mt-3 grid gap-2 text-xs"><p>Ishta: <strong>{result.ishta.name}</strong> · {result.ishta.deity}</p><p>Dharma: <strong>{result.dharma.name}</strong> · {result.dharma.deity}</p></div></section>
-        <section id="jaimini-lagnas" tabIndex={-1} className="scroll-mt-32 rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Special lagnas</h2><dl className="mt-3 grid grid-cols-2 gap-2 text-xs">{[["BL",result.specialLagnas.bl],["HL",result.specialLagnas.hl],["GL",result.specialLagnas.gl],["VgL",result.specialLagnas.vgL],["SL",result.specialLagnas.sl],["PP",result.specialLagnas.pp],["VL",result.specialLagnas.vl],["IL",result.specialLagnas.il],["Bhrigu Bindu",result.specialLagnas.bb]].map(([l,v])=><div key={String(l)} className="flex justify-between rounded-lg bg-muted/40 px-3 py-2"><dt>{l}</dt><dd className="font-mono">{signDms(Number(v))}</dd></div>)}</dl></section>
-        <section id="jaimini-upagrahas" tabIndex={-1} className="scroll-mt-32 rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Upagrahas</h2><dl className="mt-3 grid gap-2 text-xs">{Object.entries(result.sunUpagrahas).map(([name,v])=><div key={name} className="flex justify-between"><dt className="capitalize text-muted-foreground">{name}</dt><dd className="font-mono">{signDms(v)}</dd></div>)}</dl><div className="mt-4 border-t border-border pt-3">{result.timeUpagrahas.map((u)=><p key={u.name} className="flex justify-between py-1 text-xs"><span>{u.name}</span><strong>{signDms(u.longitude)}</strong></p>)}</div></section>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section id="jaimini-argala" tabIndex={-1} className="scroll-mt-32 rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Argala</h2><div className="mt-3 grid gap-4 sm:grid-cols-2">{[{ label: "Lagna", rows: result.argalaLag }, { label: "10th house", rows: result.argalaTenth }].map(({ label, rows })=><div key={label}><h3 className="text-xs font-semibold">{label}</h3><div className="mt-2 space-y-1">{rows.map((row)=><p key={row.house} className="flex justify-between rounded-md bg-muted/30 px-2 py-1 text-[11px]"><span>House {row.house} · {SIGN_NAMES[row.sign]}</span><span>{row.net} · {row.effective.map((planet)=>PLANET_SHORT[planet]).join(" ") || "—"}</span></p>)}</div></div>)}</div></section>
-        <section id="jaimini-strength" tabIndex={-1} className="scroll-mt-32 overflow-x-auto rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Rashi strength</h2><table className="mt-3 w-full min-w-[620px] text-left text-xs"><thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-2">Sign</th><th>Planets</th><th>Lord</th><th>Nature</th><th>Score</th><th>Rank</th></tr></thead><tbody className="divide-y divide-border">{result.signStrengthTable.map((r)=><tr key={r.sign}><th className="py-2">{SIGN_NAMES[r.sign]}</th><td>{r.planets.map((p)=>PLANET_SHORT[p]).join(" ")||"—"}</td><td>{PLANET_SHORT[r.lord]}</td><td>{r.nature}</td><td className="font-mono">{r.score.toFixed(1)}</td><td>{r.rank}</td></tr>)}</tbody></table></section>
-        <section id="jaimini-aspects" tabIndex={-1} className="scroll-mt-32 rounded-xl border border-border bg-card p-4 lg:col-span-2"><h2 className="text-sm font-semibold">Jaimini aspects</h2><div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-2">
+      )}
+      {activeSection === "arudha" && (
+        <section id="jaimini-arudha" tabIndex={-1} className="rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Arudha padas</h2><dl className="mt-3 grid grid-cols-2 gap-2 text-xs">{result.arudhas.map((s,i)=><div key={i} className="flex justify-between rounded-lg bg-muted/40 px-3 py-2"><dt className="text-muted-foreground">A{i+1}</dt><dd className="font-semibold">{SIGN_NAMES[s]}</dd></div>)}</dl></section>
+      )}
+      {activeSection === "karakamsha" && (
+        <section id="jaimini-karakamsha" tabIndex={-1} className="rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">Karakamsha · {SIGN_NAMES[result.kk]}</h2>
+            <div role="group" aria-label="Karakamsha chart" className="inline-flex rounded-lg border border-border p-0.5 text-xs">
+              {([9, 1] as const).map((v) => <button key={v} type="button" aria-pressed={kkVarga === v} onClick={() => setKkVarga(v)} className={`rounded-md px-3 py-1 ${kkVarga === v ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{v === 9 ? "Navamsa (D9)" : "Rashi (D1)"}</button>)}
+            </div>
+          </div>
+          <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(320px,520px)_1fr]">
+            <div className="mx-auto aspect-square w-full max-w-[520px]">
+              <ChartRenderer
+                style={chartStyle === "south" ? "south" : "diamond"}
+                ascendant={{ ...data.ascendant, name: "Ascendant", symbol: "KL", longitude: kkVarga === 9 ? result.kk * (10 / 3) + 1 : result.kk * 30 + 15, sign: result.kk, signName: SIGN_NAMES[result.kk], degree: kkVarga === 9 ? 0 : 15 }}
+                planets={data.planets}
+                points={[]}
+                varga={kkVarga}
+                language={language}
+                preferences={{ ...viewPreferences, showFortune: false, showBhavaCusps: false, showArudhaPadas: false }}
+              />
+            </div>
+            <div className="text-xs">
+              <p className="text-muted-foreground">Karakamsha Lagna (navamsa sign of the Atmakaraka) is house 1; planets are placed in their {kkVarga === 9 ? "navamsa" : "rashi"} signs counted from it.</p>
+              <div className="mt-3 grid gap-2"><p>Ishta devata (12th from KL): <strong>{result.ishta.name}</strong> · {result.ishta.deity}</p><p>Dharma devata (6th from KL): <strong>{result.dharma.name}</strong> · {result.dharma.deity}</p></div>
+              <table className="mt-3 w-full text-left"><thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-1">Planet</th><th>{kkVarga === 9 ? "D9 sign" : "Sign"}</th><th>House from KL</th></tr></thead>
+                <tbody className="divide-y divide-border">{data.planets.filter((p) => PLANET_NAMES.includes(p.name as typeof PLANET_NAMES[number])).map((p) => { const sgn = kkVarga === 9 ? Math.floor(((p.longitude % 360 + 360) % 360) / (10 / 3)) % 12 : p.sign; return <tr key={p.name}><td className="py-1">{p.name}</td><td>{SIGN_NAMES[sgn]}</td><td>{((sgn - result.kk + 12) % 12) + 1}</td></tr>; })}</tbody></table>
+            </div>
+          </div>
+        </section>
+      )}
+      {activeSection === "lagnas" && (
+        <section id="jaimini-lagnas" tabIndex={-1} className="rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">Special lagnas</h2>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">Chart from
+              <select aria-label="Rotate chart from lagna" value={lagnaFocus} onChange={(e)=>setLagnaFocus(e.target.value)} className="h-8 rounded-md border border-input bg-card px-2 text-xs text-foreground">
+                <option value="Lagna">Lagna (Ascendant)</option>
+                {specialLagnaRows.map(([label]) => <option key={label} value={label}>{label}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(320px,520px)_1fr]">
+            <div className="mx-auto aspect-square w-full max-w-[520px]">
+              <ChartRenderer
+                style={chartStyle === "south" ? "south" : "diamond"}
+                ascendant={focusAscendant}
+                planets={data.planets}
+                points={lagnaFocus === "Lagna" ? specialLagnaMarkers : [...specialLagnaMarkers.filter((m) => m.name !== lagnaFocus), { ...data.ascendant, id: "special-La", name: "La", symbol: "La" }]}
+                varga={1}
+                language={language}
+                preferences={{ ...viewPreferences, showFortune: false, showBhavaCusps: false, showArudhaPadas: false }}
+              />
+            </div>
+            <table className="h-fit w-full text-left text-xs">
+              <thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-1.5">Lagna</th><th>Position</th><th>House from Lagna</th><th>Planets with it</th></tr></thead>
+              <tbody className="divide-y divide-border">{specialLagnaRows.map(([label, value, full]) => { const s = Math.floor((((value % 360) + 360) % 360) / 30); return <tr key={label} className={lagnaFocus === label ? "bg-accent/50 font-semibold" : ""}><th className="py-1.5">{full} <span className="font-normal text-muted-foreground">({label})</span></th><td className="font-mono">{signDms(value)}</td><td>{houseFromLagna(value)}</td><td>{data.planets.filter((p) => p.sign === s && PLANET_NAMES.includes(p.name as typeof PLANET_NAMES[number])).map((p) => PLANET_SHORT[PLANET_NAMES.indexOf(p.name as typeof PLANET_NAMES[number])]).join(" ") || "—"}</td></tr>; })}</tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      {activeSection === "upagrahas" && (
+        <section id="jaimini-upagrahas" tabIndex={-1} className="rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Upagrahas</h2><dl className="mt-3 grid gap-2 text-xs">{Object.entries(result.sunUpagrahas).map(([name,v])=><div key={name} className="flex justify-between"><dt className="capitalize text-muted-foreground">{name}</dt><dd className="font-mono">{signDms(v)}</dd></div>)}</dl><div className="mt-4 border-t border-border pt-3">{result.timeUpagrahas.map((u)=><p key={u.name} className="flex justify-between py-1 text-xs"><span>{u.name}</span><strong>{signDms(u.longitude)}</strong></p>)}</div></section>
+      )}
+      {activeSection === "argala" && (
+        <section id="jaimini-argala" tabIndex={-1} className="rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Argala</h2><div className="mt-3 grid gap-4 sm:grid-cols-2">{[{ label: "Lagna", rows: result.argalaLag }, { label: "10th house", rows: result.argalaTenth }].map(({ label, rows })=><div key={label}><h3 className="text-xs font-semibold">{label}</h3><div className="mt-2 space-y-1">{rows.map((row)=><p key={row.house} className="flex justify-between rounded-md bg-muted/30 px-2 py-1 text-[11px]"><span>House {row.house} · {SIGN_NAMES[row.sign]}</span><span>{row.net} · {row.effective.map((planet)=>PLANET_SHORT[planet]).join(" ") || "—"}</span></p>)}</div></div>)}</div></section>
+      )}
+      {activeSection === "strength" && (
+        <section id="jaimini-strength" tabIndex={-1} className="overflow-x-auto rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Rashi strength</h2><table className="mt-3 w-full min-w-[620px] text-left text-xs"><thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-2">Sign</th><th>Planets</th><th>Lord</th><th>Nature</th><th>Score</th><th>Rank</th></tr></thead><tbody className="divide-y divide-border">{result.signStrengthTable.map((r)=><tr key={r.sign}><th className="py-2">{SIGN_NAMES[r.sign]}</th><td>{r.planets.map((p)=>PLANET_SHORT[p]).join(" ")||"—"}</td><td>{PLANET_SHORT[r.lord]}</td><td>{r.nature}</td><td className="font-mono">{r.score.toFixed(1)}</td><td>{r.rank}</td></tr>)}</tbody></table></section>
+      )}
+      {activeSection === "aspects" && (
+        <section id="jaimini-aspects" tabIndex={-1} className="rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Jaimini aspects</h2><div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-2">
           <AspectMatrix title="Sign aspects" headers={SIGN_SHORT} matrix={result.aspects.signMatrix} legend="Movable → fixed (not adjacent), Fixed → movable (not adjacent), Dual → dual" />
           <PlanetAspectMatrix report={result.aspects} />
         </div></section>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section id="jaimini-karakas" tabIndex={-1} className="scroll-mt-32 rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Karaka houses</h2><div className="mt-3 overflow-x-auto"><table className="w-full text-left text-xs"><thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-2">Karaka</th><th>Planet</th><th>Sign</th><th>From Lagna</th></tr></thead><tbody className="divide-y divide-border">{result.karakas.map((k)=><tr key={k.name}><th className="py-2">{k.name}</th><td>{PLANET_NAMES[k.planet]}</td><td>{SIGN_NAMES[((data.planets.find((p)=>p.name===PLANET_NAMES[k.planet])?.sign)??0)]}</td><td>{k.planet<9?((data.planets.find((p)=>p.name===PLANET_NAMES[k.planet])?.sign??0)-result.lagna+12)%12+1:"—"}</td></tr>)}</tbody></table></div></section>
-        <section id="jaimini-dispositors" tabIndex={-1} className="scroll-mt-32 rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Dispositors</h2><dl className="mt-3 grid grid-cols-2 gap-2 text-xs">{result.dispositors.map((d)=><div key={d.planet} className="flex justify-between rounded-lg bg-muted/40 px-3 py-2"><dt>{PLANET_NAMES[d.planet]}</dt><dd>{d.finalDispositor==="Cycle"? "Cycle":PLANET_NAMES[d.finalDispositor]}{d.mutualExchange?" · Exchange":""}</dd></div>)}</dl></section>
-      </div>
-
-      <section id="jaimini-sutras" tabIndex={-1} className="scroll-mt-32 rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Jaimini sutras</h2><ol className="mt-3 grid gap-2 text-xs md:grid-cols-2">{[
+      )}
+      {activeSection === "karakas" && (
+        <section id="jaimini-karakas" tabIndex={-1} className="rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Karaka houses</h2><div className="mt-3 overflow-x-auto"><table className="w-full text-left text-xs"><thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-2">Karaka</th><th>Planet</th><th>Sign</th><th>From Lagna</th></tr></thead><tbody className="divide-y divide-border">{result.karakas.map((k)=><tr key={k.name}><th className="py-2">{k.name}</th><td>{PLANET_NAMES[k.planet]}</td><td>{SIGN_NAMES[((data.planets.find((p)=>p.name===PLANET_NAMES[k.planet])?.sign)??0)]}</td><td>{k.planet<9?((data.planets.find((p)=>p.name===PLANET_NAMES[k.planet])?.sign??0)-result.lagna+12)%12+1:"—"}</td></tr>)}</tbody></table></div></section>
+      )}
+      {activeSection === "jhora" && (
+      <section id="jaimini-jhora" tabIndex={-1} className="grid gap-4 rounded-xl border border-border bg-card p-4 lg:grid-cols-2">
+        <div>
+          <h2 className="text-sm font-semibold">Chara karakas · 7 and 8 schemes (as in Jagannatha Hora)</h2>
+          <table className="mt-3 w-full text-left text-xs"><thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-1.5">Karaka</th><th>7-karaka</th><th>8-karaka (with Rahu)</th></tr></thead>
+            <tbody className="divide-y divide-border">{charaKarakas(data.planets, 8).map((row, index) => { const seven = charaKarakas(data.planets, 7)[index]; return <tr key={row.karaka}><th className="py-1.5">{row.karaka}</th><td>{seven ? `${seven.planet} · ${seven.effective.toFixed(2)}°` : "—"}</td><td>{row.planet} · {row.effective.toFixed(2)}°</td></tr>; })}</tbody></table>
+          <p className="mt-2 text-[11px] text-muted-foreground">8-karaka scheme (Parashara, JHora default option): Rahu&apos;s degree is counted from the end of its sign (30° − degree).</p>
+        </div>
+        <div>
+          <h2 className="text-sm font-semibold">Graha arudhas (planet padas)</h2>
+          <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">{grahaArudhas(data.planets).map((row) => <div key={`${row.planet}-${row.ownSign}`} className="flex justify-between rounded-lg bg-muted/40 px-3 py-2"><dt>{row.planet} <span className="text-muted-foreground">({SIGN_NAMES[row.ownSign]})</span></dt><dd className="font-semibold">{SIGN_NAMES[row.pada]}</dd></div>)}</dl>
+          <p className="mt-2 text-[11px] text-muted-foreground">Counted from the planet to each sign it owns and the same distance again; if that is the own sign or its 7th, take the 10th from it.</p>
+        </div>
+      </section>
+      )}
+      {activeSection === "sutras" && (
+      <section id="jaimini-sutras" tabIndex={-1} className="rounded-xl border border-border bg-card p-4"><h2 className="text-sm font-semibold">Jaimini sutras</h2><ol className="mt-3 grid gap-2 text-xs md:grid-cols-2">{[
         "Atmakaraka’s navamsa sign is the Karakamsha.",
         "Movable signs aspect fixed signs except adjacent signs; fixed aspect movable except adjacent; dual signs aspect dual signs.",
         "Argala arises from the 2nd, 4th, 5th and 11th houses and is obstructed by the 12th, 10th, 9th and 3rd.",
@@ -646,6 +709,7 @@ export default function JaiminiDashboard({
         "Lagna, Moon–Saturn, and Lagna–Hora Lagna combinations indicate lifespan.",
         "Shoola dashas of signs trinal to Rudra indicate danger periods.",
       ].map((s,i)=><li key={s} className="rounded-lg bg-muted/40 px-3 py-2"><span className="mr-2 text-muted-foreground">{i+1}.</span>{s}</li>)}</ol></section>
+      )}
     </div>
   );
 }

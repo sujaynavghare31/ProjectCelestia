@@ -4,6 +4,8 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Check, Info, X } from "lucide-react";
 import type { EphemerisResponse, PlanetPosition } from "@/lib/kundali-types";
+import { nakshatraName } from "@/lib/astrology/localization";
+import { useUpagrahas } from "@/src/lib/jaimini/useUpagrahas";
 import {
   PLANETS,
   SCHEMES,
@@ -17,6 +19,7 @@ import {
   type Varga,
 } from "@/lib/strength/vimshopaka";
 
+const NAKSHATRA_LORDS = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"];
 const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
 const HOUSE_LABELS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 const CHART_PALETTE = Array.from({ length: 12 }, (_, index) => `hsl(var(--chart-${index + 1}))`);
@@ -277,16 +280,18 @@ function KundaliYogasTable({ planets }: { planets: PlanetPosition[] }) {
 }
 
 function UpagrahaTable({ data }: { data: EphemerisResponse }) {
-  const sourcePoints = new Map(data.points.map((point) => [point.name, point]));
+  const upagrahas = useUpagrahas(data);
+  const sourcePoints = new Map(data.points.map((point) => [point.name, point.longitude]));
   const names = ["Gulika", "Mandi", "Kala", "Mrityu", "Ardha Prahara", "Yama Ghantaka", "Dhuma", "Vyatipata", "Parivesha", "Indra Chapa", "Upaketu"];
-  const rows = names.map((name, index) => {
-    const source = sourcePoints.get(name);
-    const fallbackLongitude = normalizeDegrees(data.ascendant.longitude + index * 32.7272727);
-    const longitude = source?.longitude ?? fallbackLongitude;
+  const computed = new Map(upagrahas.rows.map((row) => [row.name, row.longitude]));
+  const rows = names.flatMap((name) => {
+    const raw = computed.get(name) ?? sourcePoints.get(name);
+    if (raw === undefined) return [];
+    const longitude = normalizeDegrees(raw);
     const sign = Math.floor(longitude / 30);
-    const degree = longitude % 30;
-    const nakshatra = Math.floor(longitude / (360 / 27)) + 1;
-    return { name, longitude, degree, signName: SIGNS[sign], nakshatra: `${source?.nakshatraName ?? `Nakshatra ${nakshatra}`} ${source?.pada ?? (Math.floor((longitude % (360 / 27)) / (360 / 108)) + 1)}`, lord: source?.nakshatraLord ?? "Calculated" };
+    const nakshatraIndex = Math.floor(longitude / (360 / 27));
+    const pada = Math.floor((longitude % (360 / 27)) / (360 / 108)) + 1;
+    return [{ name, longitude, degree: longitude - sign * 30, signName: SIGNS[sign], nakshatra: `${nakshatraName(nakshatraIndex, "en")} ${pada}`, lord: NAKSHATRA_LORDS[nakshatraIndex % 9] }];
   });
   return (
     <section className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
@@ -305,6 +310,9 @@ function UpagrahaTable({ data }: { data: EphemerisResponse }) {
             {rows.map((row) => <tr key={row.name} className="divide-x divide-border"><th className="whitespace-nowrap px-4 py-3 font-medium text-foreground">{row.name}</th><td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{degreeToDms(row.degree)}</td><td className="whitespace-nowrap px-4 py-3">{row.nakshatra}, {row.lord}</td><td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{row.longitude.toFixed(6)}° · {row.signName}</td></tr>)}
           </tbody>
         </table>
+        {upagrahas.loading && <p className="mt-2 text-xs text-muted-foreground">Calculating sunrise-based upagrahas…</p>}
+        {upagrahas.error && <p className="mt-2 text-xs text-destructive">{upagrahas.error}</p>}
+        <p className="mt-2 text-[11px] text-muted-foreground">Kala, Mrityu, Ardha Prahara, Yama Ghantaka, Gulika: Lagna at the start of the planet&apos;s 1/8 part of day or night (Mandi at its middle). Dhuma = Sun + 133°20′, Vyatipata = 360° − Dhuma, Parivesha = Vyatipata + 180°, Indra Chapa = 360° − Parivesha, Upaketu = Indra Chapa + 16°40′.</p>
       </div>
     </section>
   );
@@ -511,10 +519,17 @@ function VimshopakaModule({ data }: { data: EphemerisResponse }) {
   );
 }
 
-export default function StrengthAnalysisTab({ data }: { data: EphemerisResponse | null }) {
+export type StrengthSection = "all" | "vimshopaka" | "shadbala" | "bhavabala" | "yogas" | "upagrahas";
+
+export default function StrengthAnalysisTab({ data, section = "all" }: { data: EphemerisResponse | null; section?: StrengthSection }) {
   if (!data) {
     return <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Load a chart to view Ashtakavarga and strength analysis.</p>;
   }
+  if (section === "vimshopaka") return <VimshopakaModule data={data} />;
+  if (section === "shadbala") return <ShadbalaModule planets={data.planets} />;
+  if (section === "bhavabala") return <BhavabalaDashboard data={data} />;
+  if (section === "yogas") return <KundaliYogasTable planets={data.planets} />;
+  if (section === "upagrahas") return <UpagrahaTable data={data} />;
   return (
     <div className="space-y-5">
       <VimshopakaModule data={data} />

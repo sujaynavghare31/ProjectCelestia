@@ -13,7 +13,7 @@ export * from "./dispositors";
 
 import { mod, sign } from "./constants";
 import type { PlanetPositions } from "./constants";
-import { brahma, charaKarakas, karakamsha, lordOf, signRanks, stronger, trikonaStart } from "./core";
+import { brahma, charaKarakas, karakamsha, lordOf, planetLongitudes, signRanks } from "./core";
 import { arudhaLagnas, grahaArudhas, arudhaReadings } from "./arudha";
 import { devataForSign, karakamshaHouses } from "./karakamsha";
 import { specialLagnas } from "./specialLagnas";
@@ -21,7 +21,8 @@ import type { SpecialLagnaInputs } from "./specialLagnas";
 import { argalaTable } from "./argala";
 import { yogas } from "./yogas";
 import type { Yoga } from "./yogas";
-import { charaKnRao, charaParashara, sthira, shoola, navamsaDasha, brahmaDasha, mandooka, trikonaDasha, drigDasha } from "./dashas";
+import { jhoraDashas } from "./dashas";
+import { brahmaPlanet as jhBrahma, jhChartFromLongitudes, strongerRasi } from "./jhora";
 import type { DashaResult } from "./dashas";
 import { signStrengthTable, planetStrengthTable } from "./strength";
 import { aspectReport } from "./aspects";
@@ -82,10 +83,12 @@ export function computeJaiminiDashboard(input: JaiminiChartInput): JaiminiDashbo
   const scheme = input.scheme ?? 7;
   const karakas = charaKarakas(input.planets, scheme);
   const kk = karakamsha(input.planets, scheme);
-  const s17 = stronger(lagna, mod(lagna + 6, 12), input.planets);
-  const trikona = trikonaStart(lagna, input.planets);
-  const brahmaPlanet = brahma(lagna, s17, input.planets);
-  const brahmaSign = sign(karakaSignLongitude(input.planets, brahmaPlanet));
+  // Stronger sign, Trikona seed and Brahma follow Jagannatha Hora's rules (./jhora.ts).
+  const jhChart = jhChartFromLongitudes(input.lagnaLongitude, planetLongitudes(input.planets));
+  const s17 = strongerRasi(jhChart, lagna, lagna + 6);
+  const trikona = strongerRasi(jhChart, strongerRasi(jhChart, lagna, lagna + 4), lagna + 8);
+  const brahmaPlanet = jhBrahma(jhChart) as ReturnType<typeof brahma>;
+  const brahmaSign = jhChart.signs[brahmaPlanet];
   const arudhas = arudhaLagnas(lagna, input.planets);
   const grahaArudhaSigns = grahaArudhas(input.planets);
   const special = specialLagnas({
@@ -99,17 +102,7 @@ export function computeJaiminiDashboard(input: JaiminiChartInput): JaiminiDashbo
   });
   const argalaLag = argalaTable(lagna, input.planets);
   const argalaTenth = argalaTable(mod(lagna + 9, 12), input.planets);
-  const dashas = {
-    charaKnRao: charaKnRao(input.lagnaLongitude, input.planets, input.birthMs, input.asOfMs),
-    charaParashara: charaParashara(input.lagnaLongitude, input.planets, input.birthMs, input.asOfMs),
-    sthira: sthira(brahmaSign, input.planets, input.birthMs, input.asOfMs),
-    shoola: shoola(s17, input.birthMs, input.asOfMs),
-    navamsa: navamsaDasha(input.lagnaLongitude, input.birthMs, input.asOfMs),
-    brahma: brahmaDasha(brahmaSign, input.planets, input.birthMs, input.asOfMs),
-    mandooka: mandooka(s17, input.birthMs, input.asOfMs),
-    trikona: trikonaDasha(input.lagnaLongitude, input.planets, input.birthMs, input.asOfMs),
-    drig: drigDasha(input.lagnaLongitude, input.planets, input.birthMs, input.asOfMs),
-  } as Record<string, DashaResult>;
+  const dashas = jhoraDashas(jhChart, input.birthMs, input.asOfMs);
   const yogaList = yogas({
     lagnaLongitude: input.lagnaLongitude,
     planets: input.planets,

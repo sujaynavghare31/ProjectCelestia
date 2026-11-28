@@ -6,8 +6,11 @@ import { ChartSex } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import type { SavedChartActionResult, SavedProfile } from "@/lib/saved-profiles-cache";
 import SavedChartsLibrary from "./saved-charts-library";
+import { isLocalMode } from "@/lib/clerk-config";
+import { deleteLocalProfile, listLocalProfiles, LocalProfileConflictError, saveLocalProfile, updateLocalProfileNotes } from "@/lib/server/local-profile-store";
 
 export const preferredRegion = ["bom1"];
+export const dynamic = "force-dynamic";
 
 const profileSelect = {
   id: true,
@@ -55,6 +58,7 @@ function serializeProfile(profile: {
 }
 
 async function getAuthenticatedDatabaseUserId() {
+  if (isLocalMode) return "local-user";
   const { userId: clerkUserId } = await auth();
   if (!clerkUserId) return null;
   const user = await prisma.user.findUnique({
@@ -115,6 +119,20 @@ async function createProfile(formData: FormData): Promise<SavedChartActionResult
     if (sex !== "male" && sex !== "female" && sex !== "not-applicable") return { ok: false, error: "Choose a valid gender." };
     if (notes.length > 10000) return { ok: false, error: "Notes must be 10,000 characters or fewer." };
 
+    if (isLocalMode) {
+      try {
+        const saved = await saveLocalProfile({
+          chartName: chartName || null, fullName, dateOfBirth: dobInput, timeOfBirth,
+          sex: sex as SavedProfile["sex"], latitude, longitude, timezone, city, notes,
+        });
+        revalidatePath("/saved-charts");
+        return saved ? { ok: true as const, value: saved } : { ok: false as const, error: "Chart could not be saved." };
+      } catch (error) {
+        if (error instanceof LocalProfileConflictError) return { ok: false as const, error: error.message };
+        throw error;
+      }
+    }
+
     const profile = await prisma.profile.create({
       data: {
         userId,
@@ -145,6 +163,13 @@ async function saveProfileNotes(profileId: string, notes: string): Promise<Saved
     if (!profileId || profileId.length > 100) return { ok: false, error: "This saved chart could not be found." };
     if (notes.length > 10000) return { ok: false, error: "Notes must be 10,000 characters or fewer." };
 
+    if (isLocalMode) {
+      const updated = await updateLocalProfileNotes(profileId, notes);
+      if (!updated) return { ok: false, error: "This chart could not be found in your saved profiles." };
+      revalidatePath("/saved-charts");
+      return { ok: true, value: updated };
+    }
+
     const { count } = await prisma.profile.updateMany({
       where: { id: profileId, userId },
       data: { notes },
@@ -170,6 +195,12 @@ async function deleteProfile(profileId: string): Promise<SavedChartActionResult<
     if (!userId) return { ok: false, error: "Sign in again before removing a chart." };
     if (!profileId || profileId.length > 100) return { ok: false, error: "This saved chart could not be found." };
 
+    if (isLocalMode) {
+      if (!(await deleteLocalProfile(profileId))) return { ok: false, error: "This chart could not be found in your saved profiles." };
+      revalidatePath("/saved-charts");
+      return { ok: true, value: profileId };
+    }
+
     const { count } = await prisma.profile.deleteMany({ where: { id: profileId, userId } });
     if (count !== 1) return { ok: false, error: "This chart could not be found in your saved profiles." };
 
@@ -179,6 +210,17 @@ async function deleteProfile(profileId: string): Promise<SavedChartActionResult<
 }
 
 export default async function SavedChartsPage() {
+  if (isLocalMode) {
+    return (
+      <SavedChartsLibrary
+        userId="local-user"
+        initialProfiles={await listLocalProfiles()}
+        createProfileAction={createProfile}
+        saveProfileNotesAction={saveProfileNotes}
+        deleteProfileAction={deleteProfile}
+      />
+    );
+  }
   const { userId: clerkUserId } = await auth();
   if (!clerkUserId) redirect("/login?callbackUrl=/saved-charts");
 

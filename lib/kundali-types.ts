@@ -18,6 +18,10 @@ export interface MidpointPreferences {
   orbSemi: number;
   cuspReceivers: "axes" | "all" | "none";
   includeKetu: boolean;
+  /** use house cusps inside midpoint pairs too */
+  cuspPairs?: boolean;
+  /** include asteroids / sensitive points (Chiron, Lilith, Fortune …) */
+  includeAsteroids?: boolean;
   onlyActivated: boolean;
   dialSort: boolean;
   planetFilter: string;

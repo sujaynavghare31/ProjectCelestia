@@ -6,7 +6,7 @@
 import { norm360, zodiac } from "./format";
 
 // ----------------------------- types -----------------------------
-export type PointKind = "planet" | "node" | "angle" | "cusp";
+export type PointKind = "planet" | "node" | "angle" | "cusp" | "point";
 export interface ChartPoint {
   name: string;          // "Sun", "Ascendant", "Cusp 5"
   short: string;         // "Su", "As", "C5"
@@ -85,6 +85,10 @@ export interface BuildPointsInput {
   useReceiver?: Partial<Record<PlanetName | "Ascendant" | "MC", boolean>>;
   /** cusps as receivers: all 2–12, 2–6 (each standing for its axis), or none. Default "axes". */
   cuspReceivers?: "all" | "axes" | "none";
+  /** also use house cusps 2–12 inside midpoint pairs (default false) */
+  cuspPairs?: boolean;
+  /** extra bodies — asteroids and sensitive points (Chiron, Lilith, Fortune …) — used in pairs and as receivers */
+  extraPoints?: Array<{ name: string; short: string; longitude: number; speed?: number | null }>;
 }
 /** Order matters: it is the workbook's order (pairs, lists and tie-breaks follow it). */
 export function buildPoints(input: BuildPointsInput): ChartPoint[] {
@@ -104,8 +108,11 @@ export function buildPoints(input: BuildPointsInput): ChartPoint[] {
     if (input.cusps.length !== 12) throw new Error("cusps must have 12 values");
     const mode = input.cuspReceivers ?? "axes";
     for (let n = 2; n <= 12; n++)
-      pts.push({ name: `Cusp ${n}`, short: `C${n}`, kind: "cusp", longitude: norm360(input.cusps[n - 1]), speed: null, usePairs: false,
+      pts.push({ name: `Cusp ${n}`, short: `C${n}`, kind: "cusp", longitude: norm360(input.cusps[n - 1]), speed: null, usePairs: input.cuspPairs ?? false,
         useReceiver: mode === "all" || (mode === "axes" && n <= 6) });
+  }
+  for (const extra of input.extraPoints ?? []) {
+    pts.push({ name: extra.name, short: extra.short, kind: "point", longitude: norm360(extra.longitude), speed: extra.speed ?? null, usePairs: true, useReceiver: true });
   }
   return pts;
 }

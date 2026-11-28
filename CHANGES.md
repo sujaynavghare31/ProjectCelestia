@@ -1,0 +1,307 @@
+# Update 9
+
+## Sayana (tropical) charts use fixed stars
+- When **Sayana** is selected, the planet information table no longer shows Vedic columns (Jaimini karaka, nakshatra, pada, avasthas). Instead it shows:
+  - essential dignity (domicile, exaltation, detriment, fall, peregrine);
+  - the Chaldean decan;
+  - **conjunctions with 48 major fixed stars** (orb 1°, angles 1.5°). Hover a star to see its nature and meaning.
+- Rahu and Ketu are shown as North Node and South Node.
+- Star positions come from the Swiss Ephemeris star catalogue (`sefstars.txt`, shipped with the `swisseph` package) through the new `/api/fixed-stars` endpoint.
+
+## Prediction → Fixed stars (new sub-tab)
+- Your planets and angles that sit on fixed stars, read in plain words.
+- **Past (to verify) / Current / Upcoming** periods when a star is activated, marked Favourable, Take care or Turning point, with suggestions.
+- Works in Sayana and Nirayana; the stars follow the chart's zodiac.
+
+# Update 8
+
+## Layout
+- **Chart inputs:** Load, Calculate/Update and Save now sit in the same row as the inputs, at the same height.
+- **Kundali tabs** wrap onto two rows, so every tab is visible without sideways scrolling. On phones they become a drop-down.
+- **Fix:** a global style made many buttons larger than intended (chart style buttons, transit toggles, tabs). Buttons now use their designed sizes.
+- **Mobile:** no page scrolls sideways on phone screens; wide tables scroll inside their own cards.
+
+## Transit calendar
+- The "(15th)" labels are removed. A new **Retrograde & combust periods** table lists each period once, with its exact start and end dates.
+- Each month now shows only the periods that begin in it, so nothing repeats month after month.
+- Rahu and Ketu ingresses are shown on one line.
+
+## Prediction (plain language)
+- Each topic shows:
+  - **Summary** and **What the chart shows**;
+  - **Past (to verify)**, **Current** and **Upcoming** periods, marked Favourable, Needs patience / Take care, or Eventful;
+  - **Suggestions**.
+- No technical terms are shown.
+- **Built from your Excel workbooks.** Each one gives the same results as the workbook on its own sample chart (golden tests):
+
+  | Workbook | Ported as | Matches |
+  |---|---|---|
+  | Vocation_Calculator.xlsx | scoring, almuten of the MC, careers, combinations, work style | Report sheet |
+  | Medical_Astrology_Disease_Combinations.xlsx | all 174 rules, 37 conditions | every rule flag |
+  | Midpoints_Aspects_Timing.xlsx | midpoints, timing events and transits to midpoints | all 209 events and the transit sheet |
+  | Mrityu_Bhaga_Checker.xlsx | table and effects | — |
+
+- Upcoming dates are worked out automatically for 10 years ahead; slow-planet passes are merged into single windows.
+
+## Desktop release & GitHub
+- `start-windows.bat` opens the portal in its own app window (Edge app mode).
+- `push-ashutosh-branch.bat` pushes the code to a new **`ashutosh`** branch.
+- README and GITHUB_PUSH.md have been rewritten with install steps for Windows, macOS/Linux and development.
+
+# Update 7
+
+## Fixes
+- **Special lagnas now match Jagannatha Hora** (checked with 6 Sep 1985, 06:55, Delhi):
+  - sunrise is now the Hindu sunrise (disc centre, no refraction), as JHora uses;
+  - Vighati Lagna moves 5° a minute (was wrong);
+  - Pranapada = Vighati Lagna + 0°/240°/120° by the Sun's sign type;
+  - Varnada Lagna uses the BV Raman counting method.
+  - Bhrigu Bindu depends on the node setting (JHora default is Mean node). For an exact match, use the Lahiri ayanamsa.
+- **Numerology → Asset Alignment:** each of the four boxes keeps its own value. The boxes are labelled "Enter mobile / flat / bank account / vehicle number".
+
+## New Kundali tabs
+- **Graha Yuddha:** planetary war in the birth chart and the current sky. The winner is the planet further north; near wars (1–5°) are also listed.
+- **Sphutas:**
+  - Beeja, Kshetra, Yoga, Yogi, Avayoga, Tithi, Rahu-tithi, Tri, Chatur, Pancha, Prana, Deha, Mrityu and Sookshma tri sphutas;
+  - tick boxes show them in the chart;
+  - a Sahams sub-tab for the birth chart.
+- **Sarvatobhadra:** 9×9 chakra with the 28 nakshatras (with Abhijit), signs, letters and tithi groups. It shows birth and transit planets, and the vedha of a chosen transit planet on the birth Moon and Lagna nakshatras.
+
+## Prediction (replaces "Medical Astrology")
+- Sub-tabs: Medical (previous tab), Profession (vocation), Education, Health report, Marriage, Children, Longevity.
+- Each topic shows:
+  - natal promise, from house rulers, occupants and aspects;
+  - midpoint pictures;
+  - solar-arc directions;
+  - **"Find next possible dates"**, which uses Jupiter/Saturn transits supported by solar arcs, from a chosen year.
+- Uses the chart's own zodiac, nirayana or sayana.
+- Marriage and Children: "already married / already have children" option.
+- Longevity: Jaimini three-pair classical category only. No ages or dates are given.
+- A legal disclaimer is shown under the window.
+
+## KP Horary
+- New question: Health → Longevity (cusp 8/1; favourable 1, 3, 8, 11; denying 2, 7, 12).
+- A legal disclaimer is shown under the horary window.
+
+# Update 6
+
+## Fixes
+- **"This page couldn't load" after changing birth details** (e.g. 6 Sep 1985, 06:55, Delhi). The Jaimini tab briefly combined the new chart with the previous chart's sunrise data. That threw an error during rendering, which took down the whole page. Now:
+  - sunrise data is tied to the chart it was calculated for;
+  - a failed calculation shows a message instead of crashing;
+  - every Kundali tab has its own error boundary with "Try again".
+
+## Returns
+- **Every annual dasha has sub-periods.** Click ▸ to open Antar → Pratyantar → Sookshma. This covers Mudda, Patyayini, Varsha Narayana, Tithi Ashtottari and Vimshottari.
+- **Tajik:** a separate **Vimshottari (one year)** dasha from the Varsha chart's Moon, next to Mudda.
+
+## Kundali
+- The **My Dashboard** checkbox now sits inside Core Dashboard. Ticking it adds the tab.
+- **Midpoints tab:**
+  - "Cusps in pairs": house cusps are used inside midpoint pairs, not only as receivers.
+  - "Asteroids & points": Chiron, Lilith, Fortune, Gulika, Mandi, etc.
+- **My Dashboard midpoint trees:** include house cusps and asteroids/points (with toggles), and these can be chosen as focus points.
+- **My Dashboard D9:** only the South style shows when South is ticked; otherwise North.
+
+## KP horary
+- The question catalogue is rebuilt from **kp-horary.xlsx**: 25 main topics and 161 questions, worded exactly as in the sheet, each with KP houses (cusp, favourable and denying houses).
+- The 12 earlier portal questions that are not in the sheet are kept under the matching topic, for 173 in total.
+- **Menu:** choose a **Main topic** first, then the **Question** sub-menu. Picking a question fills it in. Typed questions still auto-detect the topic and question.
+
+## Panchang & Muhurat (renamed)
+- New **Muhurat finder** for 26 activities:
+  - **Family & samskaras:** marriage, engagement, namakaran, annaprashan, mundan, vidyarambh, upanayana.
+  - **Property:** griha pravesh, bhoomi pujan, buy property.
+  - **Purchase & remedies:** vehicle, gold/jewellery, wearing a gemstone (per planet, weekday and hora).
+  - **Travel** (with Disha Shool).
+  - **Work & money:** business/shop opening, job joining, interview/exam, agreements, investment, taking or repaying a loan.
+  - **Health & other:** medical treatment, surgery, court case, puja, agriculture.
+- **Indian rules:**
+  - tithi (no Rikta / Amavasya), weekday, nakshatra, yoga (no Vyatipata, Vaidhriti …), Bhadra;
+  - Rahu Kalam, Yamaganda, Gulika, Dur Muhurtam;
+  - lagna type, Shukla paksha, Abhijit;
+  - Guru/Shukra asta, Kharmas;
+  - Tara and Chandra bala from the birth Moon.
+- **Western (electional) button:**
+  - Moon not void of course or combust, waxing, and applying to Jupiter/Venus;
+  - no hard Moon aspects to Mars/Saturn;
+  - no relevant retrogrades (Mercury, Venus or Mars, depending on the activity);
+  - benefics angular, Ascendant ruler dignified.
+- Results show scored windows (10-minute resolution, merged) with the reasons for and against each. If nothing is fully clean, the closest options are shown.
+
+# Update 5
+
+## Core dashboard
+- The extra D1 / D9 (North + South) section under the main chart has been removed.
+- The main chart (North, South, Placidus, Bhava cusps) has the ⤢ expand / ✕ close button, like all other charts.
+
+## Returns
+- **Tajik has three tabs above the charts:**
+  - **Charts:** Varsha Pravesh details, the Varshaphala chart, the same chart superimposed on the birth chart, and the Sahams (each with a "show in chart" checkbox).
+  - **Bala (strength):** Pancha-adhikari year-lord candidates, Harsha bala, Pancha-vargiya bala, Dwadasa-vargiya bala.
+  - **Dasha** (one year each):
+    - Mudda (Vimshottari);
+    - Patyayini;
+    - **Varsha Narayana** (new): Narayana dasa from the stronger of the Muntha and its 7th, on the Varsha chart, 3 units per dasa-year with 1 year = 360 units.
+- **Tithi Pravesh has two tabs** (no strength):
+  - **Charts:** the Tithi Pravesh chart and the same chart superimposed on the birth chart.
+  - **Dasha:** Tithi Ashtottari (one year) and Vimshottari (one year).
+
+## Jaimini
+- The Navamsa (D9) chart is shown next to the Rashi chart.
+- "Key points" is renamed "Key points with Lagna(s)".
+- **Karakamsha tab:** a Karakamsha Lagna chart (KL = house 1, D9 or D1 switch) with the planets placed from it, plus a house table and the Ishta / Dharma devata.
+
+## Ashtakavarga
+- **Ashtakavarga kundli:** bindus only, no planets, North or South style. Choose SAV or any planet's BAV, and click a sign to see who contributes its bindus. It is shown in the Ashtakavarga tab and in My Dashboard.
+
+## My Dashboard: new options under Customize
+- **Returns**, with a checkbox for each: Tithi Pravesh, Tajik · Varshaphala, Solar return (Western).
+- **Drishti & aspects.**
+- **Jaimini karakas & special lagnas:** a chart with the special lagnas, the 7/8 karakas, and a lagna table.
+- **Ashtakavarga kundli.**
+- **Strength**, with checkboxes: Shadbala, Vimshopaka, Bhava bala, Yogas, Upagrahas.
+- **Navamsa counting · Amsha · Lagna nadiamsa.**
+
+# Update 4
+
+## Jaimini dashas now match Jagannatha Hora
+- All nine rasi dashas are re-implemented with Jagannatha Hora's default rules, following the open-source PyJHora engine (`src/lib/jaimini/jhora.ts`). The dashas are Chara (K.N. Rao), Chara (Parashara), Sthira, Shoola, Navamsa, Brahma, Mandooka, Trikona and Drig.
+- The same rules now also decide:
+  - the stronger sign and the stronger planet (the lords of Scorpio and Aquarius);
+  - Brahma;
+  - the Shoola and Trikona seeds.
+- **Golden test:** every dasha's sign sequence and years match PyJHora on 8 charts (`__tests__/jhora-dashas.test.ts`). The one difference is a PyJHora modulo quirk in Brahma dasha: it gives −1 where the classical value is 11.
+- Antardashas follow JHora's order: K.N. Rao, Parashara (stronger-of-7th, movable / fixed / dual steps), Shoola, Navamsa, Brahma and Mandooka.
+- Rasi-dasha years use the sidereal year (365.256364 days), as JHora does.
+
+## Jaimini dashboard
+- "JHora extras" is renamed "Additional info".
+- **Special lagnas** are shown as a chart with the planets and all special lagnas (BL, HL, GL, VgL, SL, PP, VL, IL, BB). A "Chart from" dropdown rotates the chart from any special lagna. A table lists each lagna's house and the planets with it.
+
+## Core dashboard
+- The D1 + D9 (North and South) section has a "Second chart" dropdown. D9 is the default; any other varga can replace it.
+- The Carter "Show working" box is hidden.
+- **Every chart has a ⤢ button.** It opens the chart large in a window on the same page; ✕, Esc or clicking outside closes it.
+
+## Returns
+- **Solar return (Western):** a Placidus wheel / Bhava cusps switch applies to both the return chart and the superimposed chart.
+- **Tajik and Tithi Pravesh:**
+  - Hindi and Marathi names for planets, signs and nakshatras.
+  - The chart style (North/South) comes from the core dashboard.
+  - A Reference Lagna dropdown rotates the chart.
+  - House labels (H1, H2…) are removed; sign names stay.
+- **Tajik additions:**
+  - Patyayini dasha, with antardashas;
+  - Harsha bala;
+  - Pancha-vargiya bala;
+  - Dwadasa-vargiya bala;
+  - a checkbox for each Saham to show it in the Varshaphala chart ("Show all" / "Clear").
+- Tested against PyJHora: Harsha bala and Patyayini match exactly. Pancha-vargiya matches PyJHora's own component values; PyJHora's total has a bug.
+
+## Other
+- **Essential dignities:** "Chart zodiac" is renamed "Nirayana".
+- **KP:** "OCCU" is renamed "OCCUPANT".
+- **Same look in Chrome, Edge, Firefox and Safari:** the fonts are now bundled with the app (Inter, Noto Serif, JetBrains Mono, Noto Sans Symbols 2 for the zodiac glyphs, Noto Sans Devanagari for Hindi/Marathi). They no longer depend on each browser's defaults. Text-size adjustment and font synthesis are normalised.
+
+# Update 3
+
+## Fixes
+- **Carter bhava cusps** now use the real Carter (poli-equatorial) cusps for Sayana, Nirayana A and Nirayana B. The chart had been receiving equal 30° cusps because the helper defaulted to "equal".
+- **Ashtakavarga:** Sun's BAV from Saturn was missing the 9th house. The Sun BAV now totals 48 and the SAV 337.
+- **Upagrahas:**
+  - Kala, Mrityu, Ardha Prahara, Yama Ghantaka, Gulika and Mandi are now calculated from sunrise/sunset and the weekday lord, as in Jagannatha Hora. Dhuma … Upaketu are calculated from the Sun. These values were previously placeholders.
+  - The table shows real nakshatra names and lords.
+- **Transit calendar** is calculated on the server (`/api/transit-calendar`):
+  - exact sign ingresses and retrograde/direct stations, to the minute, in the chart's time zone;
+  - Sayana or Nirayana (and the ayanamsa/node) taken from the core dashboard;
+  - classical combustion orbs.
+- **Aspects & Drishti:** asteroids/points whose ephemeris files are not installed are hidden (`GET /api/points` lists the ones available). The same filter applies to the chart asteroid dropdown.
+
+## Changes
+- **Jaimini:**
+  - section buttons sit above the chart, and the selected section shows below;
+  - the Dispositors tab and the as-of date are removed;
+  - "JHora extras" is now its own tab.
+- **Core dashboard:**
+  - D1 and D9 shown in both North and South Indian style;
+  - the Placidus wheel shows cusps with signs by default;
+  - in bhava-cusp charts, a planet in a different sign from its bhava shows its sign (e.g. "Md 2°30′ Li").
+- **Hindi / Marathi nakshatra names** in the planet tables and the Panchang strip.
+- **KP:** the transit table and the Nadi significator cards use the chart's sign colours.
+- **Ashtakavarga & Strength** is split into tabs: Ashtakavarga, Shadbala, Vimshopaka, Bhava bala, Essential dignities, Yogas, Upagrahas. New advanced Ashtakavarga content:
+  - Prastara / Kakshya table;
+  - natal kakshya;
+  - Trikona and Ekadhipatya shodhana;
+  - Shodhya pinda (Rashi and Graha pinda);
+  - SAV house analysis.
+- **Nadi & BTR:**
+  - all sections show by default;
+  - the calculation column and the readings box are removed;
+  - Off / Custom transit / Current transit, with a "Transiting planets" column that includes Uranus, Neptune and Pluto.
+- **Vargas:** D30 cyclic (parivritti) added.
+- **Returns → Solar return:**
+  - Placidus wheel with cusps;
+  - Placidus bhava-cusp chart;
+  - superimposed aspect grid (natal across, return down);
+  - essential dignities of the return.
+- **My Dashboard** (optional): tick "My dashboard" at the end of the Kundali tab bar. It shows a tab next to Core Dashboard. Under Customize you choose:
+  - Chart: North / South / Bhava cusps (Placidus, Carter, Equal, Sripati) / Placidus wheel, with optional D9;
+  - Vimshottari dasha;
+  - midpoint trees, with your choice of aspects, focus points and orb;
+  - planet info: degree, declination (OOB flagged), nakshatra, house, speed;
+  - essential dignities;
+  - solar return.
+
+# Update — Vargas & Nadi, corrections, asteroids, aspects, essential dignities, local mode
+
+## Chart corrections
+- **Varga charts**: all vargas now come from one engine (`src/lib/vargas/engine.ts`), tested against a 251-longitude reference table generated with an independent implementation of Jagannatha Hora's default methods.
+  - Fixed **D30 Trimshamsha** (odd signs 5–10° Aquarius, 25–30° Libra; even signs 12–20° Pisces, 20–25° Capricorn — they were Capricorn/Taurus/Sagittarius/Aquarius).
+  - Fixed **D60 Shashtiamsha** (counts from the sign itself, was from Aries).
+  - Fixed **D5, D6, D8, D11** (were a generic cyclic formula; now Parashara).
+- **Declination** of Ascendant, MC, Part of Fortune, Gulika and Mandi had the wrong sign (N/S swapped). Fixed.
+- **Asteroids / points API**: Part of Fortune always used the night formula and every point was put in house 1; Vertex and East Point fell back to the Ascendant. Fixed. Points now also return **declination** and **right ascension**.
+- **Aspects tab**: asteroid positions were requested with local time treated as UTC (5½ h off for India) and always with Lahiri. Now uses the true UTC instant and the chart's own ayanamsa.
+- **Applying / separating** sign error in the Western aspect grid fixed.
+
+## Bhava Cusps chart
+- Planet text is ~1.5 pt smaller (and line spacing tighter) whenever the chart is drawn by cusps, so cusp labels and planets don't overlap as much. North, East and South styles.
+
+## "Vargas & Nadi" tab (renamed from "Vargas")
+- **Other vargas** dropdown: D5, D6, D8, D11, D81, D108 ND (D12 of D9), D108 DN (D9 of D12), D108 cyclic, D144, D144 cyclic, D150 (JHora), D150 cyclic. Also in the Core dashboard chart selector under "Higher vargas".
+- **Show Nadi insights** button (loaded only when clicked):
+  - 108-navamsa counting from the Moon (or any body): 36th, 64th, 72nd, 96th + your own counts, with span, nakshatra-pada, D9 sign and amsha.
+  - Amsha D1→D9 for Lagna and planets (Lagnamsha … Vyayamsha).
+  - Chandra Kala Nadi Lagna nadiamsa (3 counting methods, 150 names, ±3 neighbours with clock-time shifts) and a box to keep your own book reading per nadiamsa (saved in the browser).
+
+## Asteroids on the chart
+- New **Asteroids** picker above the planetary-positions table: selected asteroids/points are drawn on the birth chart and listed in the table with nakshatra, longitude and **declination** (OOB flagged). Needs `npm run fetch-ephe` (done by the installer and now by `vercel-build`).
+
+## Drishti & Aspects
+- Vedic: full **graha drishti** matrix (planet → planet, houses aspected; optional Rahu/Ketu 5·7·9).
+- Western: **aspect patterns** — Yod, T-Square, Grand Cross (Grand Square), Grand Trine, Kite, Mystic Rectangle (Mystic Square), Mystic Triangle (Minor Grand Trine).
+
+## Ashtakavarga & Strength
+- **Essential dignities (Western)**: domicile, exaltation, Dorothean triplicity (day/night), Egyptian terms, Chaldean faces, detriment, fall, peregrine with Lilly scores. Tropical by default, switchable to the chart zodiac.
+
+## Local (laptop) mode
+- `install-windows.bat` / `start-windows.bat` / `update-windows.bat`.
+- `NEXT_PUBLIC_LOCAL_MODE=true`: no Clerk sign-in, saved charts in `.local-data/profiles.json`.
+
+## Tests
+- `npm test`: 71 files, 426 tests passing (new: varga engine, Nadi helpers, aspect patterns, applying/separating, essential dignities, local profile store).
+
+# Update 2 — Nadi & BTR, Returns (Pravesh), KP & aspects improvements
+
+- **Bhava Cusps chart** now uses the same sign colours as the Rashi chart (colour of each house = its cusp sign).
+- **Carter cusps**: choosing Carter (in Bhava Cusps or House cusp) switches to **Nirayana Method A** by default.
+- **KP tab**: new 4th chart **Bhava Cusps · KP (Placidus)**; **Bhav-Chalit** chart is numbered with the cusp signs (rashi numbering, not a fixed 1–12) and coloured; *Planets and cusps details* and *Cusps significators* rows use the chart colours (fire/earth/air/water), and the planet "Sign" column shows the sign.
+- **Drishti & Aspects**: Vedic ASC/MC table removed; Graha drishti matrix kept; new **Sign-wise aspects** table (7th aspect of every planet + special 3/10, 4/8, 5/9; optional Rahu/Ketu) with **Jaimini rashi drishti**. Asteroid columns in the Western grid show glyphs.
+- **Asteroids**: Chiron, Pholus, Ceres, Pallas, Juno, Vesta now work fully offline from the data file shipped inside the swisseph package (`node_modules/swisseph/ephe`). Chiron also appears in the main planet list. Others (Eros, Psyche, Eris, Sedna …) need `npm run fetch-ephe`.
+- **Nadi & BTR** (new tab, Vargas is back to "Vargas"): section checkboxes — Kunda Lagna BTR (runs only on click; earlier/later suggested times with "Apply this time"; target = natal Asc nakshatra or Moon), Navamsa-108 counting · Amsha · Lagna nadiamsa, Nadiamsa of all planets.
+- **Returns** (new top section after Match Making): Tithi Pravesh (moment, chart, weekday lord), Tajik/Varshaphala (chart, Muntha, Pancha-adhikari year-lord candidates, Mudda dasha, 17 Sahams), Solar return (Western) — return chart, superimposed natal + return wheel and return→natal aspects. Zodiac follows the Kundali setting.
+- **Medical**: Element & Dosha Matrix includes ASC, MC and Fortuna.
+- **Jaimini**: 7- and 8-karaka (with Rahu) table and Graha arudhas, as in Jagannatha Hora.
+- **Installer**: finds a real Python (ignores the Microsoft Store alias) and points npm to it.
+- Tests: 74 files, 433 tests.

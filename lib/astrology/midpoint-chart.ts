@@ -16,6 +16,7 @@ type MidpointChartSource = {
   ascendant: EphemerisResponse["ascendant"];
   mc: EphemerisResponse["mc"];
   houseCusps: EphemerisResponse["houseCusps"];
+  points?: EphemerisResponse["points"];
 };
 
 export function createMidpointReport(data: MidpointChartSource | null, preferences: MidpointPreferences) {
@@ -36,6 +37,12 @@ export function createMidpointReport(data: MidpointChartSource | null, preferenc
     cusps: data.houseCusps.map(({ longitude }) => longitude),
     usePairs: { Ketu: preferences.includeKetu },
     cuspReceivers: preferences.cuspReceivers,
+    cuspPairs: preferences.cuspPairs ?? false,
+    extraPoints: preferences.includeAsteroids
+      ? [...data.planets.filter((planet) => !(PLANET_ORDER as readonly string[]).includes(planet.name)), ...(data.points ?? [])]
+        .filter((planet, index, list) => list.findIndex((other) => other.name === planet.name) === index)
+        .map((planet) => ({ name: planet.name, short: planet.symbol && planet.symbol.length <= 3 ? planet.symbol : planet.name.slice(0, 3), longitude: planet.longitude, speed: planet.speed }))
+      : [],
     settings: {
       mode: preferences.mode,
       orbConjOpp: preferences.orbConjOpp,

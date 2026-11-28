@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useAuth } from "@clerk/nextjs";
+import { useOptionalAuth } from "@/lib/auth-client";
 import { clearCachedSavedProfiles } from "@/lib/saved-profiles-cache";
 
 type ProfileAction = (formData: FormData) => void | Promise<void>;
@@ -15,7 +15,7 @@ export default function ProfileCacheInvalidatingForm({
   className?: string;
   children: ReactNode;
 }) {
-  const { userId } = useAuth();
+  const { userId } = useOptionalAuth();
 
   return (
     <form

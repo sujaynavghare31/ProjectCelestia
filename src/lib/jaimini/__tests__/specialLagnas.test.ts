@@ -20,7 +20,7 @@ describe("Jaimini special lagnas", () => {
     expect(result.bl).toBeCloseTo((input.sunriseSunLongitude + elapsed * 0.25) % 360, 10);
     expect(result.hl).toBeCloseTo((input.sunriseSunLongitude + elapsed * 0.5) % 360, 10);
     expect(result.gl).toBeCloseTo((input.sunriseSunLongitude + elapsed * 1.25) % 360, 10);
-    expect(result.vgL).toBeCloseTo((input.sunriseSunLongitude + elapsed * 75) % 360, 10);
+    expect(result.vgL).toBeCloseTo((input.sunriseSunLongitude + elapsed * 5) % 360, 10); // Jagannatha Hora: 5° per minute
     expect(result.bl).not.toBeCloseTo((input.sunLongitude + elapsed * 0.25) % 360, 3);
     expect(timeMinutes("10:30:27") - timeMinutes("10:30:00")).toBeCloseTo(0.45, 10);
   });
@@ -98,5 +98,27 @@ describe("Jaimini special lagnas", () => {
       nextSunriseMs: Date.UTC(2026, 10, 21, 1, 24),
       weekday: 5,
     })).toThrow("Time-based upagrahas require ordered sunrise, sunset, next sunrise, and birth instants.");
+  });
+});
+
+describe("special lagnas match Jagannatha Hora (6 Sep 1985, 06:55 IST, Delhi, Lahiri)", () => {
+  // Positions from PyJHora (Lahiri); Hindu sunrise 06:05:19 IST. Expected values are read off the user's JHora screen.
+  const result = specialLagnas({
+    lagnaLongitude: 150.659036,
+    moonLongitude: 33.865639,
+    sunLongitude: 139.755869,
+    sunriseSunLongitude: 139.755869 - (0.8281 * 0.9856) / 24,
+    rahuLongitude: 17.147096,
+    birthMinutes: timeMinutes("06:55:00"),
+    sunriseMinutes: 6.088632 * 60,
+  });
+  const dms = (sign: number, d: number, m: number, s: number) => sign * 30 + d + m / 60 + s / 3600;
+  it.each([
+    ["bl", dms(5, 2, 9, 53), 0.1], ["hl", dms(5, 14, 35, 30), 0.1], ["gl", dms(6, 21, 52, 20), 0.15],
+    ["vgL", dms(0, 28, 16, 30), 0.2], ["vl", dms(10, 0, 40, 51), 0.1], ["sl", dms(11, 15, 27, 48), 0.5],
+    ["pp", dms(8, 28, 18, 31), 0.2], ["il", dms(1, 3, 52, 51), 0.1],
+  ] as const)("%s", (key, expected, tolerance) => {
+    const value = result[key as keyof typeof result];
+    expect(Math.abs(((value - expected + 540) % 360) - 180)).toBeLessThan(tolerance);
   });
 });

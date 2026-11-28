@@ -30,4 +30,18 @@ describe("western aspect calculation", () => {
     const hits = calculateAspects([body("A", 0), body("B", 72.5)], withoutQuintile);
     expect(hits).toHaveLength(0);
   });
+
+  it("applying / separating follows the faster body on either side", () => {
+    // Moon (fast) 5° behind a square to Saturn → applying
+    const behind = calculateAspects([body("Moon", 85, "luminary", 13), body("Saturn", 180, "planet", 0.03)], enabled);
+    expect(behind[0].aspect).toBe("square");
+    expect(behind[0].applying).toBe(true);
+    // Moon already 5° past the square → separating
+    const past = calculateAspects([body("Moon", 95, "luminary", 13), body("Saturn", 0, "planet", 0.03)], enabled);
+    expect(past[0].aspect).toBe("square");
+    expect(past[0].applying).toBe(false);
+    // Same geometry with Moon ahead of Saturn (b − a negative) → still applying
+    const reversed = calculateAspects([body("Saturn", 180, "planet", 0.03), body("Moon", 85, "luminary", 13)], enabled);
+    expect(reversed[0].applying).toBe(true);
+  });
 });

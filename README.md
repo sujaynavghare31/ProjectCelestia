@@ -1,31 +1,78 @@
-# Project Celestia
+# Project Celestia (jyotishi.tech)
 
-A Vedic astrology SIG project exploring an idea for an interactive astrology dashboard.
+An interactive Vedic + modern astrology portal: Kundali, KP, Jaimini, dashas, Tajik returns, Panchang & Muhurat, numerology, match making and plain-language predictions.
 
 ## Tech stack
 
-- Next.js, React, and TypeScript
-- Tailwind CSS and Zustand
-- Swiss Ephemeris for planetary calculations
-- Prisma and PostgreSQL
+- Next.js 16 (App Router), React 19, TypeScript
+- Tailwind CSS v4, Zustand
+- Swiss Ephemeris (`swisseph`, Moshier) for all planetary maths
+- Prisma + PostgreSQL (Supabase) and Clerk sign-in for the online site; a **local mode** needs neither
+- Vitest (unit / golden tests) and Playwright (browser checks)
 
 ## Features
 
-- **Kundali:** Birth and transit charts, Bhava Chalit, and Shodashvarga (16 Kundalis)
-- **Vedic astrology:** KP Astrology, Jaimini, Dasha calculator, planetary Avasthas, aspects, midpoints, Ashtakavarga, strength analysis, medical astrology, and transit calendar
-- **Panchang tools:** Panchang and Jamakkol
-- **More tools:** Numerology and match making
+- **Kundali**
+  - Core Dashboard (North / South / East / Placidus / Bhava-cusp charts, D1 + any varga, transit overlay, BTR).
+  - My Dashboard (optional, customisable).
+  - Graha Yuddha, Sphutas & Sahams, Sarvatobhadra chakra.
+  - Vargas & Nadi, KP (natal + horary with 174 questions), Jaimini (JHora-matched dashas and special lagnas), dasha systems.
+  - Drishti & aspects, midpoints, Ashtakavarga & strength, Prediction, transit calendar.
+- **Prediction**
+  - Plain-language summary, past / current / upcoming periods and suggestions (including a Fixed stars sub-tab).
+  - Sayana (tropical) charts show essential dignities, decans and fixed-star contacts instead of Vedic columns.
+  - Covers profession, education, health, marriage, children and longevity (classical category only); the Medical sub-tab keeps the Ayurvedic anatomy view.
+  - Built from four Excel workbooks (vocation calculator, medical rule set, midpoint timing, Mrityu Bhaga), ported into `lib/astrology/prediction`. Each is checked against the workbook's own sample in `lib/astrology/prediction/__tests__`.
+- **Returns:** solar return, Tajik (Varshaphal) with balas, sahams and annual dashas, Tithi Pravesh.
+- **Panchang & Muhurat:** daily panchang plus a muhurat finder (26 activities, Indian rules or electional rules).
+- **More:** Numerology (with asset alignment), Jamakkol, Match making.
 
-## Run locally
+All pages work on phones: the Kundali tabs become a drop-down, and tables scroll inside their cards.
 
-Requires Node.js 26. From the project directory, run:
+## Install on Windows (desktop release, no sign-in)
+
+1. Unzip the release (or clone from GitHub) into a folder without special characters, e.g. `C:\Jyotishi`.
+2. Double-click **`install-windows.bat`**. It:
+   - installs anything missing (Node.js LTS, Python, Visual Studio C++ build tools for Swiss Ephemeris);
+   - switches on local mode (`.env.local`) and downloads the asteroid files;
+   - builds the portal and creates a **"Jyotishi (Local)"** desktop shortcut.
+
+   The first run takes 10–20 minutes.
+3. Double-click the desktop shortcut (or `start-windows.bat`). The portal opens in its own app window (Microsoft Edge app mode, or your default browser) at http://localhost:3000. Keep the small black window open while you use it; close it to stop the portal.
+
+Saved charts are stored in `.local-data/profiles.json` inside the folder (back this file up).
+
+**Updating:**
+- Copy a newer release over the folder, then run `update-windows.bat` (it reinstalls packages and rebuilds).
+- If the folder is a git clone, `update-windows.bat` also pulls the latest code first.
+
+## Install on macOS / Linux
+
+```bash
+# Node.js 20+ and a C/C++ compiler (Xcode CLT on macOS, build-essential on Linux)
+npm install
+echo "NEXT_PUBLIC_LOCAL_MODE=true" > .env.local
+npm run fetch-ephe        # optional asteroid files
+npm run build
+npm run local:start       # http://localhost:3000
+```
+
+## Development
 
 ```bash
 npm install
-npm run dev
+npm run dev               # http://localhost:3000 (add NEXT_PUBLIC_LOCAL_MODE=true to .env.local)
+npm test                  # vitest – all unit and golden tests
+npx tsc --noEmit          # type check
 ```
 
-Then open [http://localhost:3000](http://localhost:3000).
+The online site (Vercel) uses Clerk + Supabase keys from its environment settings; never commit `.env*` files.
+
+## GitHub
+
+- To publish the current work on the **`ashutosh`** branch, run **`push-ashutosh-branch.bat`** inside your git clone.
+- Then open a pull request on GitHub to merge into `main`.
+- See **GITHUB_PUSH.md** for the step-by-step guide and **CHANGES.md** for the release notes.
 
 ## Designers
 

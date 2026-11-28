@@ -295,7 +295,7 @@ export function CoreCalculationControls({ ayanamsaDegrees }: { ayanamsaDegrees?:
       <label className="flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2 text-[11px] text-muted-foreground">
         <span>House cusp</span>
         <span className="relative inline-flex items-center">
-          <select aria-label="House cusp system" value={houseSystem} onChange={(event) => setHouseSystem(event.target.value as "placidus" | "carter" | "equal")} className="appearance-none bg-transparent pr-5 text-[11px] font-semibold text-foreground outline-none">
+          <select aria-label="House cusp system" value={houseSystem} onChange={(event) => { const next = event.target.value as "placidus" | "carter" | "equal"; setHouseSystem(next); if (next === "carter") useKundaliStore.getState().setCarterZodiac("nirayanaA"); }} className="appearance-none bg-transparent pr-5 text-[11px] font-semibold text-foreground outline-none">
             <option value="placidus">Placidus</option>
             <option value="equal">Equal</option>
             <option value="carter">Carter</option>

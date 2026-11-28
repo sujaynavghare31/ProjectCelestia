@@ -12,9 +12,9 @@ describe("KP horary question detection", () => {
   });
 
   it("provides the full grouped question catalogue and leaves unmatched text unselected", () => {
-    expect(HORARY_QUESTION_GROUPS).toHaveLength(11);
+    expect(HORARY_QUESTION_GROUPS).toHaveLength(25);
     const count = HORARY_QUESTION_GROUPS.reduce((total, { questions }) => total + questions.length, 0);
-    expect(count).toBe(53);
+    expect(count).toBe(174);
     expect(detectQuestionCategory("")).toBeNull();
     expect(detectQuestionCategory("Tell me about my future")).toBeNull();
   });

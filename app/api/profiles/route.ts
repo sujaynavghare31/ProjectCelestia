@@ -4,6 +4,10 @@ import { metric } from "@vercel/functions";
 import { ChartSex } from "../../../lib/generated/prisma/enums";
 import { ClerkAccountConflictError, getCurrentDatabaseUser } from "@/lib/clerk-user";
 import { prisma } from "@/lib/prisma";
+import { isLocalMode } from "@/lib/clerk-config";
+import { deleteLocalProfile, listLocalProfiles, LocalProfileConflictError, saveLocalProfile } from "@/lib/server/local-profile-store";
+
+const LOCAL_USER_ID = "local-user";
 
 export const preferredRegion = ["bom1"];
 
@@ -87,6 +91,7 @@ function serializeProfile(profile: {
 }
 
 async function getProfiles(timings: ProfileTimings) {
+  if (isLocalMode) return NextResponse.json({ userId: LOCAL_USER_ID, profiles: await listLocalProfiles() });
   const authStartedAt = performance.now();
   let clerkUserId: string | null | undefined;
   try {
@@ -164,6 +169,12 @@ export function GET() {
 }
 
 async function deleteProfile(request: Request) {
+  if (isLocalMode) {
+    const localId = new URL(request.url).searchParams.get("id")?.trim() ?? "";
+    if (!localId || localId.length > 100) return NextResponse.json({ error: "This saved chart could not be found." }, { status: 400 });
+    if (!(await deleteLocalProfile(localId))) return NextResponse.json({ error: "This saved chart could not be found." }, { status: 404 });
+    return NextResponse.json({ id: localId });
+  }
   const user = await getCurrentDatabaseUser();
   const userId = user?.id;
   if (!userId) return NextResponse.json({ error: "Sign in to remove saved charts." }, { status: 401 });
@@ -182,8 +193,8 @@ export function DELETE(request: Request) {
 }
 
 async function saveProfile(request: Request) {
-  const user = await getCurrentDatabaseUser();
-  const userId = user?.id;
+  const user = isLocalMode ? null : await getCurrentDatabaseUser();
+  const userId = isLocalMode ? LOCAL_USER_ID : user?.id;
   if (!userId) return NextResponse.json({ error: "Sign in to save this chart." }, { status: 401 });
 
   let body: unknown;
@@ -240,6 +251,28 @@ async function saveProfile(request: Request) {
     city: city || null,
     notes,
   };
+
+  if (isLocalMode) {
+    try {
+      const saved = await saveLocalProfile({
+        chartName: profileData.chartName,
+        fullName: profileData.fullName,
+        dateOfBirth: date,
+        timeOfBirth: time,
+        sex,
+        latitude: profileData.latitude,
+        longitude: profileData.longitude,
+        timezone,
+        city: profileData.city,
+        notes,
+      }, id || undefined);
+      if (!saved) return NextResponse.json({ error: "This saved chart could not be found." }, { status: 404 });
+      return NextResponse.json({ profile: saved }, { status: id ? 200 : 201 });
+    } catch (error) {
+      if (error instanceof LocalProfileConflictError) return NextResponse.json({ error: error.message }, { status: 409 });
+      throw error;
+    }
+  }
 
   let profileId = id;
   try {
