@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { SavedProfile } from "@/lib/saved-profiles-cache";
@@ -25,10 +25,28 @@ async function readAll(): Promise<SavedProfile[]> {
 
 async function writeAll(profiles: SavedProfile[]) {
   await mkdir(DATA_DIR, { recursive: true });
-  const temp = `${FILE}.${process.pid}.tmp`;
-  await writeFile(temp, `${JSON.stringify(profiles, null, 2)}\n`, "utf8");
-  await rename(temp, FILE);
+  const body = `${JSON.stringify(profiles, null, 2)}\n`;
+  const temp = `${FILE}.${process.pid}.${Date.now()}.tmp`;
+  await writeFile(temp, body, "utf8");
+  // Windows: rename over an existing file can fail (EPERM / EBUSY / EACCES) while antivirus,
+  // OneDrive or the editor holds it. Retry briefly, then fall back to writing the file directly.
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      await rename(temp, FILE);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? "";
+      if (!["EPERM", "EBUSY", "EACCES", "EEXIST"].includes(code)) { await rm(temp, { force: true }); throw error; }
+      await new Promise((resolve) => setTimeout(resolve, 60 * (attempt + 1)));
+    }
+  }
+  await writeFile(FILE, body, "utf8");
+  await rm(temp, { force: true });
 }
+
+const sameBirth = (a: Partial<SavedProfile>, b: Partial<SavedProfile>) =>
+  a.dateOfBirth === b.dateOfBirth && (a.timeOfBirth ?? "").slice(0, 5) === (b.timeOfBirth ?? "").slice(0, 5)
+  && Math.abs(Number(a.latitude) - Number(b.latitude)) < 1e-4 && Math.abs(Number(a.longitude) - Number(b.longitude)) < 1e-4;
 
 const byUpdated = (a: SavedProfile, b: SavedProfile) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
 
@@ -45,7 +63,9 @@ export function saveLocalProfile(input: LocalProfileInput, id?: string) {
     const profiles = await readAll();
     if (input.chartName) {
       const clash = profiles.find((profile) => profile.chartName?.toLowerCase() === input.chartName?.toLowerCase() && profile.id !== id);
-      if (clash) throw new LocalProfileConflictError("A chart with this name already exists. Choose a different chart name.");
+      // Saving the same person again (same name and birth details) updates that chart instead of failing.
+      if (clash && !id && sameBirth(clash, input)) id = clash.id;
+      else if (clash) throw new LocalProfileConflictError(`A different chart is already saved as "${input.chartName}". Choose another name or save as a copy.`);
     }
     const updatedAt = new Date().toISOString();
     if (id) {

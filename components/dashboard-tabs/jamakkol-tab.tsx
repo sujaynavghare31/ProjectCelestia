@@ -10,8 +10,11 @@ import {
   jamakkol,
   PLANET_COLORS,
   renderJamakkolChart,
+  renderJamakkolNorthChart,
+  type JamakkolDegreeFormat,
   type JamakkolResult,
 } from "@/lib/astro/jamakkol-engine";
+import { nakshatraName } from "@/lib/astrology/localization";
 import { formatJama, jamaGrahas } from "@/src/lib/jamakkol/jamaGrahas";
 import {
   JAMAKKOL_COPY,
@@ -67,9 +70,9 @@ function timezoneOffset(date: string, time: string, timezone: string) {
   return (localAsUtc - instant.getTime()) / 3_600_000;
 }
 
-function JamakkolChart({ result, language }: { result: JamakkolResult; language: JamakkolLanguage }) {
+function JamakkolChart({ result, language, degreeFormat, varga = 1, subtitle, upagrahaLabels, north = false }: { result: JamakkolResult; language: JamakkolLanguage; degreeFormat: JamakkolDegreeFormat; varga?: 1 | 9; subtitle?: string; upagrahaLabels: string[]; north?: boolean }) {
   const copy = JAMAKKOL_COPY[language];
-  const svg = renderJamakkolChart(result, { size: 620, language });
+  const svg = north ? renderJamakkolNorthChart(result, { size: 620, language, degreeFormat, varga, subtitle }) : renderJamakkolChart(result, { size: 620, language, degreeFormat, varga, subtitle });
   return (
     <div className="mx-auto w-full max-w-[620px]">
       <div
@@ -84,7 +87,8 @@ function JamakkolChart({ result, language }: { result: JamakkolResult; language:
           </span>
         ))}
         <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ backgroundColor: COLORS.points.text }} />{copy.udayam} · {copy.aarudam} · {copy.kavippu}</span>
-        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ backgroundColor: COLORS.upagraha.text }} />{translatePlanet("Mandi", language)}</span>
+        {upagrahaLabels.map((label) => <span key={label} className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ backgroundColor: COLORS.upagraha.text }} />{label}</span>)}
+        {varga === 9 && <span>V = vargottama (same sign in D1 and D9)</span>}
         <span>{language === "ta" ? "↑ உச்சம் · (வ) வக்கிரம்" : "↑ exalted · (R) retrograde"}</span>
       </div>
     </div>
@@ -245,7 +249,23 @@ export default function JamakkolTab({ profile, data, chartMode, transitDate, tra
   const ayanamsa = useKundaliStore((state) => state.ayanamsa);
   const zodiacMode = useKundaliStore((state) => state.zodiacMode);
   const customAyanamsaDegrees = useKundaliStore((state) => state.customAyanamsaDegrees);
-  const nodeType = useKundaliStore((state) => state.nodeType);
+  // Jamakkol uses its own node setting (Mean by default); the Core Dashboard setting is not changed.
+  const [nodeType, setNodeType] = useState<"true" | "mean">("mean");
+  const [degreeFormat, setDegreeFormat] = useState<JamakkolDegreeFormat>("degmin");
+  const [showD9, setShowD9] = useState(false);
+  const [d9Style, setD9Style] = useState<"south" | "north" | "both">("both");
+  useEffect(() => {
+    try {
+      const node = window.localStorage.getItem("celestia-jamakkol-node");
+      if (node === "true" || node === "mean") setNodeType(node);
+      const degrees = window.localStorage.getItem("celestia-jamakkol-degrees");
+      if (degrees === "deg" || degrees === "degmin" || degrees === "none") setDegreeFormat(degrees);
+      setShowD9(window.localStorage.getItem("celestia-jamakkol-d9") === "1");
+      const style = window.localStorage.getItem("celestia-jamakkol-d9-style");
+      if (style === "south" || style === "north" || style === "both") setD9Style(style);
+    } catch { /* storage unavailable */ }
+  }, []);
+  const remember = (key: string, value: string) => { try { window.localStorage.setItem(key, value); } catch { /* ignore */ } };
   const jamaDateTime = chartMode === "birth"
     ? { date: profile.date, time: profile.time }
     : transitMode === "specific"
@@ -327,7 +347,8 @@ export default function JamakkolTab({ profile, data, chartMode, transitDate, tra
         (jamaDateTime.time.length === 5 ? `${jamaDateTime.time}:00` : jamaDateTime.time) &&
       ephemeris.input.lat === profile.lat &&
       ephemeris.input.lng === profile.lng &&
-      ephemeris.input.timezone === profile.timezone;
+      ephemeris.input.timezone === profile.timezone &&
+      (ephemeris.input.nodeType ?? "true") === nodeType;
     const jamaEphemeris = [jamaData, data].find(matchesInput);
     if (!jamaEphemeris) return null;
     const planets = Object.fromEntries(jamaEphemeris.planets.map((planet) => [planet.name, planet.longitude]));
@@ -341,6 +362,7 @@ export default function JamakkolTab({ profile, data, chartMode, transitDate, tra
       lon: profile.lng,
       place: profile.city,
       ascendant: jamaEphemeris.ascendant.longitude,
+      mc: jamaEphemeris.mc?.longitude ?? null,
       ayanamsa: jamaEphemeris.ayanamsa.degrees,
       planets: planets as { Mars: number; Mercury: number; Jupiter: number; Venus: number; Saturn: number; Sun?: number; Moon?: number; Rahu?: number },
       retrograde: Object.fromEntries(jamaEphemeris.planets.filter((planet) => ["Mars", "Mercury", "Jupiter", "Venus", "Saturn"].includes(planet.name)).map((planet) => [planet.name, planet.motion === "R"])),
@@ -348,7 +370,7 @@ export default function JamakkolTab({ profile, data, chartMode, transitDate, tra
         .filter((upagraha) => upagrahaSelection.includes(upagraha.key))
         .map((upagraha) => ({ name: upagraha.name, short: upagraha.abbr, longitude: upagraha.longitude })),
     });
-  }, [data, jamaData, jamaDateTime.date, jamaDateTime.time, profile, computedUpagrahas, upagrahaSelection]);
+  }, [data, jamaData, jamaDateTime.date, jamaDateTime.time, profile, computedUpagrahas, upagrahaSelection, nodeType]);
 
   if (!active) {
     return (
@@ -364,6 +386,8 @@ export default function JamakkolTab({ profile, data, chartMode, transitDate, tra
     );
   }
   const jamaCalculation = jamaGrahas(jamaDateTime.date, jamaDateTime.time);
+  const selectedUpagrahaLabels = computedUpagrahas.filter((item) => upagrahaSelection.includes(item.key)).map((item) => `${item.name} (${item.abbr})`);
+  const nakPada = (longitude: number) => { const l = ((longitude % 360) + 360) % 360; return `${nakshatraName(Math.floor(l / (360 / 27)), "en")} ${Math.floor((l % (360 / 27)) / (360 / 108)) + 1}`; };
   const [year, month, day] = jamaDateTime.date.split("-").map(Number);
   const monthName = language === "ta"
     ? new Intl.DateTimeFormat("ta-IN", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, day)))
@@ -379,9 +403,29 @@ export default function JamakkolTab({ profile, data, chartMode, transitDate, tra
     <div className="space-y-4 pt-4">
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
         <h2 className="text-base font-semibold">{copy.heading}</h2>
-        <JamakkolLanguageSelector language={language} onChange={setLanguage} />
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <label className="flex items-center gap-1.5">Node
+            <select aria-label="Rahu Ketu node mode" value={nodeType} onChange={(event) => { const value = event.target.value as "true" | "mean"; setNodeType(value); remember("celestia-jamakkol-node", value); }} className="h-8 rounded-md border border-input bg-card px-2">
+              <option value="mean">Mean Node</option><option value="true">True Node</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-1.5">Degrees in chart
+            <select aria-label="Degrees in chart" value={degreeFormat} onChange={(event) => { const value = event.target.value as JamakkolDegreeFormat; setDegreeFormat(value); remember("celestia-jamakkol-degrees", value); }} className="h-8 rounded-md border border-input bg-card px-2">
+              <option value="none">Off</option><option value="deg">Degree</option><option value="degmin">Degree + minute</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-1.5"><input type="checkbox" checked={showD9} onChange={(event) => { setShowD9(event.target.checked); remember("celestia-jamakkol-d9", event.target.checked ? "1" : "0"); }} />Show D9 (Navamsa) chart</label>
+          {showD9 && (
+            <label className="flex items-center gap-1.5">D9 style
+              <select aria-label="D9 chart style" value={d9Style} onChange={(event) => { const value = event.target.value as "south" | "north" | "both"; setD9Style(value); remember("celestia-jamakkol-d9-style", value); }} className="h-8 rounded-md border border-input bg-card px-2">
+                <option value="south">South Indian</option><option value="north">North Indian</option><option value="both">South + North</option>
+              </select>
+            </label>
+          )}
+          <JamakkolLanguageSelector language={language} onChange={setLanguage} />
+        </div>
       </section>
-      <p className="text-xs font-medium text-muted-foreground">{calculatedFor}</p>
+      <p className="text-xs font-medium text-muted-foreground">{calculatedFor} · {nodeType === "mean" ? "Mean node" : "True node"}</p>
       <section className="rounded-xl border border-border bg-card p-3 shadow-sm" aria-label="Upagrahas on chart">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
           <strong>Upagrahas on chart:</strong>
@@ -405,7 +449,11 @@ export default function JamakkolTab({ profile, data, chartMode, transitDate, tra
           <button type="button" onClick={() => setUpagrahaSelection(["yk"])} className="rounded-md border border-border px-2 py-1">Reset</button>
         </div>
       </section>
-      <section className="rounded-xl border border-border bg-card p-3 shadow-sm sm:p-5"><JamakkolChart result={active} language={language} /></section>
+      <div className={showD9 ? "grid gap-4 lg:grid-cols-2" : ""}>
+        <section className="rounded-xl border border-border bg-card p-3 shadow-sm sm:p-5"><JamakkolChart result={active} language={language} degreeFormat={degreeFormat} subtitle={nodeType === "mean" ? "Mean node" : "True node"} upagrahaLabels={selectedUpagrahaLabels} /></section>
+        {showD9 && d9Style !== "north" && <section className="rounded-xl border border-border bg-card p-3 shadow-sm sm:p-5" aria-label="D9 Navamsa chart, South Indian"><JamakkolChart result={active} language={language} degreeFormat={degreeFormat} varga={9} subtitle="D9 · Navamsa" upagrahaLabels={selectedUpagrahaLabels} /></section>}
+        {showD9 && d9Style !== "south" && <section className="rounded-xl border border-border bg-card p-3 shadow-sm sm:p-5" aria-label="D9 Navamsa chart, North Indian"><JamakkolChart north result={active} language={language} degreeFormat={degreeFormat} varga={9} subtitle={`Houses from the D9 Udayam · ${nodeType === "mean" ? "Mean" : "True"} node`} upagrahaLabels={selectedUpagrahaLabels} /></section>}
+      </div>
       <details open={upagrahasOpen} onToggle={(event) => setUpagrahasOpen(event.currentTarget.open)} className="rounded-xl border border-border bg-card p-4 shadow-sm">
         <summary className="cursor-pointer text-sm font-semibold">Upagraha details</summary>
         <div className="mt-3 overflow-x-auto">
@@ -415,7 +463,7 @@ export default function JamakkolTab({ profile, data, chartMode, transitDate, tra
               <tr key={upagraha.key} className="border-b border-border">
                 <td className="px-2 py-2 font-medium">{upagraha.name} ({upagraha.abbr})</td>
                 <td>{upagraha.partNo}</td><td>{upagraha.lord}</td><td>{upagraha.startTime}</td>
-                <td className="font-mono">{upagraha.longitude.toFixed(5)}°</td><td>—</td>
+                <td className="font-mono">{upagraha.longitude.toFixed(5)}°</td><td>{nakPada(upagraha.longitude)}</td>
                 <td><input aria-label={`Show ${upagraha.name} on chart`} type="checkbox" checked={upagrahaSelection.includes(upagraha.key)} onChange={(event) => setUpagrahaSelection((current) => event.target.checked ? [...current, upagraha.key] : current.filter((key) => key !== upagraha.key))} /></td>
               </tr>
             ))}</tbody>

@@ -1868,7 +1868,9 @@ export function KundaliDashboard({
     setSaveDialogMode("update");
     setSaveDialogName(enteredChartName);
     if (enteredChartName) {
+      // Quick save; if it fails (e.g. the name is taken) open the dialog so the error and options are visible.
       if (await saveProfile(savedProfileId, enteredChartName)) setSaveDialogOpen(false);
+      else setSaveDialogOpen(true);
       return;
     }
     setSaveDialogOpen(true);
@@ -2775,7 +2777,7 @@ export function KundaliDashboard({
               </div>
             </div>
             <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
-              {tableData ? (tableData.input.zodiacMode === "tropical" ? <TropicalPlanetTable data={tableData} rows={[tableData.ascendant, ...tableData.planets.filter((planet) => chartPlanetVisible(planet, viewPreferences))]} /> : <PlanetTable data={tableData} decimal={decimalDegrees} language={language} preferences={viewPreferences} nodeType={nodeType} interceptedSigns={tableData.interceptedSigns} />) : <div className="grid h-60 place-items-center text-xs text-muted-foreground">{displayLoading ? <span className="inline-flex items-center gap-2"><LoaderCircle className="size-4 animate-spin text-primary" /> Calculating positions</span> : "No planetary data"}</div>}
+              {tableData ? (tableData.input.zodiacMode === "tropical" ? <TropicalPlanetTable data={tableData} rows={[tableData.ascendant, ...(tableData.mc ? [{ ...tableData.mc, name: "MC", id: "tropical-mc" }] : []), ...tableData.planets.filter((planet) => chartPlanetVisible(planet, viewPreferences)), ...tableData.points.filter((point) => chartPointVisible(point, viewPreferences))]} /> : <PlanetTable data={tableData} decimal={decimalDegrees} language={language} preferences={viewPreferences} nodeType={nodeType} interceptedSigns={tableData.interceptedSigns} />) : <div className="grid h-60 place-items-center text-xs text-muted-foreground">{displayLoading ? <span className="inline-flex items-center gap-2"><LoaderCircle className="size-4 animate-spin text-primary" /> Calculating positions</span> : "No planetary data"}</div>}
             </div>
             {cuspDetailData && (
               <details className="group mt-3 rounded-lg border border-border bg-muted dark:bg-muted/40">

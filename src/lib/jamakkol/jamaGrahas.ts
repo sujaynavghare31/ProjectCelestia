@@ -4,7 +4,9 @@ export const JAMA_TAMIL_SIGNS = ["Mesham", "Rishabam", "Mithunam", "Kadagam", "S
 export const JAMA_WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
 const LORD_INDEX = [0, 6, 1, 3, 2, 4, 5] as const;
-const EXALT_SIGN = [0, 1, 9, 5, 3, 11, 6, 1] as const;
+// Vedic exaltation signs in JAMA_NAMES order: Sun Aries, Mars Capricorn, Jupiter Cancer, Mercury Virgo,
+// Venus Pisces, Saturn Libra, Moon Taurus, Snake (Rahu) Taurus.
+export const EXALT_SIGN = [0, 9, 3, 5, 11, 6, 1, 1] as const;
 
 export interface JamaGraha {
   k: number;

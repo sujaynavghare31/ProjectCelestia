@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 const schema = z.object({
   targets: z.array(z.object({ label: z.string().max(40), longitude: z.number() })).min(1).max(12),
   fromYear: z.number().int().min(1900).max(2150),
-  years: z.number().int().min(1).max(15),
+  years: z.number().int().min(1).max(40),
   zodiacMode: z.enum(["sidereal", "tropical"]),
   ayanamsa: z.string().default("lahiri"),
   customAyanamsaDegrees: z.number().optional(),

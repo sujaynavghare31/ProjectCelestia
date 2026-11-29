@@ -1,3 +1,48 @@
+# Update 11 (final)
+
+- **Jamakkol: Vedic exaltation fixed.** Jama grahas are now marked exalted in the correct signs: Sun Aries, Moon Taurus, Mars Capricorn, Mercury Virgo, Jupiter Cancer, Venus Pisces, Saturn Libra, Rahu (Snake) Taurus. Saturn in Pisces is no longer shown as exalted.
+- **Jamakkol D9 in North Indian style.** With "Show D9 (Navamsa) chart" ticked, a new **D9 style** choice (South Indian / North Indian / South + North, default both) draws the Navamsa as a North Indian diamond as well as the South Indian square. It uses the same settings as the other charts: degrees, ticked upagrahas, node and vargottama marks. Houses count from the D9 Udayam (the Jamakkol lagna).
+- **Prediction → Nadi:** the "Import my readings" and "Download workbook template" buttons are removed. The tab shows the nadiamsa readings, the rectification candidates and the planet nadiamsas.
+- GitHub: `push-ashutoshupdates-branch.bat` pushes to the new branch **`ashutoshupdates`**.
+
+# Update 10
+
+## Fixes
+- **Save chart:**
+  - Saving a chart whose name already exists with the same birth details now updates it instead of failing.
+  - If a save cannot complete (for example, a *different* person already has that name), the save dialog opens with the reason and the options to update or save a copy.
+  - On Windows, saving no longer fails when antivirus or OneDrive holds the file: it retries, then writes directly.
+
+## Jamakkol
+- **Degrees inside every box:** for example `MA 7°13′`, `ASC 14°27′`, `Yk 14°14′`, `UD 15°18′`. The "Degrees in chart" choice offers Off, Degree, or Degree + minute.
+- **MC** is shown in the chart and in the centre list.
+- **All six upagrahas** (Yk, Kl, Mr, Ap, Gu, Md) are drawn with degrees when ticked, with one legend chip each. The Upagraha details table now fills in nakshatra-pada.
+- **Rahu/Ketu node:** Jamakkol has its own dropdown and defaults to **Mean**. The Core Dashboard setting is not changed.
+- **"Show D9 (Navamsa) chart":** a second chart with ASC, MC, all planets, UD, AR, KV and the ticked upagraha(s), each with its D9 degree. Vargottama points are marked **V**.
+
+## Prediction
+- **Age windows:**
+  - marriage and children 21–60, education 5–80, profession 21–65, health 0–90;
+  - Past, Current and Upcoming are shown in **5-year age blocks** (strongest two per block);
+  - every card shows dates and ages.
+- **Marriage / Children:**
+  - the first favourable upcoming period is highlighted as **"Most likely next period"**;
+  - Children ("if not, then when") lists the next two favourable periods with ages.
+- **Education** is worded by stage: school years, board exams, college, higher studies.
+- **Profession:**
+  - **Job vs Business** bar with plain reasons;
+  - career periods labelled **Opportunity / new role**, **Promotion / recognition**, **Job change / shift**, **Business start / expansion**, **Heavier responsibility**, or **Pressure in job — risk of break or change (prepare a backup)**, each with a suggestion.
+- **New Nadi sub-tab (Chandra Kala Nadi):**
+  - choose the counting sequence; see the Lagna nadiamsa, its reading, the neighbouring nadiamsas with birth times (rectification) and each planet's nadiamsa;
+  - **Import my readings (.xlsx)** reads your notes from `Chandra_Kala_Nadi_Readings_Modern.xlsx`, saved in `.local-data/nadi-readings.json` on a laptop install;
+  - portal-generated readings are clearly labelled as not from the book, and a disclaimer is shown.
+
+## Core Dashboard (Sayana)
+- The planet table has a **"Nakshatra (fixed star)"** column for every planet, angle and asteroid. It shows:
+  - the nearest major star (★ = within 1°, angles 1.5°; "near" = within 5°);
+  - the **Arabic lunar mansion** (28 manazil).
+- A **"Planets on fixed stars"** summary sits under the table.
+
 # Update 9
 
 ## Sayana (tropical) charts use fixed stars

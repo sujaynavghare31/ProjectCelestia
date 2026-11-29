@@ -2,8 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { EphemerisResponse, PlanetPosition } from "@/lib/kundali-types";
-import { contactReading, starContacts, starTimeline, type StarPosition } from "@/lib/astrology/fixedStarEngine";
+import { contactReading, nearestStar, starContacts, starTimeline, type StarPosition } from "@/lib/astrology/fixedStarEngine";
+import { lunarMansion } from "@/lib/astrology/lunarMansions";
+import { POINT_CATALOG } from "@/src/lib/points/catalog";
 import { VOCATION_TABLES } from "@/lib/astrology/prediction/vocationTables.generated";
+import { STAR_POINT_THEME } from "@/lib/astrology/fixedStars";
+const STAR_POINT_THEME_HAS = (point: string) => Boolean(STAR_POINT_THEME[point]);
 
 const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
 const cache = new Map<string, StarPosition[][]>();
@@ -41,36 +45,62 @@ const WESTERN_DIGNITY = (name: string, lon: number) => {
 };
 const decanRuler = (lon: number) => { const s = Math.floor(norm(lon) / 30); return VOCATION_TABLES.face[s][Math.min(2, Math.floor((norm(lon) - s * 30) / 10))]; };
 
-/** Planet table for Sayana (tropical) charts: essential dignity, decan and fixed-star contacts instead of Vedic columns. */
+/** Planet table for Sayana (tropical) charts: essential dignity, decan, nearest fixed star and lunar mansion instead of Vedic columns. */
 export function TropicalPlanetTable({ data, rows }: { data: EphemerisResponse; rows: PlanetPosition[] }) {
   const stars = useFixedStars(data);
+  const ANGLES = new Set(["Ascendant", "MC"]);
+  const label = (name: string) => name === "Rahu" ? "North Node" : name === "Ketu" ? "South Node" : name;
+  const rowInfo = useMemo(() => rows.map((p) => {
+    const near = stars.sets ? nearestStar(p.longitude, stars.sets[0]) : null;
+    const orb = ANGLES.has(p.name) ? 1.5 : 1;
+    return { p, near, onStar: !!near && near.distance <= orb, closeBy: !!near && near.distance > orb && near.distance <= 5, mansion: lunarMansion(p.longitude) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [stars.sets, rows]);
   const contacts = useMemo(() => stars.sets ? starContacts(Object.fromEntries(rows.map((r) => [r.name, r.longitude])), stars.sets[0]) : [], [stars.sets, rows]);
+  const catalogMeaning = (name: string) => POINT_CATALOG.find((c) => c.name === name || c.name.startsWith(`${name} `))?.meaning;
+  const chip = (tone: string) => tone === "benefic" ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200" : tone === "malefic" ? "bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200" : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200";
+  const dist = (d: number) => `${Math.floor(d)}°${String(Math.round((d % 1) * 60)).padStart(2, "0")}′`;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] text-left text-xs">
+      <table className="w-full min-w-[820px] text-left text-xs">
         <thead className="sticky top-0 bg-card text-xs uppercase tracking-[0.12em] text-muted-foreground">
-          <tr>{["Planet", "Sign", "Longitude", "Motion", "Declination", "Dignity", "Decan", "Fixed star (conjunction)"].map((h) => <th key={h} className="whitespace-nowrap px-1.5 py-2 font-medium">{h}</th>)}</tr>
+          <tr>{["Planet", "Sign", "Longitude", "Motion", "Declination", "Dignity", "Decan"].map((h) => <th key={h} className="whitespace-nowrap px-1.5 py-2 font-medium">{h}</th>)}
+            <th className="px-1.5 py-2 font-medium" title="Sayana view: nearest major fixed star (★ = conjunction) and the Arabic lunar mansion, used instead of Vedic nakshatras.">Nakshatra (fixed star) ⓘ</th></tr>
         </thead>
         <tbody className="divide-y divide-slate-200 dark:divide-slate-800/50">
-          {rows.map((p) => {
-            const c = contacts.filter((x) => x.point === p.name);
+          {rowInfo.map(({ p, near, onStar, closeBy, mansion }) => {
             const classical = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"].includes(p.name);
             return (
               <tr key={p.id}>
-                <td className="whitespace-nowrap px-1.5 py-1.5 font-semibold">{p.name === "Rahu" ? "North Node" : p.name === "Ketu" ? "South Node" : p.name}</td>
+                <td className="whitespace-nowrap px-1.5 py-1.5 font-semibold">{label(p.name)}</td>
                 <td className="whitespace-nowrap px-1.5 py-1.5">{p.signName}</td>
                 <td className="whitespace-nowrap px-1.5 py-1.5 font-mono">{dms(p.longitude)}</td>
-                <td className="px-1.5 py-1.5">{p.name === "Ascendant" ? "—" : p.motion === "R" ? "Retrograde" : "Direct"}</td>
-                <td className="whitespace-nowrap px-1.5 py-1.5 font-mono">{p.declination >= 0 ? "N" : "S"} {Math.abs(p.declination).toFixed(2)}°{Math.abs(p.declination) > 23.45 ? " OOB" : ""}</td>
+                <td className="px-1.5 py-1.5">{ANGLES.has(p.name) ? "—" : p.motion === "R" ? "Retrograde" : "Direct"}</td>
+                <td className="whitespace-nowrap px-1.5 py-1.5 font-mono">{p.declination >= 0 ? "N" : "S"} {Math.abs(p.declination ?? 0).toFixed(2)}°{Math.abs(p.declination ?? 0) > 23.45 ? " OOB" : ""}</td>
                 <td className="px-1.5 py-1.5">{classical ? WESTERN_DIGNITY(p.name, p.longitude) : "—"}</td>
                 <td className="px-1.5 py-1.5">{decanRuler(p.longitude)}</td>
-                <td className="px-1.5 py-1.5">{stars.sets ? (c.length ? c.map((x) => <span key={x.star.name} title={`${x.star.nature} · ${x.star.gift} · caution: ${x.star.caution}`} className={`mr-1 inline-block rounded px-1.5 py-0.5 ${x.star.tone === "benefic" ? "bg-emerald-50 text-emerald-800" : x.star.tone === "malefic" ? "bg-rose-50 text-rose-800" : "bg-amber-50 text-amber-800"}`}>{x.star.name} {(x.orb * 60).toFixed(0)}′</span>) : "—") : stars.error ? "unavailable" : "…"}</td>
+                <td className="min-w-[200px] px-1.5 py-1.5">
+                  {!stars.sets ? (stars.error ? "stars unavailable" : "…")
+                    : onStar && near ? <span title={`${near.star.nature} · ${near.star.gift} · caution: ${near.star.caution}`} className={`inline-block rounded px-1.5 py-0.5 font-semibold ${chip(near.star.tone)}`}>{near.star.name} {dist(near.distance)} ★</span>
+                      : closeBy && near ? <span title={`${near.star.nature} · ${near.star.gift}`}>near {near.star.name} {dist(near.distance)}</span>
+                        : <span title={mansion.meaning}>{mansion.name}</span>}
+                  <span className="block text-[10px] text-muted-foreground" title={mansion.meaning}>{mansion.name} · mansion {mansion.number}</span>
+                </td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <p className="mt-2 px-1.5 text-[11px] text-muted-foreground">Sayana (tropical) view: Western essential dignities, Chaldean decans and conjunctions with the major fixed stars (orb 1°, angles 1.5°). Hover a star for its nature.</p>
+      <p className="mt-2 px-1.5 text-[11px] text-muted-foreground">Sayana (tropical) view: Western essential dignities, Chaldean decans, the nearest of 48 major fixed stars (★ = within 1°, angles 1.5°; &quot;near&quot; = within 5°) and the 28 Arabic lunar mansions in place of nakshatras.</p>
+      {stars.sets && (
+        <section className="mt-3 rounded-lg border border-border p-3 text-xs">
+          <h4 className="mb-1 font-semibold">Planets on fixed stars</h4>
+          {contacts.length ? <ul className="list-disc space-y-1 pl-4">{contacts.map((c) => {
+            const m = catalogMeaning(c.point);
+            return <li key={`${c.point}-${c.star.name}`}>{STAR_POINT_THEME_HAS(c.point) ? contactReading(c) : `${c.star.name} on ${label(c.point)}${m ? ` (${m})` : ""}: ${c.star.tone === "malefic" ? `${c.star.gift}, but take care — ${c.star.caution}` : c.star.gift}.`}</li>;
+          })}</ul> : <p className="text-muted-foreground">No planet or asteroid sits within 1° of a major fixed star.</p>}
+        </section>
+      )}
     </div>
   );
 }
