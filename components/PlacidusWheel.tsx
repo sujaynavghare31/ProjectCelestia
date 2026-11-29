@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import type { CelestialLanguage, EphemerisResponse, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
 import { useKundaliStore } from "@/lib/kundali-store";
 import { formatPlanetDegree, planetChartDisplayName, planetChartName, signName } from "@/lib/astrology/localization";
@@ -169,61 +170,76 @@ function PlacidusWheel({
 }) {
   const hoveredPlanet = useKundaliStore((state) => state.hoveredPlanet);
   const setHoveredPlanet = useKundaliStore((state) => state.setHoveredPlanet);
-  const referenceLongitude = cusps.find((cusp) => cusp.house === referenceHouse)?.longitude ?? ascendant.longitude;
-  const visiblePlanets = planets.filter((planet) => (
-    (preferences.showOuterPlanets || !["Uranus", "Neptune", "Pluto"].includes(planet.name))
-    && (preferences.showAsteroids || !["Chiron", "Lilith"].includes(planet.name))
-  ));
-  const visiblePoints = points.filter((planet) => {
-    if (planet.name === "Part of Fortune") return preferences.showFortune;
-    if (planet.name === "Mandi" || planet.name === "Gulika") return preferences.showUpagrahas;
-    if (planet.name === "Chiron" || planet.name === "Lilith") return preferences.showAsteroids;
-    return true;
-  });
-  const chartBodies: WheelBody[] = [
-    ...visiblePlanets.map((planet) => ({ ...planet, transit: labelPlanetsAsTransit && planet.name !== "Ascendant" })),
-    ...visiblePoints.map((planet) => ({ ...planet, transit: labelPlanetsAsTransit })),
-    ...(overlay ?? [])
-      .filter((planet) => (
-        (preferences.showOuterPlanets || !["Uranus", "Neptune", "Pluto"].includes(planet.name))
-        && (preferences.showAsteroids || !["Chiron", "Lilith"].includes(planet.name))
-      ))
-      .map((planet) => ({ ...planet, transit: true })),
-  ];
-  let arudhaPadas: ArudhaPada[] = [];
-  if (preferences.showArudhaPadas) {
-    try {
-      arudhaPadas = calculateArudhaPadas({
-        lagnaSign: Math.floor(((ascendant.longitude % 360) + 360) % 360 / 30),
-        planets: [
-          { name: "Ascendant", sign: Math.floor(((ascendant.longitude % 360) + 360) % 360 / 30) },
-          ...visiblePlanets.map((planet) => ({ name: planet.name, sign: Math.floor((((planet.longitude % 360) + 360) % 360) / 30) })),
-          ...visiblePoints.map((point) => ({ name: point.name, sign: Math.floor((((point.longitude % 360) + 360) % 360) / 30) })),
-        ],
-      }).filter((pada) =>
-        preferences.arudhaPadaMode === "all"
-        || pada.label === "AL"
-        || pada.label === "UL",
-      );
-    } catch {
-      arudhaPadas = [];
+  const {
+    referenceLongitude,
+    arudhaPadas,
+    sortedCusps,
+    cuspLabelResult,
+    bodyPlacements,
+    aspectLines,
+  } = useMemo(() => {
+    const referenceLongitude = cusps.find((cusp) => cusp.house === referenceHouse)?.longitude ?? ascendant.longitude;
+    const visiblePlanets = planets.filter((planet) => (
+      (preferences.showOuterPlanets || !["Uranus", "Neptune", "Pluto"].includes(planet.name))
+      && (preferences.showAsteroids || !["Chiron", "Lilith"].includes(planet.name))
+    ));
+    const visiblePoints = points.filter((planet) => {
+      if (planet.name === "Part of Fortune") return preferences.showFortune;
+      if (planet.name === "Mandi" || planet.name === "Gulika") return preferences.showUpagrahas;
+      if (planet.name === "Chiron" || planet.name === "Lilith") return preferences.showAsteroids;
+      return true;
+    });
+    const chartBodies: WheelBody[] = [
+      ...visiblePlanets.map((planet) => ({ ...planet, transit: labelPlanetsAsTransit && planet.name !== "Ascendant" })),
+      ...visiblePoints.map((planet) => ({ ...planet, transit: labelPlanetsAsTransit })),
+      ...(overlay ?? [])
+        .filter((planet) => (
+          (preferences.showOuterPlanets || !["Uranus", "Neptune", "Pluto"].includes(planet.name))
+          && (preferences.showAsteroids || !["Chiron", "Lilith"].includes(planet.name))
+        ))
+        .map((planet) => ({ ...planet, transit: true })),
+    ];
+    let arudhaPadas: ArudhaPada[] = [];
+    if (preferences.showArudhaPadas) {
+      try {
+        arudhaPadas = calculateArudhaPadas({
+          lagnaSign: Math.floor(((ascendant.longitude % 360) + 360) % 360 / 30),
+          planets: [
+            { name: "Ascendant", sign: Math.floor(((ascendant.longitude % 360) + 360) % 360 / 30) },
+            ...visiblePlanets.map((planet) => ({ name: planet.name, sign: Math.floor((((planet.longitude % 360) + 360) % 360) / 30) })),
+            ...visiblePoints.map((point) => ({ name: point.name, sign: Math.floor((((point.longitude % 360) + 360) % 360) / 30) })),
+          ],
+        }).filter((pada) =>
+          preferences.arudhaPadaMode === "all"
+          || pada.label === "AL"
+          || pada.label === "UL",
+        );
+      } catch {
+        arudhaPadas = [];
+      }
     }
-  }
-  const sortedCusps = Array.from({ length: 12 }, (_, index) => cusps.find((cusp) => cusp.house === index + 1))
-    .filter((cusp): cusp is EphemerisResponse["houseCusps"][number] => cusp !== undefined);
-  const cuspLabelResult = cusps.length === 12
-    ? cuspLabels(
-      cusps.map((cusp) => cusp.longitude),
-      {
-        signStyle: preferences.cuspLabelSignStyle,
-        degreeFormat: preferences.cuspLabelDegreeFormat,
-        showHouseNumber: true,
-      },
-      ascendant.longitude,
-    )
-    : null;
-  const bodyPlacements = getBodyPlacements(chartBodies, referenceLongitude);
-  const aspectLines = getAspectLines(visiblePlanets, referenceLongitude);
+    const sortedCusps = Array.from({ length: 12 }, (_, index) => cusps.find((cusp) => cusp.house === index + 1))
+      .filter((cusp): cusp is EphemerisResponse["houseCusps"][number] => cusp !== undefined);
+    const cuspLabelResult = cusps.length === 12
+      ? cuspLabels(
+        cusps.map((cusp) => cusp.longitude),
+        {
+          signStyle: preferences.cuspLabelSignStyle,
+          degreeFormat: preferences.cuspLabelDegreeFormat,
+          showHouseNumber: true,
+        },
+        ascendant.longitude,
+      )
+      : null;
+    return {
+      referenceLongitude,
+      arudhaPadas,
+      sortedCusps,
+      cuspLabelResult,
+      bodyPlacements: getBodyPlacements(chartBodies, referenceLongitude),
+      aspectLines: getAspectLines(visiblePlanets, referenceLongitude),
+    };
+  }, [ascendant, planets, points, cusps, referenceHouse, overlay, labelPlanetsAsTransit, preferences]);
   return (
     <svg
       viewBox="0 0 1000 1000"

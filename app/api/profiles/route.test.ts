@@ -68,6 +68,10 @@ function deleteRequest(id?: string) {
   return new Request(url, { method: "DELETE" });
 }
 
+function getRequest(query = "") {
+  return new Request(`http://localhost/api/profiles${query}`);
+}
+
 describe("/api/profiles", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -83,7 +87,7 @@ describe("/api/profiles", () => {
   it("returns all saved chart fields when loading profiles", async () => {
     mocks.findUserWithProfiles.mockResolvedValue({ profiles: [savedProfile] });
 
-    const response = await GET();
+    const response = await GET(getRequest());
     const result = await response.json();
 
     expect(response.status).toBe(200);
@@ -94,8 +98,9 @@ describe("/api/profiles", () => {
       where: { clerkId: "clerk-user-1" },
       select: {
         profiles: {
-          orderBy: { updatedAt: "desc" },
-          take: 200,
+          orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+          skip: 0,
+          take: 51,
           select: {
             id: true,
             chartName: true,
@@ -130,9 +135,22 @@ describe("/api/profiles", () => {
     expect(result.userId).toBe("clerk-user-1");
   });
 
-  it("persists and returns all chart details when saving a new profile", async () => {
-    mocks.create.mockResolvedValue({ id: savedProfile.id });
+  it("loads an individual saved chart with its complete notes", async () => {
     mocks.findFirst.mockResolvedValue(savedProfile);
+
+    const response = await GET(getRequest("?id=profile-1"));
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(result.profile.notes).toBe("Synthetic chart notes");
+    expect(mocks.findFirst).toHaveBeenCalledWith({
+      where: { id: "profile-1", userId: "user-1" },
+      select: expect.objectContaining({ notes: true }),
+    });
+  });
+
+  it("persists and returns all chart details in a single create query", async () => {
+    mocks.create.mockResolvedValue(savedProfile);
 
     const response = await POST(request({
       name: "Sample chart",
@@ -163,8 +181,22 @@ describe("/api/profiles", () => {
         city: "Sample City",
         notes: "Synthetic chart notes",
       }),
-      select: { id: true },
+      select: {
+        id: true,
+        chartName: true,
+        fullName: true,
+        dateOfBirth: true,
+        timeOfBirth: true,
+        sex: true,
+        latitude: true,
+        longitude: true,
+        timezone: true,
+        city: true,
+        notes: true,
+        updatedAt: true,
+      },
     });
+    expect(mocks.findFirst).not.toHaveBeenCalled();
     expect(result.profile).toMatchObject({
       id: "profile-1",
       chartName: "Sample chart",
@@ -241,7 +273,7 @@ describe("/api/profiles", () => {
   it("returns a JSON error instead of an empty failure response when profile loading fails", async () => {
     mocks.findUserWithProfiles.mockRejectedValue(new Error("Database unavailable"));
 
-    const response = await GET();
+    const response = await GET(getRequest());
 
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({
@@ -255,7 +287,7 @@ describe("/api/profiles", () => {
       "This email is already linked to another account. Sign in with the original account or verify this email to reconnect it.",
     ));
 
-    const response = await GET();
+    const response = await GET(getRequest());
 
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({
@@ -267,14 +299,15 @@ describe("/api/profiles", () => {
     mocks.findUserWithProfiles.mockResolvedValue(null);
     mocks.findMany.mockResolvedValue([savedProfile]);
 
-    const response = await GET();
+    const response = await GET(getRequest());
 
     expect(response.status).toBe(200);
     expect(mocks.getCurrentDatabaseUser).toHaveBeenCalledWith("clerk-user-1", expect.any(Function));
     expect(mocks.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { userId: "user-1" },
-      orderBy: { updatedAt: "desc" },
-      take: 200,
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      skip: 0,
+      take: 51,
     }));
     expect(response.headers.get("server-timing")).toMatch(/clerk-profile;dur=[\d.]+/);
   });
@@ -282,7 +315,7 @@ describe("/api/profiles", () => {
   it("does not query the database when Clerk authentication is missing", async () => {
     mocks.auth.mockResolvedValue({ userId: null });
 
-    const response = await GET();
+    const response = await GET(getRequest());
 
     expect(response.status).toBe(401);
     expect(response.headers.get("server-timing")).toMatch(/auth;dur=[\d.]+, db;dur=0\.00/);

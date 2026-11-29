@@ -102,13 +102,14 @@ export function usePointPositions(input: PointChartInput | null, keys: string[])
 let availablePromise: Promise<string[] | null> | null = null;
 
 /** Point keys the server can calculate (null while loading / unknown). */
-export function useAvailablePointKeys() {
+export function useAvailablePointKeys(enabled = true) {
   const [keys, setKeys] = useState<string[] | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     availablePromise ??= fetch("/api/points").then((response) => (response.ok ? response.json() : null)).then((payload: { available?: string[] } | null) => payload?.available ?? null).catch(() => null);
     let active = true;
     void availablePromise.then((value) => { if (active) setKeys(value); });
     return () => { active = false; };
-  }, []);
+  }, [enabled]);
   return keys;
 }

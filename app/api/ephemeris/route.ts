@@ -207,6 +207,16 @@ function getQueryInput(request: Request): unknown {
     ayanamsa: params.get("ayanamsa"),
     nodeType: params.get("nodeType"),
   };
+  const nameFirstLetter = params.get("nameFirstLetter");
+  if (nameFirstLetter !== null) {
+    const initial = nameFirstLetter.trim();
+    if (Array.from(initial).length !== 1) {
+      throw new Error("nameFirstLetter query parameter must contain exactly one character.");
+    }
+    input.nameFirstLetter = initial;
+  }
+  const gender = params.get("gender");
+  if (gender !== null) input.gender = gender;
   const stringParams = ["zodiacMode", "calculationMode", "ageMode", "dashaSeed", "houseSystem"] as const;
   for (const key of stringParams) {
     const value = params.get(key);

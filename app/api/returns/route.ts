@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import swe from "swisseph";
 import { z } from "zod";
 import { consumeRateLimit } from "@/lib/server/rate-limit";
+import { withApiMetrics } from "@/lib/server/api-metrics";
+import { canonicalJson, TtlLruCache } from "@/lib/server/lru-cache";
 
 export const runtime = "nodejs";
 export const preferredRegion = ["bom1"];
@@ -18,6 +20,7 @@ const schema = z.object({
 const PRECESSION_PER_YEAR = 50.29 / 3600;
 const norm = (value: number) => ((value % 360) + 360) % 360;
 const signed = (value: number) => norm(value + 180) - 180;
+const responseCache = new TtlLruCache<unknown>(128, 24 * 60 * 60 * 1000);
 
 function julian(date: Date) {
   return swe.swe_julday(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600, swe.SE_GREG_CAL);
@@ -48,12 +51,21 @@ function roots(f: (jd: number) => number, a: number, b: number, step: number) {
   return found;
 }
 
-export async function POST(request: Request) {
-  const limit = consumeRateLimit(request, "ephemeris");
-  if (!limit.allowed) return NextResponse.json({ error: "Too many requests." }, { status: 429 });
+async function postReturns(request: Request) {
+  const limit = consumeRateLimit(request, "returns");
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid returns request." }, { status: 400 });
-  const { birthUtc, year, ayanamsaAtBirth } = parsed.data;
+  const input = parsed.data;
+  const cacheKey = canonicalJson(input);
+  const cached = responseCache.get(cacheKey);
+  if (cached) return NextResponse.json(cached, { headers: { "X-Celestia-Cache": "HIT" } });
+  const { birthUtc, year, ayanamsaAtBirth } = input;
   try {
     const birth = new Date(birthUtc);
     const jdBirth = julian(birth);
@@ -77,15 +89,21 @@ export async function POST(request: Request) {
       .sort((x, y) => Math.abs(x - sidereal) - Math.abs(y - sidereal));
     const tithiPravesh = candidates[0];
 
-    return NextResponse.json({
+    const response = {
       natalSunTropical: natalSun,
       natalElongation,
       natalTithi: Math.floor(natalElongation / 12) + 1,
       tropicalReturnUtc: toDate(tropical).toISOString(),
       siderealReturnUtc: toDate(sidereal).toISOString(),
       tithiPraveshUtc: tithiPravesh === undefined ? null : toDate(tithiPravesh).toISOString(),
-    });
+    };
+    responseCache.set(cacheKey, response);
+    return NextResponse.json(response);
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Return calculation failed." }, { status: 500 });
   }
+}
+
+export function POST(request: Request) {
+  return withApiMetrics("returns", "POST", () => postReturns(request));
 }

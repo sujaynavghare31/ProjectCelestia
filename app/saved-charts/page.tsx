@@ -228,18 +228,22 @@ export default async function SavedChartsPage() {
     where: { clerkId: clerkUserId },
     select: {
       profiles: {
-        orderBy: { updatedAt: "desc" },
-        take: 200,
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        take: 51,
         select: profileSelect,
       },
     },
   });
-  const profiles = savedCharts?.profiles.map(serializeProfile) ?? [];
+  const fetchedProfiles = savedCharts?.profiles ?? [];
+  const hasMoreProfiles = fetchedProfiles.length > 50;
+  const profiles = fetchedProfiles.slice(0, 50).map(serializeProfile);
 
   return (
     <SavedChartsLibrary
       userId={clerkUserId}
       initialProfiles={profiles}
+      initialHasMore={hasMoreProfiles}
+      initialNextOffset={hasMoreProfiles ? profiles.length : null}
       createProfileAction={createProfile}
       saveProfileNotesAction={saveProfileNotes}
       deleteProfileAction={deleteProfile}

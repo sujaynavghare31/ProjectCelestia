@@ -1,9 +1,24 @@
 import { NextResponse } from "next/server";
 import swe from "swisseph";
+import { z } from "zod";
 import { localDateTimeToUtc, shiftLocalDate } from "@/lib/astrology/timezone";
+import { withApiMetrics } from "@/lib/server/api-metrics";
+import { canonicalJson, TtlLruCache } from "@/lib/server/lru-cache";
 import { consumeRateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
+export const preferredRegion = ["bom1"];
+
+const requestSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  timezone: z.string().min(1).max(100),
+  ayanamsa: z.string().max(40).optional(),
+  customAyanamsaDegrees: z.number().finite().optional(),
+});
+const responseCache = new TtlLruCache<unknown>(128, 60 * 60 * 1000);
 
 type HousesResult = { ascendant: number; error?: string };
 type RiseResult = { transitTime: number; error?: string };
@@ -47,10 +62,21 @@ function siderealAscendant(ms: number, lat: number, lon: number, ayanamsaDegrees
   return ((houses.ascendant - ayanamsaDegrees) % 360 + 360) % 360;
 }
 
-export async function POST(request: Request) {
-  if (!consumeRateLimit(request, "timepoints")) return NextResponse.json({ error: "Too many requests." }, { status: 429 });
+async function postTimepoints(request: Request) {
+  const limit = consumeRateLimit(request, "timepoints");
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
   try {
-    const body = await request.json() as { date: string; time: string; lat: number; lng: number; timezone: string; ayanamsa?: string; customAyanamsaDegrees?: number };
+    const parsed = requestSchema.safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ error: "Invalid time point request." }, { status: 400 });
+    const body = parsed.data;
+    const cacheKey = canonicalJson(body);
+    const cached = responseCache.get(cacheKey);
+    if (cached) return NextResponse.json(cached, { headers: { "X-Celestia-Cache": "HIT" } });
     const moment = localDateTimeToUtc(body.date, body.time, body.timezone);
     const dateParts = new Intl.DateTimeFormat("en-CA", { timeZone: body.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(moment);
     const localDate = `${dateParts.slice(0, 4)}-${dateParts.slice(5, 7)}-${dateParts.slice(8, 10)}`;
@@ -94,8 +120,14 @@ export async function POST(request: Request) {
     const mandiStart = start.getTime() + saturnIndex * partLength;
     const mandiLongitude = siderealAscendant(mandiStart + partLength / 2, body.lat, body.lng, ayanamsaDegrees);
     values.push({ key: "md", name: "Mandi", abbr: "Md", partNo: saturnIndex + 1, lord: "Saturn", startTime: new Intl.DateTimeFormat("en-GB", { timeZone: body.timezone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(mandiStart + partLength / 2), longitude: mandiLongitude, signIndex: Math.floor(mandiLongitude / 30), degreeText: "", nakshatra: "", pada: 1 });
-    return NextResponse.json({ values });
+    const response = { values };
+    responseCache.set(cacheKey, response);
+    return NextResponse.json(response);
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to calculate time points." }, { status: 400 });
   }
+}
+
+export function POST(request: Request) {
+  return withApiMetrics("timepoints", "POST", () => postTimepoints(request));
 }

@@ -1,7 +1,5 @@
 import type { EphemerisRequest, EphemerisResponse } from "@/lib/kundali-types";
 
-type PublicEphemerisRequest = Omit<EphemerisRequest, "nameFirstLetter" | "gender">;
-
 const RESPONSE_CACHE_TTL_MS = 5_000;
 const RESPONSE_CACHE_LIMIT = 32;
 const inFlightRequests = new Map<string, Promise<EphemerisResponse>>();
@@ -20,7 +18,7 @@ function normalizeTime(time: string) {
   return /^\d{2}:\d{2}$/.test(time) ? `${time}:00` : time;
 }
 
-export function createEphemerisUrl(input: PublicEphemerisRequest) {
+export function createEphemerisUrl(input: EphemerisRequest) {
   const params: Record<string, string> = {
     date: input.date,
     time: normalizeTime(input.time),
@@ -32,6 +30,14 @@ export function createEphemerisUrl(input: PublicEphemerisRequest) {
     zodiacMode: input.zodiacMode ?? "sidereal",
     houseSystem: input.houseSystem ?? "placidus",
   };
+  if (input.nameFirstLetter !== undefined) {
+    const initial = input.nameFirstLetter.trim();
+    if (Array.from(initial).length !== 1) {
+      throw new Error("nameFirstLetter must contain exactly one character.");
+    }
+    params.nameFirstLetter = initial;
+  }
+  if (input.gender !== undefined) params.gender = input.gender;
   if (input.calculationMode) params.calculationMode = input.calculationMode;
   if (input.kp !== undefined) params.kp = String(input.kp);
   if (input.customAyanamsaDegrees !== undefined) params.customAyanamsaDegrees = String(input.customAyanamsaDegrees);
@@ -47,7 +53,7 @@ export function createEphemerisUrl(input: PublicEphemerisRequest) {
   return `/api/ephemeris?${query.toString()}`;
 }
 
-export function fetchEphemeris(input: PublicEphemerisRequest): Promise<EphemerisResponse> {
+export function fetchEphemeris(input: EphemerisRequest): Promise<EphemerisResponse> {
   const url = createEphemerisUrl(input);
   const cached = responseCache.get(url);
   if (cached) {

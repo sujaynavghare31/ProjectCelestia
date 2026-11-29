@@ -1,6 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { createEphemerisUrl, fetchEphemeris } from "@/lib/astrology/ephemeris-client";
+import type { EphemerisRequest } from "@/lib/kundali-types";
 import { GET, POST } from "./route";
 
 describe("ephemeris response cache", () => {
@@ -67,30 +68,44 @@ describe("ephemeris response cache", () => {
   });
 
   it("serves canonical GET requests with public edge caching", async () => {
-    const url = createEphemerisUrl({
+    const input: EphemerisRequest = {
       date: "1990-01-01",
-      time: "12:00",
+      time: "12:00:00",
       lat: 19.076,
       lng: 72.8777,
       timezone: "Asia/Kolkata",
-      ayanamsa: "LAHIRI",
+      ayanamsa: "lahiri",
       nodeType: "true",
+      houseSystem: "placidus",
+      nameFirstLetter: "A",
+      gender: "female",
+    };
+    const url = createEphemerisUrl({
+      ...input,
+      time: "12:00",
+      ayanamsa: "LAHIRI",
     });
     const query = new URLSearchParams(url.slice(url.indexOf("?") + 1));
     expect([...query.keys()]).toEqual([...query.keys()].sort());
     expect(query.get("time")).toBe("12:00:00");
+    expect(query.get("nameFirstLetter")).toBe("A");
+    expect(query.get("gender")).toBe("female");
 
     const request = () => new Request(`http://localhost${url}`, {
       headers: { "x-forwarded-for": "192.0.2.14" },
     });
     const response = await GET(request());
     const body = await response.json() as {
+      input: { nameFirstLetter: string; gender: string };
       ascendant: { longitude: number };
       planets: Array<{ longitude: number }>;
       houseCusps: Array<{ longitude: number }>;
+      grahaAvasthas: unknown;
+      avasthaReport: unknown;
     };
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=300, s-maxage=86400, stale-while-revalidate=604800");
+    expect(body.input).toMatchObject({ nameFirstLetter: "A", gender: "female" });
     expect(body.planets.length).toBeGreaterThan(0);
 
     const postResponse = await POST(new Request("http://localhost/api/ephemeris", {
@@ -104,16 +119,41 @@ describe("ephemeris response cache", () => {
         timezone: "Asia/Kolkata",
         ayanamsa: "lahiri",
         nodeType: "true",
+        houseSystem: "placidus",
+        nameFirstLetter: "A",
+        gender: "female",
       }),
     }));
     const postBody = await postResponse.json() as typeof body;
+    expect(postBody).toEqual(body);
     expect(body.ascendant).toEqual(postBody.ascendant);
     expect(body.planets).toEqual(postBody.planets);
     expect(body.houseCusps).toEqual(postBody.houseCusps);
+    expect(body.grahaAvasthas).toEqual(postBody.grahaAvasthas);
+    expect(body.avasthaReport).toEqual(postBody.avasthaReport);
 
     const cacheHit = await GET(request());
     expect(cacheHit.headers.get("X-Celestia-Cache")).toBe("HIT");
     expect(cacheHit.headers.get("Cache-Control")).toBe("public, max-age=300, s-maxage=86400, stale-while-revalidate=604800");
+  });
+
+  it("rejects full names in the GET initial parameter", async () => {
+    const url = createEphemerisUrl({
+      date: "1990-01-01",
+      time: "12:00",
+      lat: 19.076,
+      lng: 72.8777,
+      timezone: "Asia/Kolkata",
+      ayanamsa: "lahiri",
+      nodeType: "true",
+    });
+    const requestUrl = new URL(`http://localhost${url}`);
+    requestUrl.searchParams.set("nameFirstLetter", "A private name");
+    const response = await GET(new Request(requestUrl, {
+      headers: { "x-forwarded-for": "192.0.2.16" },
+    }));
+
+    expect(response.status).toBe(400);
   });
 
   it("deduplicates concurrent and immediately repeated client GETs", async () => {

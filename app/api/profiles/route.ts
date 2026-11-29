@@ -8,6 +8,21 @@ import { isLocalMode } from "@/lib/clerk-config";
 import { deleteLocalProfile, listLocalProfiles, LocalProfileConflictError, saveLocalProfile } from "@/lib/server/local-profile-store";
 
 const LOCAL_USER_ID = "local-user";
+const PROFILE_LIST_PAGE_SIZE = 50;
+const profileSelect = {
+  id: true,
+  chartName: true,
+  fullName: true,
+  dateOfBirth: true,
+  timeOfBirth: true,
+  sex: true,
+  latitude: true,
+  longitude: true,
+  timezone: true,
+  city: true,
+  notes: true,
+  updatedAt: true,
+} as const;
 
 export const preferredRegion = ["bom1"];
 
@@ -90,8 +105,32 @@ function serializeProfile(profile: {
   };
 }
 
-async function getProfiles(timings: ProfileTimings) {
-  if (isLocalMode) return NextResponse.json({ userId: LOCAL_USER_ID, profiles: await listLocalProfiles() });
+async function getProfiles(timings: ProfileTimings, request: Request) {
+  const url = new URL(request.url);
+  const requestedId = url.searchParams.get("id")?.trim() ?? "";
+  const rawOffset = url.searchParams.get("offset") ?? "0";
+  const offset = /^\d+$/.test(rawOffset) ? Number(rawOffset) : Number.NaN;
+  if (requestedId.length > 100 || !Number.isSafeInteger(offset) || offset < 0 || offset > 100_000) {
+    return NextResponse.json({ error: "Invalid saved chart query." }, { status: 400 });
+  }
+  if (isLocalMode) {
+    const profiles = await listLocalProfiles();
+    if (requestedId) {
+      const profile = profiles.find(({ id }) => id === requestedId);
+      return profile
+        ? NextResponse.json({ userId: LOCAL_USER_ID, profile })
+        : NextResponse.json({ error: "This saved chart could not be found." }, { status: 404 });
+    }
+    const page = profiles.slice(offset, offset + PROFILE_LIST_PAGE_SIZE + 1);
+    const hasMore = page.length > PROFILE_LIST_PAGE_SIZE;
+    const visibleProfiles = page.slice(0, PROFILE_LIST_PAGE_SIZE);
+    return NextResponse.json({
+      userId: LOCAL_USER_ID,
+      profiles: visibleProfiles,
+      hasMore,
+      nextOffset: hasMore ? offset + visibleProfiles.length : null,
+    });
+  }
   const authStartedAt = performance.now();
   let clerkUserId: string | null | undefined;
   try {
@@ -103,26 +142,27 @@ async function getProfiles(timings: ProfileTimings) {
 
   const dbStartedAt = performance.now();
   try {
+    if (requestedId) {
+      const user = await getCurrentDatabaseUser(clerkUserId, (durationMs) => {
+        timings.clerkProfile += durationMs;
+      });
+      if (!user) return NextResponse.json({ error: "Sign in to load saved charts." }, { status: 401 });
+      const profile = await prisma.profile.findFirst({
+        where: { id: requestedId, userId: user.id },
+        select: profileSelect,
+      });
+      return profile
+        ? NextResponse.json({ userId: clerkUserId, profile: serializeProfile(profile) })
+        : NextResponse.json({ error: "This saved chart could not be found." }, { status: 404 });
+    }
     const savedCharts = await prisma.user.findUnique({
       where: { clerkId: clerkUserId },
       select: {
         profiles: {
-          orderBy: { updatedAt: "desc" },
-          take: 200,
-          select: {
-            id: true,
-            chartName: true,
-            fullName: true,
-            dateOfBirth: true,
-            timeOfBirth: true,
-            sex: true,
-            latitude: true,
-            longitude: true,
-            timezone: true,
-            city: true,
-            notes: true,
-            updatedAt: true,
-          },
+          orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+          skip: offset,
+          take: PROFILE_LIST_PAGE_SIZE + 1,
+          select: profileSelect,
         },
       },
     });
@@ -136,36 +176,28 @@ async function getProfiles(timings: ProfileTimings) {
 
       profiles = await prisma.profile.findMany({
         where: { userId: user.id },
-        orderBy: { updatedAt: "desc" },
-        take: 200,
-        select: {
-          id: true,
-          chartName: true,
-          fullName: true,
-          dateOfBirth: true,
-          timeOfBirth: true,
-          sex: true,
-          latitude: true,
-          longitude: true,
-          timezone: true,
-          city: true,
-          notes: true,
-          updatedAt: true,
-        },
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        skip: offset,
+        take: PROFILE_LIST_PAGE_SIZE + 1,
+        select: profileSelect,
       });
     }
 
+    const hasMore = profiles.length > PROFILE_LIST_PAGE_SIZE;
+    const visibleProfiles = profiles.slice(0, PROFILE_LIST_PAGE_SIZE);
     return NextResponse.json({
       userId: clerkUserId,
-      profiles: profiles.map(serializeProfile),
+      profiles: visibleProfiles.map(serializeProfile),
+      hasMore,
+      nextOffset: hasMore ? offset + visibleProfiles.length : null,
     });
   } finally {
     timings.db = Math.max(0, performance.now() - dbStartedAt - timings.clerkProfile);
   }
 }
 
-export function GET() {
-  return withProfileMetrics("GET", getProfiles);
+export function GET(request: Request) {
+  return withProfileMetrics("GET", (timings) => getProfiles(timings, request));
 }
 
 async function deleteProfile(request: Request) {
@@ -274,7 +306,6 @@ async function saveProfile(request: Request) {
     }
   }
 
-  let profileId = id;
   try {
     if (id) {
       const { count } = await prisma.profile.updateMany({
@@ -285,8 +316,11 @@ async function saveProfile(request: Request) {
         return NextResponse.json({ error: "This saved chart could not be found in your account." }, { status: 404 });
       }
     } else {
-      const created = await prisma.profile.create({ data: { ...profileData, userId }, select: { id: true } });
-      profileId = created.id;
+      const created = await prisma.profile.create({
+        data: { ...profileData, userId },
+        select: profileSelect,
+      });
+      return NextResponse.json({ profile: serializeProfile(created) }, { status: 201 });
     }
   } catch (error) {
     if (isUniqueConstraintError(error)) {
@@ -295,23 +329,7 @@ async function saveProfile(request: Request) {
     throw error;
   }
 
-  const saved = await prisma.profile.findFirst({
-    where: { id: profileId, userId },
-    select: {
-      id: true,
-      chartName: true,
-      fullName: true,
-      dateOfBirth: true,
-      timeOfBirth: true,
-      sex: true,
-      latitude: true,
-      longitude: true,
-      timezone: true,
-      city: true,
-      notes: true,
-      updatedAt: true,
-    },
-  });
+  const saved = await prisma.profile.findFirst({ where: { id, userId }, select: profileSelect });
   if (!saved) return NextResponse.json({ error: "Chart save could not be confirmed." }, { status: 500 });
 
   return NextResponse.json({ profile: serializeProfile(saved) }, { status: id ? 200 : 201 });

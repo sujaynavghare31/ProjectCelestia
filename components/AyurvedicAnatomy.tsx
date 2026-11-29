@@ -195,7 +195,7 @@ export function AyurvedicAnatomy({
 
         <div className="order-1 md:order-2">
           <div style={{ aspectRatio: imageAspectRatio }} className="relative mx-auto w-full max-w-md overflow-hidden rounded-[1.5rem] border border-stone-200 bg-[#07141d] shadow-[0_16px_34px_rgba(31,53,57,0.14)]">
-            <Image src={imageSrc} alt="Kalapurusha elemental anatomy map" fill priority sizes="(min-width: 1280px) 24vw, 90vw" className="object-cover object-center" />
+            <Image src={imageSrc} alt="Kalapurusha elemental anatomy map" fill loading="lazy" sizes="(min-width: 1280px) 24vw, 90vw" className="object-cover object-center" />
             {ANATOMY_NODES.map((node) => {
               const isActive = node.house === activeHouse;
               const hasMajorTransit = activeMajorTransitHouses.has(node.house);

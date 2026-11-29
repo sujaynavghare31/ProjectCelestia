@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useTheme } from "next-themes";
 import { UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
@@ -37,48 +37,50 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { KundaliDashboard } from "@/components/kundali-dashboard";
+import NumerologyProfileFields from "@/components/numerology/numerology-profile-fields";
+import type { NumerologyDashboardData } from "@/components/numerology/numerology-calculator";
 import type { CelestialLanguage } from "@/lib/kundali-types";
 import { useKundaliStore } from "@/lib/kundali-store";
-import { TABLES, chaldeanSum, computeProfile, digitSum, kuaOf, masterReduce, pythSum, reduce, relationLabel } from "@/lib/numerology";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { isLocalClerkFallback, isLocalMode } from "@/lib/clerk-config";
 import CelestiaLoader from "@/components/ui/CelestiaLoader";
 
 const gridNumbers = [4, 9, 2, 3, 5, 7, 8, 1, 6];
 
-const planetDetails: Record<number, {
-  planet: string;
-  traits: string;
-  colors: string[];
-  swatches: string[];
-  gemstone: string;
-  unfavorableColors: string[];
-  enemies: number[];
-  friends: number[];
-  luckyDay: string;
-}> = {
-  1: { planet: "Sun", traits: "Initiative, leadership, confidence", colors: ["Gold", "Orange"], swatches: ["bg-amber-300", "bg-amber-400"], gemstone: "Ruby", unfavorableColors: ["Black", "Deep blue"], enemies: [6, 8], friends: [2, 3, 9], luckyDay: "Sunday" },
-  2: { planet: "Moon", traits: "Intuition, empathy, imagination", colors: ["White", "Silver"], swatches: ["bg-slate-100", "bg-slate-400"], gemstone: "Pearl", unfavorableColors: ["Dark red", "Black"], enemies: [8], friends: [1, 3, 5], luckyDay: "Monday" },
-  3: { planet: "Jupiter", traits: "Wisdom, expression, optimism", colors: ["Yellow", "Violet"], swatches: ["bg-yellow-400", "bg-violet-500"], gemstone: "Yellow sapphire", unfavorableColors: ["Black", "Dark green"], enemies: [6], friends: [1, 2, 9], luckyDay: "Thursday" },
-  4: { planet: "Rahu", traits: "Originality, discipline, persistence", colors: ["Electric blue", "Grey"], swatches: ["bg-sky-300", "bg-stone-400"], gemstone: "Hessonite", unfavorableColors: ["Red", "Orange"], enemies: [1, 8], friends: [5, 6], luckyDay: "Saturday" },
-  5: { planet: "Mercury", traits: "Adaptability, curiosity, communication", colors: ["Emerald", "Turquoise"], swatches: ["bg-emerald-500", "bg-teal-400"], gemstone: "Emerald", unfavorableColors: ["Red", "Black"], enemies: [], friends: [1, 3, 6], luckyDay: "Wednesday" },
-  6: { planet: "Venus", traits: "Harmony, aesthetics, responsibility", colors: ["Rose", "Sky blue"], swatches: ["bg-rose-400", "bg-sky-400"], gemstone: "Diamond", unfavorableColors: ["Dark red", "Black"], enemies: [1, 3], friends: [2, 5, 8], luckyDay: "Friday" },
-  7: { planet: "Ketu", traits: "Reflection, insight, independence", colors: ["Sea green", "White"], swatches: ["bg-teal-500", "bg-slate-100"], gemstone: "Cat’s eye", unfavorableColors: ["Black", "Dark red"], enemies: [8], friends: [1, 2, 5], luckyDay: "Monday" },
-  8: { planet: "Saturn", traits: "Ambition, resilience, achievement", colors: ["Navy", "Charcoal"], swatches: ["bg-slate-500", "bg-stone-700"], gemstone: "Blue sapphire", unfavorableColors: ["Red", "Orange"], enemies: [1, 2, 4], friends: [5, 6], luckyDay: "Saturday" },
-  9: { planet: "Mars", traits: "Courage, compassion, determination", colors: ["Red", "Coral"], swatches: ["bg-rose-300", "bg-rose-200"], gemstone: "Red coral", unfavorableColors: ["Black", "Navy"], enemies: [], friends: [1, 3, 5], luckyDay: "Tuesday" },
-};
-
-const arrowDefinitions = [
-  { numbers: [2, 5, 8], label: "Spirituality", explanation: "Inner awareness & intuition", color: "cyan" },
-  { numbers: [4, 5, 6], label: "Willpower", explanation: "Focus & determination", color: "yellow" },
-  { numbers: [1, 5, 9], label: "Intuition", explanation: "Vision & clear direction", color: "violet" },
-  { numbers: [4, 9, 2], label: "Mental plane", explanation: "Analytical & imaginative thinking", color: "blue" },
-];
-
 const arrowCoordinates: Record<number, [number, number]> = {
   1: [150, 250], 2: [250, 50], 3: [50, 150],
   4: [50, 50], 5: [150, 150], 6: [250, 250],
   7: [250, 150], 8: [50, 250], 9: [150, 50],
+};
+const EMPTY_NUMEROLOGY: NumerologyDashboardData = {
+  fullName: "",
+  birth: null,
+  digitCounts: {},
+  mulank: null,
+  mulankBreakdown: "",
+  bhagyank: null,
+  bhagyankBreakdown: "",
+  nameCompound: null,
+  nameNumber: null,
+  nameTrace: "",
+  letters: [],
+  kuaNumber: null,
+  kuaMaleNumber: null,
+  kuaFemaleNumber: null,
+  personalYear: null,
+  personalYearTrace: "",
+  personalYearProgress: 0,
+  profile: null,
+  mulankInfo: null,
+  destinyInfo: null,
+  nameInfo: null,
+  luckyNumbers: [],
+  enemyNumbers: [],
+  planes: [],
+  arrows: [],
+  missingNumbers: [],
+  luckyDates: [],
+  relationship: "—",
 };
 
 const navigationItems = [
@@ -120,6 +122,10 @@ const SynergyBondsTab = dynamic(() => import("@/components/numerology/SynergyBon
 const NumerologyWorkbench = dynamic(() => import("@/components/numerology/NumerologyWorkbench"), {
   loading: NumerologyTabLoading,
 });
+const NumerologyCalculator = dynamic(
+  () => import("@/components/numerology/numerology-calculator").then((module) => module.NumerologyCalculator),
+  { ssr: false, loading: () => null },
+);
 const ReturnsTab = dynamic(() => import("@/components/returns/ReturnsTab"), {
   ssr: false,
   loading: () => <CelestiaLoader label="Opening returns…" sublabel="Preparing Tithi Pravesh, Tajik and solar return…" tone="dashboard" />,
@@ -128,22 +134,6 @@ const MatchTab = dynamic(() => import("@/components/match/MatchTab"), {
   ssr: false,
   loading: () => <CelestiaLoader label="Opening match making…" sublabel="Preparing Kundli Milan analysis…" tone="dashboard" />,
 });
-
-function parseBirthDate(value: string) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return null;
-  const [, yearText, monthText, dayText] = match;
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  if (year < 1900 || year > 2100) return null;
-  const check = new Date(year, month - 1, day);
-  if (check.getFullYear() !== year || check.getMonth() !== month - 1 || check.getDate() !== day) return null;
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (check > today) return null;
-  return { year, month, day };
-}
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return <p className="mb-3 text-xs font-semibold uppercase tracking-[0.17em] text-muted-foreground">{children}</p>;
@@ -210,15 +200,11 @@ function MetricCard({
 
 function HomeContent({ isSignedIn }: { isSignedIn: boolean }) {
   const { resolvedTheme, setTheme } = useTheme();
-  const birthProfile = useKundaliStore((state) => state.profile);
-  const setBirthProfile = useKundaliStore((state) => state.setProfile);
   const language = useKundaliStore((state) => state.language);
   const setLanguage = useKundaliStore((state) => state.setLanguage);
   const languageLabel = language === "initials" ? "English · initials" : language === "hi" ? "Hindi" : language === "mr" ? "Marathi" : "English";
   const [mounted, setMounted] = useState(false);
   const [system, setSystem] = useState(false);
-  const fullName = birthProfile.name;
-  const dateOfBirth = birthProfile.date;
   const [kuaGender, setKuaGender] = useState<"male" | "female">("male");
   const [activeTab, setActiveTab] = useState("kundali");
   const [selectedTab, setSelectedTab] = useState("kundali");
@@ -229,8 +215,10 @@ function HomeContent({ isSignedIn }: { isSignedIn: boolean }) {
   const menuCloseButtonRef = useRef<HTMLButtonElement>(null);
   const [dashboardNavigationRequest, setDashboardNavigationRequest] = useState<{ tab: "core" | "jamakkol"; id: number } | null>(null);
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
+  const [numerologyData, setNumerologyData] = useState<NumerologyDashboardData | null>(null);
   const isDark = mounted ? resolvedTheme === "dark" : false;
   const currentYear = new Date().getFullYear();
+  const handleNumerologyCalculated = useCallback((data: NumerologyDashboardData) => setNumerologyData(data), []);
 
   useEffect(() => {
     setMounted(true);
@@ -257,102 +245,8 @@ function HomeContent({ isSignedIn }: { isSignedIn: boolean }) {
     };
   }, [mobileMenuOpen]);
 
-  const numerology = useMemo(() => {
-    const birth = parseBirthDate(dateOfBirth);
-    const letterMap = system ? TABLES.pythagorean : TABLES.chaldean;
-    const letters = Array.from(fullName.toUpperCase()).flatMap((character, index) => {
-      const value = letterMap[character];
-      return value ? [{ character, value, index }] : [];
-    });
-    const nameTotal = system ? pythSum(fullName) : chaldeanSum(fullName);
-    const nameNumber = !letters.length ? null : system ? masterReduce(nameTotal) : reduce(nameTotal);
-
-    if (!birth) {
-      return {
-        birth: null,
-        digitCounts: {} as Record<number, number>,
-        mulank: null,
-        mulankBreakdown: "",
-        bhagyank: null,
-        bhagyankBreakdown: "",
-        nameCompound: letters.length ? nameTotal : null,
-        nameNumber,
-        nameTrace: letters.length ? `${nameTotal} → ${nameNumber}` : "",
-        letters,
-        kuaNumber: null,
-        kuaMaleNumber: null,
-        kuaFemaleNumber: null,
-        personalYear: null,
-        personalYearTrace: "",
-        personalYearProgress: 0,
-        profile: null,
-      };
-    }
-
-    const todayDate = new Date();
-    const todayISO = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, "0")}-${String(todayDate.getDate()).padStart(2, "0")}`;
-    const profile = computeProfile({
-      fullName,
-      dob: dateOfBirth,
-      gender: kuaGender === "male" ? "Male" : "Female",
-      forecastYear: currentYear,
-      today: todayISO,
-    });
-    const currentDate = new Date();
-    const thisYearBirthday = new Date(currentDate.getFullYear(), birth.month - 1, birth.day);
-    const cycleStart = thisYearBirthday <= currentDate
-      ? thisYearBirthday
-      : new Date(currentDate.getFullYear() - 1, birth.month - 1, birth.day);
-    const cycleEnd = new Date(cycleStart.getFullYear() + 1, birth.month - 1, birth.day);
-    const cycleLength = cycleEnd.getTime() - cycleStart.getTime();
-    const personalYearProgress = Math.max(0, Math.min(100, ((currentDate.getTime() - cycleStart.getTime()) / cycleLength) * 100));
-    const dateDigits = dateOfBirth.replaceAll("-", "").split("").map(Number);
-    const nameTrace = `${nameTotal} → ${nameNumber}`;
-
-    return {
-      birth,
-      digitCounts: profile.loShu.counts,
-      mulank: profile.chaldean.moolank,
-      mulankBreakdown: `${String(birth.day).split("").join(" + ")} → ${profile.chaldean.moolank}`,
-      bhagyank: profile.chaldean.bhagyank,
-      bhagyankBreakdown: `${dateDigits.join(" + ")} = ${digitSum(dateOfBirth)} → ${profile.chaldean.bhagyank}`,
-      nameCompound: letters.length ? nameTotal : null,
-      nameNumber: letters.length ? (system ? profile.pythagorean.expression : profile.chaldean.nameNumber) : null,
-      nameTrace: letters.length ? nameTrace : "",
-      letters,
-      kuaNumber: profile.chaldean.kua,
-      kuaMaleNumber: kuaOf(dateOfBirth, "Male"),
-      kuaFemaleNumber: kuaOf(dateOfBirth, "Female"),
-      personalYear: profile.forecast.personalYear,
-      personalYearTrace: profile.forecast.personalYearTheme,
-      personalYearProgress,
-      profile,
-    };
-  }, [dateOfBirth, fullName, system, kuaGender, currentYear]);
-
-  const mulankInfo = numerology.mulank ? planetDetails[numerology.mulank] : null;
-  const destinyInfo = numerology.bhagyank ? planetDetails[numerology.bhagyank] : null;
-  const nameInfo = numerology.nameNumber ? planetDetails[numerology.nameNumber] : null;
-  const luckyNumbers = [...new Set([numerology.mulank, numerology.bhagyank, numerology.nameNumber].filter((value): value is number => value !== null))];
-  const enemyNumbers = numerology.mulank
-    ? [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((number) => relationLabel(numerology.mulank, number) === "Enemy")
-    : [];
-  const planes = [
-    { name: "Mental", numbers: [4, 9, 2] },
-    { name: "Emotional", numbers: [3, 5, 7] },
-    { name: "Practical", numbers: [8, 1, 6] },
-  ].map((plane) => ({
-    ...plane,
-    count: numerology.birth ? plane.numbers.filter((number) => (numerology.digitCounts[number] ?? 0) > 0).length : 0,
-    complete: numerology.birth && plane.numbers.every((number) => (numerology.digitCounts[number] ?? 0) > 0),
-  }));
-  const arrows = arrowDefinitions.map((arrow) => ({
-    ...arrow,
-    complete: numerology.birth && arrow.numbers.every((number) => (numerology.digitCounts[number] ?? 0) > 0),
-    count: numerology.birth ? arrow.numbers.filter((number) => (numerology.digitCounts[number] ?? 0) > 0).length : 0,
-  }));
-  const missingNumbers = numerology.birth ? gridNumbers.filter((number) => !(numerology.digitCounts[number] > 0)) : [];
-  const luckyDates = numerology.profile?.lucky.datesEveryMonth ?? [];
+  const numerology = numerologyData ?? EMPTY_NUMEROLOGY;
+  const { mulankInfo, destinyInfo, nameInfo, luckyNumbers, enemyNumbers, planes, arrows, missingNumbers, luckyDates, relationship } = numerology;
   const navigate = (destination: typeof navigationItems[number]["id"]) => {
     setMobileMenuOpen(false);
     setActiveNavigation(destination);
@@ -396,12 +290,6 @@ function HomeContent({ isSignedIn }: { isSignedIn: boolean }) {
       </button>
     );
   });
-  const relationship = numerology.mulank && numerology.bhagyank
-    ? relationLabel(numerology.mulank, numerology.bhagyank) === "Friend"
-      ? "Friendly"
-      : relationLabel(numerology.mulank, numerology.bhagyank)
-    : "—";
-
   return (
     <main className="relative z-0 flex min-h-screen min-w-0 flex-col overflow-x-clip bg-background text-foreground">
       <header className="sticky top-0 z-[70] shrink-0 border-b border-stone-200/70 bg-white/95 backdrop-blur dark:border-slate-700/70 dark:bg-slate-950/95">
@@ -584,6 +472,14 @@ function HomeContent({ isSignedIn }: { isSignedIn: boolean }) {
               </TabsList>
 
               <TabsContent value="numerology" className="mt-6 rounded-2xl bg-background p-4 shadow-sm shadow-stone-200/50 focus-visible:outline-none sm:p-6 dark:shadow-none">
+                {selectedTab === "numerology" && (
+                  <NumerologyCalculator
+                    system={system}
+                    kuaGender={kuaGender}
+                    currentYear={currentYear}
+                    onCalculated={handleNumerologyCalculated}
+                  />
+                )}
                 <Tabs defaultValue="core-essence" className="min-w-0">
                   <TabsList aria-label="Vibrational analysis sections" className="sticky top-0 z-30 mb-5 h-auto w-full justify-start gap-1 overflow-x-auto rounded-t-xl border border-border bg-background/95 px-2 pt-2 shadow-sm shadow-stone-200/50 backdrop-blur dark:shadow-none">
                     <TabsTrigger value="core-essence" className="h-10 rounded-t-lg px-3 text-sm text-muted-foreground hover:text-foreground data-[state=active]:text-accent-foreground after:inset-x-2 after:bg-transparent data-[state=active]:after:bg-primary">Core Essence</TabsTrigger>
@@ -598,19 +494,7 @@ function HomeContent({ isSignedIn }: { isSignedIn: boolean }) {
                     <Card>
                       <CardHeader><CardHeading icon={UserRound} title="Core Essence" detail="PROFILE INPUTS" /></CardHeader>
                       <CardContent>
-                        <div className="space-y-3.5">
-                          <label className="block">
-                            <span className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">Full name</span>
-                            <input value={fullName} onChange={(event) => setBirthProfile({ name: event.target.value })} placeholder="Enter your full name" className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/40" />
-                          </label>
-                          <label className="block">
-                            <span className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">Date of birth</span>
-                            <span className="relative block">
-                              <input type="date" value={dateOfBirth} onChange={(event) => setBirthProfile({ date: event.target.value })} className="h-10 w-full rounded-lg border border-border bg-card px-3 pr-10 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/40" />
-                              <CalendarDays className="pointer-events-none absolute right-3 top-3 size-4 text-slate-600" />
-                            </span>
-                          </label>
-                        </div>
+                        <NumerologyProfileFields />
                         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
                           <div><p className="text-xs font-medium">Name calculation</p><p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{system ? "Pythagorean" : "Chaldean"}</p></div>
                           <div className="flex items-center gap-2.5">
@@ -653,7 +537,7 @@ function HomeContent({ isSignedIn }: { isSignedIn: boolean }) {
                           </div>
                         </div>
                         <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
-                          <div className="mb-2 flex items-center justify-between"><SectionLabel>Letter values · {fullName.trim() || "enter a name"}</SectionLabel><span className="text-xs text-slate-600">{system ? "A–Z" : "CHALDEAN"}</span></div>
+                          <div className="mb-2 flex items-center justify-between"><SectionLabel>Letter values · {numerology.fullName.trim() || "enter a name"}</SectionLabel><span className="text-xs text-slate-600">{system ? "A–Z" : "CHALDEAN"}</span></div>
                           <div className="flex flex-wrap gap-1.5">
                             {numerology.letters.length ? numerology.letters.map(({ character, value, index }) => (
                               <div key={`${character}-${index}`} className="min-w-8 rounded-md border border-border bg-muted/60 px-1.5 py-1 text-center">

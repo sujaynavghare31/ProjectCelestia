@@ -2,8 +2,12 @@ import { NextResponse } from "next/server";
 import swe from "swisseph";
 import { z } from "zod";
 import { AYANAMSA_MODES } from "@/lib/server/ayanamsa-modes";
+import { withApiMetrics } from "@/lib/server/api-metrics";
+import { canonicalJson, TtlLruCache } from "@/lib/server/lru-cache";
+import { consumeRateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
+export const preferredRegion = ["bom1"];
 
 const schema = z.object({
   year: z.number().int().min(1800).max(2200),
@@ -16,6 +20,7 @@ const schema = z.object({
 const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
 const norm = (value: number) => ((value % 360) + 360) % 360;
 type Calc = { longitude: number; longitudeSpeed: number; error?: string };
+const responseCache = new TtlLruCache<unknown>(128, 24 * 60 * 60 * 1000);
 
 function makeCalculator(input: z.infer<typeof schema>) {
   const custom = input.zodiacMode === "sidereal" && input.ayanamsa === "custom";
@@ -51,10 +56,20 @@ function bisect(f: (jd: number) => boolean, lo: number, hi: number) {
   return hi;
 }
 
-export async function POST(request: Request) {
+async function postTransitCalendar(request: Request) {
+  const limit = consumeRateLimit(request, "transit-calendar");
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid transit calendar request." }, { status: 400 });
   const input = parsed.data;
+  const cacheKey = canonicalJson(input);
+  const cached = responseCache.get(cacheKey);
+  if (cached) return NextResponse.json(cached, { headers: { "X-Celestia-Cache": "HIT" } });
   try {
     const calc = makeCalculator(input);
     const start = swe.swe_julday(input.year, 1, 1, 0, swe.SE_GREG_CAL);
@@ -127,8 +142,14 @@ export async function POST(request: Request) {
       }
     }
     periods.sort((a, b) => a.start.localeCompare(b.start));
-    return NextResponse.json({ year: input.year, zodiacMode: input.zodiacMode, ayanamsa: input.zodiacMode === "tropical" ? "tropical" : input.ayanamsa, events, monthly, periods }, { headers: { "Cache-Control": "public, max-age=86400" } });
+    const response = { year: input.year, zodiacMode: input.zodiacMode, ayanamsa: input.zodiacMode === "tropical" ? "tropical" : input.ayanamsa, events, monthly, periods };
+    responseCache.set(cacheKey, response);
+    return NextResponse.json(response);
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Transit calendar failed." }, { status: 500 });
   }
+}
+
+export function POST(request: Request) {
+  return withApiMetrics("transit_calendar", "POST", () => postTransitCalendar(request));
 }

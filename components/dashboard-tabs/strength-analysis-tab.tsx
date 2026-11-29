@@ -120,8 +120,8 @@ function ShadbalaTooltip({ active, payload }: { active?: boolean; payload?: Arra
 
 function ShadbalaModule({ planets }: { planets: PlanetPosition[] }) {
   const [hoveredPlanet, setHoveredPlanet] = useState<string | null>(null);
-  const rows = calculateShadbala(planets);
-  const chartData = rows.map((row) => ({ ...row, planet: row.id }));
+  const rows = useMemo(() => calculateShadbala(planets), [planets]);
+  const chartData = useMemo(() => rows.map((row) => ({ ...row, planet: row.id })), [rows]);
   const groups = [
     { label: "Core 6 · Virupas", rows: [
       ["Positional (Sthana)", "positional"],
@@ -197,8 +197,11 @@ function calculateBhavabala(data: EphemerisResponse) {
 }
 
 function BhavabalaDashboard({ data }: { data: EphemerisResponse }) {
-  const rows = calculateBhavabala(data);
-  const chartData = rows.map((row) => ({ ...row, rupas: Number(row.rupas.toFixed(2)) }));
+  const rows = useMemo(() => calculateBhavabala(data), [data]);
+  const chartData = useMemo(
+    () => rows.map((row) => ({ ...row, rupas: Number(row.rupas.toFixed(2)) })),
+    [rows],
+  );
   const fields = [
     ["Ranking", "ranking"],
     ["Bhavadhipati (Lord's Strength)", "bhavadhipati"],

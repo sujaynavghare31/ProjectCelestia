@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import {
   removeCachedSavedProfile,
   updateCachedSavedProfile,
+  isSavedProfile,
   writeSavedProfilesCache,
   writeSelectedSavedProfileHandoff,
   type SavedChartActionResult,
@@ -211,12 +212,16 @@ function SavedChartCard({
 export default function SavedChartsLibrary({
   userId,
   initialProfiles,
+  initialHasMore = false,
+  initialNextOffset = null,
   createProfileAction,
   saveProfileNotesAction,
   deleteProfileAction,
 }: {
   userId: string;
   initialProfiles: SavedProfile[];
+  initialHasMore?: boolean;
+  initialNextOffset?: number | null;
   createProfileAction: (formData: FormData) => Promise<SavedChartActionResult<SavedProfile>>;
   saveProfileNotesAction: SaveNotesAction;
   deleteProfileAction: DeleteProfileAction;
@@ -226,10 +231,14 @@ export default function SavedChartsLibrary({
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("updated");
   const [addChartOpen, setAddChartOpen] = useState(false);
+  const [hasMoreProfiles, setHasMoreProfiles] = useState(initialHasMore);
+  const [nextOffset, setNextOffset] = useState(initialNextOffset);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
 
   useEffect(() => {
-    writeSavedProfilesCache(userId, initialProfiles);
-  }, [initialProfiles, userId]);
+    writeSavedProfilesCache(userId, profiles);
+  }, [profiles, userId]);
 
   const visibleProfiles = useMemo(() => {
     const matching = profiles.filter((profile) => matchesSavedProfileQuery(profile, query));
@@ -283,6 +292,38 @@ export default function SavedChartsLibrary({
     updateCachedSavedProfile(userId, profile);
     setQuery("");
     setAddChartOpen(false);
+  };
+
+  const loadMoreProfiles = async () => {
+    if (loadingMore || !hasMoreProfiles || nextOffset === null) return;
+    setLoadingMore(true);
+    setLoadMoreError(null);
+    try {
+      const response = await fetch(`/api/profiles?offset=${nextOffset}`, { cache: "no-store" });
+      const payload: unknown = await response.json();
+      if (!response.ok || !payload || typeof payload !== "object") {
+        const error = payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+          ? payload.error
+          : `Saved charts could not be loaded (${response.status}).`;
+        throw new Error(error);
+      }
+      const page = payload as { userId?: unknown; profiles?: unknown; hasMore?: unknown; nextOffset?: unknown };
+      const pageProfiles = page.profiles;
+      if (page.userId !== userId || !Array.isArray(pageProfiles) || !pageProfiles.every(isSavedProfile)) {
+        throw new Error("The saved charts service returned an invalid response.");
+      }
+      setProfiles((current) => {
+        const existingIds = new Set(current.map(({ id }) => id));
+        return [...current, ...pageProfiles.filter((profile) => !existingIds.has(profile.id))];
+      });
+      const more = page.hasMore === true;
+      setHasMoreProfiles(more);
+      setNextOffset(more && typeof page.nextOffset === "number" ? page.nextOffset : null);
+    } catch (reason) {
+      setLoadMoreError(reason instanceof Error ? reason.message : "Saved charts could not be loaded. Try again.");
+    } finally {
+      setLoadingMore(false);
+    }
   };
 
   return (
@@ -428,6 +469,14 @@ export default function SavedChartsLibrary({
                   onDelete={deleteProfile}
                 />
               ))}
+            </div>
+          )}
+          {hasMoreProfiles && (
+            <div className="mt-5 flex flex-col items-center gap-2">
+              {loadMoreError && <p role="alert" className="text-sm text-rose-700">{loadMoreError}</p>}
+              <button type="button" onClick={() => void loadMoreProfiles()} disabled={loadingMore} className="inline-flex min-h-10 items-center justify-center rounded-xl border border-stone-300 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 disabled:cursor-wait disabled:opacity-60">
+                {loadingMore ? "Loading charts…" : "Load more charts"}
+              </button>
             </div>
           )}
         </section>

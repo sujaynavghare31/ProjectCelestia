@@ -5,6 +5,9 @@ import swe from "swisseph";
 import { z } from "zod";
 import { POINT_CATALOG } from "@/src/lib/points/catalog";
 import { consumeRateLimit } from "@/lib/server/rate-limit";
+import { withApiMetrics } from "@/lib/server/api-metrics";
+import { canonicalJson } from "@/lib/server/lru-cache";
+import { pointsCache } from "@/lib/server/points-cache";
 
 export const runtime = "nodejs";
 export const preferredRegion = ["bom1"];
@@ -31,7 +34,6 @@ const EPHE_DIRS = [join(process.cwd(), "ephe"), join(process.cwd(), "node_module
 const ephePathList = EPHE_DIRS.filter((dir) => existsSync(dir)).join(delimiter);
 const fileAvailable = (file: string) => EPHE_DIRS.some((dir) => existsSync(join(dir, file)));
 
-const cache = new Map<string, { expiresAt: number; body: unknown }>();
 const normalize = (value: number) => ((value % 360) + 360) % 360;
 const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
 const NAKSHATRAS = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"];
@@ -51,12 +53,18 @@ function houseFor(longitude: number, cusps: number[] | undefined) {
 /** Keys of the points that can be calculated with the ephemeris files present on this server. */
 export async function GET() {
   const available = POINT_CATALOG.filter((item) => !item.file || fileAvailable(item.file)).map((item) => item.key);
-  return NextResponse.json({ available });
+  return NextResponse.json({ available }, {
+    headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" },
+  });
 }
 
-export async function POST(request: Request) {
-  if (!consumeRateLimit(request, "points")) {
-    return NextResponse.json({ error: "Too many requests." }, { status: 429 });
+async function postPoints(request: Request) {
+  const limit = consumeRateLimit(request, "points");
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
   }
 
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
@@ -64,11 +72,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid points request.", issues: parsed.error.issues }, { status: 400 });
   }
   const { birthUtc, lat, lon, keys, zodiac, ayanamsaMode = "lahiri", houseSystem = zodiac === "tropical" ? "P" : "P" } = parsed.data;
-  const cacheKey = JSON.stringify([birthUtc, lat, lon, [...keys].sort(), zodiac, ayanamsaMode, houseSystem]);
-  const cached = cache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return NextResponse.json(cached.body, { headers: { "X-Celestia-Cache": "HIT" } });
-  }
+  const cacheKey = canonicalJson({ birthUtc, lat, lon, keys: [...keys].sort(), zodiac, ayanamsaMode, houseSystem });
+  const cached = pointsCache.get(cacheKey);
+  if (cached) return NextResponse.json(cached, { headers: { "X-Celestia-Cache": "HIT" } });
 
   const date = new Date(birthUtc);
   const jd = swe.swe_julday(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600, swe.SE_GREG_CAL);
@@ -195,6 +201,10 @@ export async function POST(request: Request) {
     ephemerisVersion: "Swiss Ephemeris",
     flags,
   };
-  cache.set(cacheKey, { expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, body });
+  pointsCache.set(cacheKey, body);
   return NextResponse.json(body);
+}
+
+export function POST(request: Request) {
+  return withApiMetrics("points", "POST", () => postPoints(request));
 }

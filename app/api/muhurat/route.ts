@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { findMuhurats } from "@/lib/astrology/muhurat/engine";
+import { withApiMetrics } from "@/lib/server/api-metrics";
+import { canonicalJson, TtlLruCache } from "@/lib/server/lru-cache";
+import { consumeRateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
+export const preferredRegion = ["bom1"];
 
 const schema = z.object({
   activity: z.string().min(1).max(40),
@@ -16,13 +20,30 @@ const schema = z.object({
   direction: z.enum(["east", "west", "north", "south"]).optional(),
   natalMoonLongitude: z.number().min(0).max(360).optional(),
 });
+const responseCache = new TtlLruCache<unknown>(128, 60 * 60 * 1000);
 
-export async function POST(request: Request) {
+async function postMuhurat(request: Request) {
+  const limit = consumeRateLimit(request, "muhurat");
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid muhurat request." }, { status: 400 });
+  const cacheKey = canonicalJson(parsed.data);
+  const cached = responseCache.get(cacheKey);
+  if (cached) return NextResponse.json(cached, { headers: { "X-Celestia-Cache": "HIT" } });
   try {
-    return NextResponse.json(findMuhurats(parsed.data));
+    const response = findMuhurats(parsed.data);
+    responseCache.set(cacheKey, response);
+    return NextResponse.json(response);
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Muhurat search failed." }, { status: 500 });
   }
+}
+
+export function POST(request: Request) {
+  return withApiMetrics("muhurat", "POST", () => postMuhurat(request));
 }

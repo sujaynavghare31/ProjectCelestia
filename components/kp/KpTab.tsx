@@ -32,6 +32,8 @@ type KpTabProps = {
   language: CelestialLanguage;
   viewPreferences: ViewPreferences;
   ChartRenderer: React.ComponentType<ChartRendererProps>;
+  active: boolean;
+  liveMode: boolean;
 };
 
 type EnginePlanet = {
@@ -505,7 +507,7 @@ function BhavaChalitChart({ model, showOuterPlanets, showFortune }: {
   );
 }
 
-export default function KpTab({ profile, language, viewPreferences, ChartRenderer }: KpTabProps) {
+export default function KpTab({ profile, language, viewPreferences, ChartRenderer, active, liveMode }: KpTabProps) {
   const [mode, setMode] = useState<"natal" | "horary">("natal");
   const [ayanamsaKind, setAyanamsaKind] = useState<AyanamsaKind>("KP_NEW");
   const [data, setData] = useState<EphemerisResponse | null>(null);
@@ -810,12 +812,25 @@ export default function KpTab({ profile, language, viewPreferences, ChartRendere
   }, [mode, horaryChart, horaryModel, questionKey, momentDate, momentTime, profile]);
 
   useEffect(() => {
-    if (mode !== "natal" || !data) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void refreshCurrent();
-    }, 60_000);
-    return () => window.clearInterval(timer);
-  }, [mode, data, refreshCurrent]);
+    if (!active || !liveMode || mode !== "natal" || !data) return;
+
+    let timer: number | null = null;
+    const syncTimer = () => {
+      if (document.visibilityState === "visible") {
+        if (timer === null) timer = window.setInterval(() => void refreshCurrent(), 60_000);
+      } else if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    syncTimer();
+    document.addEventListener("visibilitychange", syncTimer);
+    return () => {
+      document.removeEventListener("visibilitychange", syncTimer);
+      if (timer !== null) window.clearInterval(timer);
+    };
+  }, [active, liveMode, mode, data, refreshCurrent]);
 
   const activeChart = mode === "horary" ? horaryChart : chart;
   const activeModel = mode === "horary" ? horaryModel : chartModel;

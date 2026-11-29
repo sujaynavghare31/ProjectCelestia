@@ -8,6 +8,6 @@ export default localMode ? () => NextResponse.next() : clerkMiddleware();
 
 export const config = {
   matcher: [
-    "/((?!api/(?:ephemeris|panchang|geocode|analysis(?:/.*)?|astrology(?:/.*)?)(?:$|/)|_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    "/((?!api/(?:ephemeris|panchang|geocode|analysis|astrology|points|fixed-stars|muhurat|returns|timepoints|transit-calendar|prediction-transits)(?:$|/)|_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
   ],
 };

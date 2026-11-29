@@ -40,7 +40,7 @@ export class SavedProfilesRequestSupersededError extends Error {
   }
 }
 
-function isSavedProfile(value: unknown): value is SavedProfile {
+export function isSavedProfile(value: unknown): value is SavedProfile {
   if (!value || typeof value !== "object") return false;
   const profile = value as Partial<SavedProfile>;
   return typeof profile.id === "string"
@@ -224,4 +224,30 @@ export function fetchSavedProfiles(userId: string): Promise<SavedProfile[]> {
     if (inFlightByUser.get(userId) === request) inFlightByUser.delete(userId);
   }).catch(() => {});
   return request;
+}
+
+export async function fetchSavedProfile(userId: string, profileId: string): Promise<SavedProfile | null> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/profiles?id=${encodeURIComponent(profileId)}`, { cache: "no-store" });
+  } catch {
+    throw new SavedProfilesRequestError("The saved chart could not be opened. Check your connection and try again.", 0);
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new SavedProfilesRequestError("The saved charts service returned an invalid response.", response.status);
+  }
+
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    const error = isRecord(payload) && typeof payload.error === "string" ? payload.error : null;
+    throw new SavedProfilesRequestError(error ?? `The saved chart could not be opened (${response.status}).`, response.status);
+  }
+  if (!isRecord(payload) || payload.userId !== userId || !isSavedProfile(payload.profile)) {
+    throw new SavedProfilesRequestError("The saved charts service returned an invalid response.", response.status);
+  }
+  return payload.profile;
 }

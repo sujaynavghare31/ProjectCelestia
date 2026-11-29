@@ -23,8 +23,17 @@ describe("proxy matcher", () => {
     "/api/ephemeris",
     "/api/panchang",
     "/api/geocode",
+    "/api/analysis",
     "/api/analysis/ashtakavarga",
+    "/api/astrology",
     "/api/astrology/avastha",
+    "/api/points",
+    "/api/fixed-stars",
+    "/api/muhurat",
+    "/api/returns",
+    "/api/timepoints",
+    "/api/transit-calendar",
+    "/api/prediction-transits",
   ])("excludes stateless calculation API %s", (pathname) => {
     expect(matchesProxy(pathname)).toBe(false);
   });

@@ -2,8 +2,12 @@ import { NextResponse } from "next/server";
 import swe from "swisseph";
 import { z } from "zod";
 import { AYANAMSA_MODES } from "@/lib/server/ayanamsa-modes";
+import { withApiMetrics } from "@/lib/server/api-metrics";
+import { canonicalJson, TtlLruCache } from "@/lib/server/lru-cache";
+import { consumeRateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
+export const preferredRegion = ["bom1"];
 
 // Slow-planet transits (Jupiter, Saturn) over natal targets, merged into windows. Same zodiac as the chart.
 const schema = z.object({
@@ -19,11 +23,22 @@ const schema = z.object({
 const norm = (x: number) => ((x % 360) + 360) % 360;
 const sep = (a: number, b: number) => Math.abs(norm(a - b + 180) - 180);
 const ASPECTS: Record<string, number[]> = { Jupiter: [0, 120, 240], Saturn: [0, 90, 180, 270] };
+const responseCache = new TtlLruCache<unknown>(128, 6 * 60 * 60 * 1000);
 
-export async function POST(request: Request) {
+async function postPredictionTransits(request: Request) {
+  const limit = consumeRateLimit(request, "prediction-transits");
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid input." }, { status: 400 });
   const input = parsed.data;
+  const cacheKey = canonicalJson(input);
+  const cached = responseCache.get(cacheKey);
+  if (cached) return NextResponse.json(cached, { headers: { "X-Celestia-Cache": "HIT" } });
   const custom = input.zodiacMode === "sidereal" && input.ayanamsa === "custom";
   const sidereal = input.zodiacMode === "sidereal" && !custom;
   if (sidereal) swe.swe_set_sid_mode(AYANAMSA_MODES[input.ayanamsa] ?? swe.SE_SIDM_LAHIRI, 0, 0);
@@ -55,5 +70,11 @@ export async function POST(request: Request) {
     for (const cur of open.values()) windows.push({ planet, target: cur.target, aspect: cur.aspect, start: toIso(cur.start), end: toIso(end), exact: toIso(cur.exact), minOrb: cur.min });
   }
   windows.sort((a, b) => a.start.localeCompare(b.start));
-  return NextResponse.json({ windows });
+  const response = { windows };
+  responseCache.set(cacheKey, response);
+  return NextResponse.json(response);
+}
+
+export function POST(request: Request) {
+  return withApiMetrics("prediction_transits", "POST", () => postPredictionTransits(request));
 }
