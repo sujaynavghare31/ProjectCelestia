@@ -20,12 +20,15 @@ An interactive Vedic + modern astrology portal: Kundali, KP, Jaimini, dashas, Ta
   - Drishti & aspects, midpoints, Ashtakavarga & strength, Prediction, transit calendar.
 - **Prediction**
   - Plain-language summary, past / current / upcoming periods and suggestions (including a Fixed stars sub-tab).
-  - Sayana (tropical) charts show essential dignities, decans and fixed-star contacts instead of Vedic columns.
+  - Sayana (tropical) charts show essential dignities, decans, the nearest fixed star and the Arabic lunar mansion for every planet and asteroid, instead of Vedic columns.
+  - Topics are read over age windows: marriage and children 21–60, education 5–80, profession 21–65 (with a job vs business balance and labelled career events).
+  - **Nadi** sub-tab: Chandra Kala Nadi nadiamsa of the Lagna and planets for the chosen counting sequence, with rectification candidates and disclaimer.
   - Covers profession, education, health, marriage, children and longevity (classical category only); the Medical sub-tab keeps the Ayurvedic anatomy view.
   - Built from four Excel workbooks (vocation calculator, medical rule set, midpoint timing, Mrityu Bhaga), ported into `lib/astrology/prediction`. Each is checked against the workbook's own sample in `lib/astrology/prediction/__tests__`.
 - **Returns:** solar return, Tajik (Varshaphal) with balas, sahams and annual dashas, Tithi Pravesh.
 - **Panchang & Muhurat:** daily panchang plus a muhurat finder (26 activities, Indian rules or electional rules).
-- **More:** Numerology (with asset alignment), Jamakkol, Match making.
+- **Jamakkol:** degrees in every box, MC, all six upagrahas, its own Mean/True node switch and an optional D9 chart (South and/or North Indian style), Vedic exaltation marks.
+- **More:** Numerology (with asset alignment), Match making.
 
 All pages work on phones: the Kundali tabs become a drop-down, and tables scroll inside their cards.
 
@@ -40,7 +43,7 @@ All pages work on phones: the Kundali tabs become a drop-down, and tables scroll
    The first run takes 10–20 minutes.
 3. Double-click the desktop shortcut (or `start-windows.bat`). The portal opens in its own app window (Microsoft Edge app mode, or your default browser) at http://localhost:3000. Keep the small black window open while you use it; close it to stop the portal.
 
-Saved charts are stored in `.local-data/profiles.json` inside the folder (back this file up).
+Saved charts are stored in `.local-data/profiles.json` inside the folder. Back up the `.local-data` folder.
 
 **Updating:**
 - Copy a newer release over the folder, then run `update-windows.bat` (it reinstalls packages and rebuilds).
@@ -70,7 +73,7 @@ The online site (Vercel) uses Clerk + Supabase keys from its environment setting
 
 ## GitHub
 
-- To publish the current work on the **`ashutosh`** branch, run **`push-ashutosh-branch.bat`** inside your git clone.
+- To publish the current work on the **`ashutoshupdates`** branch, run **`push-ashutoshupdates-branch.bat`** inside your git clone.
 - Then open a pull request on GitHub to merge into `main`.
 - See **GITHUB_PUSH.md** for the step-by-step guide and **CHANGES.md** for the release notes.
 

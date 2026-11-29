@@ -1,17 +1,17 @@
-# Push this update to GitHub (branch `ashutosh`)
+# Push this update to GitHub (branch `ashutoshupdates`)
 
 1. Open your existing ProjectCelestia **git clone** in VS Code. If you don't have one:
    `git clone https://github.com/<your-account>/<repo>.git C:\Jyotishi`
 2. Unzip this release and copy **all its files and folders** over the clone → **Replace**.
    (`node_modules`, `.next`, `.env*` and `.local-data` are not in the zip — keep yours.)
-3. Double-click **`push-ashutosh-branch.bat`**. Or, in the VS Code terminal:
+3. Double-click **`push-ashutoshupdates-branch.bat`**. Or, in the VS Code terminal:
    ```
-   git checkout -B ashutosh
+   git checkout -B ashutoshupdates
    git add -A
    git commit -m "Update 8"
-   git push -u origin ashutosh
+   git push -u origin ashutoshupdates
    ```
-4. On GitHub, choose **Compare & pull request** to review and merge `ashutosh` into `main`.
+4. On GitHub, choose **Compare & pull request** to review and merge `ashutoshupdates` into `main`.
    Vercel builds a preview for the branch automatically, and deploys to production when it is merged.
 
 ---

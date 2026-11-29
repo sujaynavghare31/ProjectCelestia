@@ -15,7 +15,11 @@ describe("local profile store (laptop mode)", () => {
     const saved = await store.saveLocalProfile(base);
     expect(saved?.id).toBeTruthy();
     expect((await store.listLocalProfiles()).map((profile) => profile.chartName)).toEqual(["Test"]);
-    await expect(store.saveLocalProfile({ ...base, notes: "dup" })).rejects.toThrow(/already exists/);
+    // Same name and same birth details → updates the saved chart instead of failing.
+    expect((await store.saveLocalProfile({ ...base, notes: "again" }))?.id).toBe(saved!.id);
+    expect(await store.listLocalProfiles()).toHaveLength(1);
+    // Same name but a different person → conflict.
+    await expect(store.saveLocalProfile({ ...base, dateOfBirth: "1990-01-01" })).rejects.toThrow(/already saved/);
     expect((await store.updateLocalProfileNotes(saved!.id, "hello"))?.notes).toBe("hello");
     expect(await store.deleteLocalProfile(saved!.id)).toBe(true);
     expect(await store.listLocalProfiles()).toEqual([]);

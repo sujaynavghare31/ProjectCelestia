@@ -170,6 +170,8 @@ export interface JamakkolInput {
   lat?: number; lon?: number; // N+, E+ (default Mumbai)
   place?: string;
   ascendant?: number | null;
+  /** Midheaven (sidereal), shown as MC in the chart when given. */
+  mc?: number | null;
   sunriseOverride?: string | null;  // "HH:MM[:SS]" – optional, to match a panchang
   sunsetOverride?: string | null;
   ayanamsa?: number | null;  // optional; default mean Lahiri polynomial
@@ -180,7 +182,7 @@ export interface JamakkolInput {
   upagrahas?: Array<{ name: string; short: string; longitude: number; manual?: boolean }>;
 }
 export type Category = "points" | "jama" | "gochara" | "upagraha";
-export interface Point { name: string; short: string; category: Category; longitude: number; signIndex: number; sign: string; degree: string; nakshatraPada: string; label: string; exalted?: boolean; retrograde?: boolean; displaySignIndex?: number; outerLabel?: string }
+export interface Point { name: string; short: string; category: Category; longitude: number; signIndex: number; sign: string; degree: string; nakshatraPada: string; label: string; exalted?: boolean; retrograde?: boolean; displaySignIndex?: number; outerLabel?: string; vargottama?: boolean }
 
 export function colorForPoint(point: Pick<Point, "category" | "name">) {
   const name = point.name.startsWith("Jama ") ? point.name.slice(5) : point.name;
@@ -345,6 +347,7 @@ export function jamakkol(input: JamakkolInput) {
   return {
     input: inp,
     ascendant: inp.ascendant != null ? mk("Ascendant", "ASC", "points", mod(inp.ascendant, 360)) : null,
+    mc: inp.mc != null ? mk("MC", "MC", "points", mod(inp.mc, 360)) : null,
     jamam: { weekday: WEEKDAYS[jwd], half, number: jamamNo, lord, minutesIntoHalf: el, start: fracToHM(jStart), end: fracToHM(jStart + 90 / 1440) },
     sun: { sunrise: SR, sunset: SS, previousSunset: SSY, nextSunrise: SRN },
     udayam: points[0], aarudam: points[1], kavippu: points[2],

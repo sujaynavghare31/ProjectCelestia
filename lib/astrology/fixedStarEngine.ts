@@ -47,3 +47,15 @@ export function starTimeline(points: Record<string, number>, stars: StarPosition
   }
   return out.sort((a, b) => a.ms - b.ms);
 }
+
+/** Nearest catalogue star in longitude, with its distance. */
+export function nearestStar(longitude: number, stars: StarPosition[]) {
+  let best: { star: FixedStar; position: StarPosition; distance: number } | null = null;
+  for (const position of stars) {
+    const star = FIXED_STARS.find((s) => s.name === position.name);
+    if (!star) continue;
+    const distance = sep(longitude, position.longitude);
+    if (!best || distance < best.distance) best = { star, position, distance };
+  }
+  return best;
+}
