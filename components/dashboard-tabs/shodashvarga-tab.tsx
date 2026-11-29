@@ -4,13 +4,15 @@ import type { ComponentType } from "react";
 import { useEffect, useMemo, useState } from "react";
 import type { ChartStyle, CelestialLanguage, EphemerisResponse, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
 import { SCHEMES, VARGA_NAMES, type Scheme, type Varga } from "@/lib/strength/vimshopaka";
+import { OTHER_VARGA_KEYS, vargaDefinition, type VargaKey } from "@/src/lib/vargas/engine";
 import EphemerisLoader from "./ephemeris-loader";
+
 
 export type ChartRendererProps = {
   style: ChartStyle;
   ascendant: PlanetPosition;
   planets: PlanetPosition[];
-  varga: number;
+  varga: VargaKey | number;
   houseBasedPlacement?: boolean;
   referenceHouse?: number;
   overlay?: PlanetPosition[];
@@ -73,6 +75,18 @@ export default function ShodashvargaTab({
     const saved = window.localStorage.getItem("celestia-varga-scheme");
     return schemes.find((item) => item === saved) ?? "Shadvarga";
   });
+  const [otherVargas, setOtherVargas] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("celestia-other-vargas");
+      if (saved) setOtherVargas(saved.split(",").filter((key) => OTHER_VARGA_KEYS.includes(key)));
+    } catch { /* storage unavailable */ }
+  }, []);
+  const toggleOtherVarga = (key: string) => setOtherVargas((current) => {
+    const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
+    try { window.localStorage.setItem("celestia-other-vargas", next.join(",")); } catch { /* storage unavailable */ }
+    return next;
+  });
   const selectedVargas = useMemo(
     () => (Object.keys(SCHEMES[scheme]) as Varga[]),
     [scheme],
@@ -108,7 +122,10 @@ export default function ShodashvargaTab({
   return (
     <section className="space-y-4 pt-4" aria-labelledby="shodashvarga-heading">
       <header className="rounded-xl border border-border bg-card p-4">
-        <h2 id="shodashvarga-heading" className="text-base font-semibold">Vargas · Divisional charts</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="shodashvarga-heading" className="text-base font-semibold">Vargas · Divisional charts</h2>
+
+        </div>
         <p className="mt-1 text-xs text-muted-foreground">
           {chartMode === "transit" ? "Transit" : "Birth chart"} · {data.input.date} {data.input.time}
         </p>
@@ -123,6 +140,20 @@ export default function ShodashvargaTab({
             {schemes.map((item) => <option key={item} value={item}>{item}{item === "Shodashavarga" ? " (all 16 vargas)" : ""}</option>)}
           </select>
         </label>
+        <details className="mt-3 text-xs">
+          <summary className="cursor-pointer select-none font-medium text-muted-foreground">Other vargas ({otherVargas.length} selected) — D5, D6, D8, D11, D81, D108 ND/DN, D144, D150…</summary>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label="Other vargas">
+            {OTHER_VARGA_KEYS.map((key) => {
+              const definition = vargaDefinition(key)!;
+              return (
+                <label key={key} className="inline-flex cursor-pointer items-center gap-1.5" title={`${definition.description} · ${definition.method}`}>
+                  <input type="checkbox" checked={otherVargas.includes(key)} onChange={() => toggleOtherVarga(key)} />
+                  {definition.label}
+                </label>
+              );
+            })}
+          </div>
+        </details>
       </header>
       <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
         {selectedVargas.map((vargaId) => {
@@ -145,6 +176,34 @@ export default function ShodashvargaTab({
                   points={data.points}
                   houseCusps={data.houseCusps}
                   varga={varga}
+                  referenceHouse={referenceHouse}
+                  overlay={overlay}
+                  showTransitLabels={showTransitLabels}
+                  language={language}
+                  preferences={preferences}
+                />
+              </div>
+            </article>
+          );
+        })}
+        {otherVargas.map((key) => {
+          const definition = vargaDefinition(key);
+          if (!definition) return null;
+          return (
+            <article key={key} className="min-w-0 overflow-hidden rounded-xl border border-border bg-card p-3 shadow-sm">
+              <header className="mb-2">
+                <h3 className="text-sm font-semibold">{definition.label}</h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">{definition.description}</p>
+                <p className="mt-1 text-[10px] text-muted-foreground">{definition.method} · not part of Vimshopaka</p>
+              </header>
+              <div className="relative aspect-square w-full">
+                <ChartRenderer
+                  style={chartStyle}
+                  ascendant={data.ascendant}
+                  planets={data.planets}
+                  points={data.points}
+                  houseCusps={data.houseCusps}
+                  varga={key}
                   referenceHouse={referenceHouse}
                   overlay={overlay}
                   showTransitLabels={showTransitLabels}

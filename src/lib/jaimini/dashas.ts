@@ -214,3 +214,51 @@ export function drigDasha(lagnaLongitude: number, planets: PlanetPositions, birt
   const years = sequence.map((s) => yearsToLord(s, isOddSign(s) ? 1 : -1, planets));
   return { system: "drig", periods: buildPeriods(sequence, years, birthMs, asOfMs) };
 }
+
+// ------------- Jagannatha Hora–exact dashas (see ./jhora.ts) -------------
+import type { JhChart, JhDasha } from "./jhora";
+import { brahmaDashaJh, charaKnRaoJh, charaParasharaJh, drigJh, mandookaJh, navamsaJh, shoolaJh, sthiraJh, trikonaJh } from "./jhora";
+
+/** JHora uses the sidereal solar year for rasi dashas. */
+export const JHORA_YEAR_DAYS = 365.256364;
+
+function toResult(system: DashaResult["system"], dasha: JhDasha, birthMs: number, asOfMs: number): DashaResult {
+  const yearMs = JHORA_YEAR_DAYS * 86400000;
+  let cursor = birthMs;
+  const periods: DashaPeriod[] = dasha.periods.map((p) => {
+    const years = Math.max(0, p.years);
+    const start = cursor;
+    const end = start + years * yearMs;
+    cursor = end;
+    return { sign: p.sign, years, start, end, ageFrom: (start - birthMs) / yearMs, ageTo: (end - birthMs) / yearMs, isCurrent: years > 0 && asOfMs >= start && asOfMs < end, ...(p.cycle ? { cycle: p.cycle } : {}) };
+  });
+  const antardashas: Record<string, AntardashaPeriod[]> = {};
+  if (dasha.antardashaOrder) {
+    periods.forEach((md, index) => {
+      const order = dasha.antardashaOrder!(md.sign);
+      const part = md.years / 12;
+      let at = md.start;
+      antardashas[`${md.sign}-${md.cycle ?? 1}-${index}`] = order.map((sign) => {
+        const start = at;
+        const end = start + part * yearMs;
+        at = end;
+        return { sign, years: part, start, end, ageFrom: (start - birthMs) / yearMs, ageTo: (end - birthMs) / yearMs, isCurrent: part > 0 && asOfMs >= start && asOfMs < end };
+      });
+    });
+  }
+  return { system, periods, ...(dasha.antardashaOrder ? { antardashas } : {}) };
+}
+
+export function jhoraDashas(chart: JhChart, birthMs: number, asOfMs: number): Record<string, DashaResult> {
+  return {
+    charaKnRao: toResult("chara-knrao", charaKnRaoJh(chart), birthMs, asOfMs),
+    charaParashara: toResult("chara-parashara", charaParasharaJh(chart), birthMs, asOfMs),
+    sthira: toResult("sthira", sthiraJh(chart), birthMs, asOfMs),
+    shoola: toResult("shoola", shoolaJh(chart), birthMs, asOfMs),
+    navamsa: toResult("navamsa", navamsaJh(chart), birthMs, asOfMs),
+    brahma: toResult("brahma", brahmaDashaJh(chart), birthMs, asOfMs),
+    mandooka: toResult("mandooka", mandookaJh(chart), birthMs, asOfMs),
+    trikona: toResult("trikona", trikonaJh(chart), birthMs, asOfMs),
+    drig: toResult("drig", drigJh(chart), birthMs, asOfMs),
+  };
+}

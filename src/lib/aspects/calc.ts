@@ -65,8 +65,11 @@ export function calculateAspects(
       }
       if (!tightest) continue;
       const orbLimit = pairOrb(a, b, tightest.aspect.key, orbs);
-      const decreasing = (a.speed ?? 0) !== (b.speed ?? 0)
-        ? (tightest.signed * ((b.speed ?? 0) - (a.speed ?? 0)) < 0)
+      // d(sep)/dt = sign(b − a, wrapped to ±180°) × (speed_b − speed_a); applying when |sep − angle| shrinks.
+      const relativeSpeed = (b.speed ?? 0) - (a.speed ?? 0);
+      const direction = Math.sign(norm360(b.longitude - a.longitude + 180) - 180) || 1;
+      const decreasing = relativeSpeed !== 0
+        ? (tightest.signed * direction * relativeSpeed < 0)
         : null;
       hits.push({
         a: a.id,

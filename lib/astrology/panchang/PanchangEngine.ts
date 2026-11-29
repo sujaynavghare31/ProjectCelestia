@@ -134,6 +134,10 @@ export interface PanchangDay {
     civilDusk: string | null;
     moonrise: string | null;
     moonset: string | null;
+    /** Hindu sunrise/sunset (centre of the disc, no refraction) — used by Jagannatha Hora for special lagnas and upagrahas. */
+    hinduSunrise?: string | null;
+    hinduSunset?: string | null;
+    hinduNextSunrise?: string | null;
   };
   astronomy: {
     sunSign: string;
@@ -276,6 +280,9 @@ function localDayBounds(date: string, timezone: string) {
     end: localDateTimeToUtc(nextDate, "00:00:00", timezone),
   };
 }
+
+/** Swiss Ephemeris SE_BIT_HINDU_RISING = disc centre + no refraction + geocentric without ecliptic latitude. */
+const HINDU_RISING = (swe.SE_BIT_DISC_CENTER ?? 256) | (swe.SE_BIT_NO_REFRACTION ?? 512) | 128;
 
 function solarEvent(
   localDate: string,
@@ -909,6 +916,9 @@ export function calculatePanchang(input: PanchangCalculationInput): PanchangDay 
       civilDusk: civilDuskResult.time?.toISOString() ?? null,
       moonrise: moonriseResult.time?.toISOString() ?? null,
       moonset: moonsetResult.time?.toISOString() ?? null,
+      hinduSunrise: solarEvent(date, timezone, latitude, longitude, swe.SE_SUN, swe.SE_CALC_RISE | HINDU_RISING).time?.toISOString() ?? null,
+      hinduSunset: solarEvent(date, timezone, latitude, longitude, swe.SE_SUN, swe.SE_CALC_SET | HINDU_RISING).time?.toISOString() ?? null,
+      hinduNextSunrise: solarEvent(nextDate, timezone, latitude, longitude, swe.SE_SUN, swe.SE_CALC_RISE | HINDU_RISING).time?.toISOString() ?? null,
     },
     astronomy: {
       sunSign: astronomy.sunSign,

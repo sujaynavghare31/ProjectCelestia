@@ -132,6 +132,8 @@ export const useKundaliStore = create<KundaliState>((set) => ({
     orbSemi: 1,
     cuspReceivers: "axes",
     includeKetu: false,
+    cuspPairs: false,
+    includeAsteroids: false,
     onlyActivated: false,
     dialSort: false,
     planetFilter: "all",

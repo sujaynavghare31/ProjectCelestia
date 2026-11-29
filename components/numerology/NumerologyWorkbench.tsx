@@ -109,14 +109,20 @@ const NUMBER_MODES: { id: NumberMode; label: string }[] = [
 
 function NumberChecks({ profile }: { profile: Profile }) {
   const [mode, setMode] = useState<NumberMode>("mobile");
-  const [valuesText, setValuesText] = useState("");
+  // Each asset type keeps its own entries (a mobile number must not appear in the flat / bank / vehicle boxes).
+  const [texts, setTexts] = useState<Record<NumberMode, string>>({ mobile: "", house: "", bank: "", vehicle: "" });
+  const valuesText = texts[mode];
+  const setValuesText = (value: string) => setTexts((current) => ({ ...current, [mode]: value }));
   const [bankName, setBankName] = useState("");
   const context = useMemo(() => contextFromProfile(profile), [profile]);
-  const values = useMemo(() => splitList(valuesText), [valuesText]);
-  const mobile = useMemo(() => mobileModule(context, values), [context, values]);
-  const houses = useMemo(() => houseModule(context, values), [context, values]);
-  const banks = useMemo(() => bankModule(context, values.map((accountNumber) => ({ accountNumber, bankName })), profile.lucky.datesEveryMonth), [bankName, context, profile.lucky.datesEveryMonth, values]);
-  const vehicles = useMemo(() => vehicleModule(context, values.map((plate) => ({ plate })), profile.lucky.datesEveryMonth), [context, profile.lucky.datesEveryMonth, values]);
+  const mobileValues = useMemo(() => splitList(texts.mobile), [texts.mobile]);
+  const houseValues = useMemo(() => splitList(texts.house), [texts.house]);
+  const bankValues = useMemo(() => splitList(texts.bank), [texts.bank]);
+  const vehicleValues = useMemo(() => splitList(texts.vehicle), [texts.vehicle]);
+  const mobile = useMemo(() => mobileModule(context, mobileValues), [context, mobileValues]);
+  const houses = useMemo(() => houseModule(context, houseValues), [context, houseValues]);
+  const banks = useMemo(() => bankModule(context, bankValues.map((accountNumber) => ({ accountNumber, bankName })), profile.lucky.datesEveryMonth), [bankName, context, profile.lucky.datesEveryMonth, bankValues]);
+  const vehicles = useMemo(() => vehicleModule(context, vehicleValues.map((plate) => ({ plate })), profile.lucky.datesEveryMonth), [context, profile.lucky.datesEveryMonth, vehicleValues]);
   return (
     <div className="space-y-4">
       <PanelHeading title="Asset Alignment" description="Assess phone numbers, flat or house identifiers, bank accounts, and vehicle registrations. Values are calculated in this browser session and are not saved." />
@@ -127,7 +133,7 @@ function NumberChecks({ profile }: { profile: Profile }) {
       </div>
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(220px,0.7fr)]">
         <TextAreaField
-          label={mode === "mobile" ? "Phone numbers · one per line" : mode === "house" ? "House / flat numbers · one per line" : mode === "bank" ? "Account numbers · one per line" : "Registration plates · one per line"}
+          label={mode === "mobile" ? "Enter mobile number(s) · one per line" : mode === "house" ? "Enter flat / house number(s) · one per line" : mode === "bank" ? "Enter bank account number(s) · one per line" : "Enter vehicle number(s) · one per line"}
           value={valuesText}
           onChange={setValuesText}
           placeholder={mode === "mobile" ? "98111 22334\n0012345678" : mode === "house" ? "A-302\n12/4" : mode === "bank" ? "0012345678" : "MH12AB1234"}

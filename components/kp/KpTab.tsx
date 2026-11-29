@@ -1,5 +1,6 @@
 "use client";
 
+import ExpandableBox from "@/components/ui/expandable-box";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, RefreshCw, Sparkles } from "lucide-react";
 import EphemerisLoader from "@/components/dashboard-tabs/ephemeris-loader";
@@ -9,6 +10,7 @@ import type { CelestialLanguage, EphemerisResponse, PlanetPosition, ViewPreferen
 import type { ChartStyle } from "@/lib/kundali-types";
 import type { ChartBody, ChartPoint, KpChartModel, SayanaPlanets } from "@/src/lib/kp/chartModel";
 import type { HoraryQuestionKey } from "@/src/lib/kp/horaryQuestions";
+import { LegalDisclaimer } from "@/components/ui/legal-disclaimer";
 import type { HoraryTiming } from "@/src/lib/kp/horaryTiming";
 
 type ChartRendererProps = {
@@ -145,6 +147,11 @@ const PLANET_COLORS: Record<string, string> = {
   Jupiter: "text-yellow-700", Venus: "text-pink-700", Saturn: "text-indigo-700", Rahu: "text-violet-700", Ketu: "text-orange-700",
   Uranus: "text-fuchsia-700", Neptune: "text-fuchsia-700", Pluto: "text-fuchsia-700",
 };
+
+// Same element colours as the charts (fire / earth / air / water).
+const SIGN_ROW_CLASSES = ["bg-rose-50/90", "bg-amber-50/90", "bg-sky-50/90", "bg-cyan-50/90"];
+const SIGN_SVG_FILLS = ["#fff1f2", "#fffbeb", "#e0f2fe", "#ecfeff"];
+const signRowClass = (signIndex: number) => SIGN_ROW_CLASSES[((signIndex % 4) + 4) % 4];
 
 const SIGN_NAMES = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
 const BODY_NAMES = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu", "Uranus", "Neptune", "Pluto"] as const;
@@ -459,9 +466,17 @@ function BhavaChalitChart({ model, showOuterPlanets, showFortune }: {
     7: [180, 282], 8: [272, 318], 9: [318, 270], 10: [276, 180], 11: [318, 90], 12: [272, 42],
   };
   const ascendant = model.bodies.find((body) => body.key === "Asc");
+  const polygons: Record<number, string> = {
+    1: "180,10 265,95 180,180 95,95", 2: "10,10 180,10 95,95", 3: "10,10 95,95 10,180", 4: "10,180 95,95 180,180 95,265",
+    5: "10,180 95,265 10,350", 6: "10,350 95,265 180,350", 7: "180,180 265,265 180,350 95,265", 8: "180,350 265,265 350,350",
+    9: "350,350 265,265 350,180", 10: "350,180 265,265 180,180 265,95", 11: "350,180 265,95 350,10", 12: "350,10 265,95 180,10",
+  };
+  // House n is labelled with the sign number of its cusp (rashi numbering, not a fixed Kaal-Purush 1…12).
+  const cuspSign = (house: number) => model.cusps.find((cusp) => cusp.house === house)?.signIndex ?? (house - 1);
   return (
     <svg viewBox="0 0 360 360" className="h-full w-full rounded-xl" role="img" aria-label="KP Bhava-Chalit North Indian chart">
       <rect x="10" y="10" width="340" height="340" rx="8" fill="hsl(var(--card))" stroke="hsl(var(--chart-grid))" strokeWidth="1.5" />
+      {Array.from({ length: 12 }, (_, index) => <polygon key={`fill-${index}`} points={polygons[index + 1]} fill={SIGN_SVG_FILLS[cuspSign(index + 1) % 4]} />)}
       <path d="M10 10 350 350M350 10 10 350M180 10 350 180 180 350 10 180 180 10" fill="none" stroke="hsl(var(--chart-grid))" strokeWidth="1" />
       {Array.from({ length: 12 }, (_, index) => {
         const house = index + 1;
@@ -479,7 +494,7 @@ function BhavaChalitChart({ model, showOuterPlanets, showFortune }: {
         ];
         return (
           <g key={house}>
-            <text x={x} y={y - 10} fill="hsl(var(--muted-foreground))" fontSize="9" fontWeight="600" textAnchor="middle">{house}</text>
+            <text x={x} y={y - 10} fill="hsl(var(--muted-foreground))" fontSize="9" fontWeight="600" textAnchor="middle"><title>{`House ${house} · cusp in ${SIGN_NAMES[cuspSign(house)]}`}</title>{cuspSign(house) + 1}</text>
             <text x={x} y={y + 2} fill="hsl(var(--foreground))" fontSize="8" fontWeight="700" textAnchor="middle">
               {labels.map((label, index) => <tspan key={`${house}-${label}`} x={x} dy={index === 0 ? 0 : 10}>{label}</tspan>)}
             </text>
@@ -512,6 +527,7 @@ export default function KpTab({ profile, language, viewPreferences, ChartRendere
   const [error, setError] = useState("");
   const [horaryNumber, setHoraryNumber] = useState("45");
   const [questionKey, setQuestionKey] = useState<HoraryQuestionKey | "">("");
+  const [questionGroup, setQuestionGroup] = useState("");
   const [question, setQuestion] = useState("");
   const [momentDate, setMomentDate] = useState(profile.date);
   const [momentTime, setMomentTime] = useState(profile.time);
@@ -831,7 +847,11 @@ export default function KpTab({ profile, language, viewPreferences, ChartRendere
     setQuestionKey("");
     void import("@/src/lib/kp/horaryQuestions").then(({ detectQuestionCategory }) => {
       const detected = detectQuestionCategory(text);
-      if (detected) setQuestionKey(detected);
+      if (detected) {
+        setQuestionKey(detected);
+        const group = questionGroups.find((g) => g.questions.some((q) => q.key === detected))?.group;
+        if (group) setQuestionGroup(group);
+      }
     }).catch((loadError: unknown) => {
       setError(loadError instanceof Error ? loadError.message : "Unable to detect the horary question.");
     });
@@ -873,20 +893,26 @@ export default function KpTab({ profile, language, viewPreferences, ChartRendere
       </header>
 
       {mode === "horary" && (
-        <div className="grid gap-3 rounded-xl border border-stone-200 bg-white p-4 shadow-sm lg:grid-cols-[150px_240px_1fr_180px]">
+        <div className="grid gap-3 rounded-xl border border-stone-200 bg-white p-4 shadow-sm lg:grid-cols-[150px_300px_1fr_180px]">
           <label className="text-xs font-semibold text-stone-700">KP number
             <input value={horaryNumber} onChange={(event) => setHoraryNumber(event.target.value)} inputMode="numeric" type="number" min={1} max={249} className="mt-1 h-10 w-full rounded-lg border border-stone-200 bg-[#FDFBF7] px-3 text-sm outline-none focus:border-[#C05A3A]" />
           </label>
-          <label className="text-xs font-semibold text-stone-700">Question type
-            <select value={questionKey} onChange={(event) => setQuestionKey(event.target.value as HoraryQuestionKey | "")} className="mt-1 h-10 w-full rounded-lg border border-stone-200 bg-[#FDFBF7] px-3 text-sm outline-none focus:border-[#C05A3A]">
-              <option value="">Choose a question type</option>
-              {questionGroups.map(({ group, questions }) => (
-                <optgroup key={group} label={group}>
-                  {questions.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
-                </optgroup>
-              ))}
-            </select>
-          </label>
+          <div className="grid gap-2 text-xs font-semibold text-stone-700">
+            <label>Main topic
+              <select value={questionGroup} onChange={(event) => { setQuestionGroup(event.target.value); setQuestionKey(""); }} className="mt-1 h-10 w-full rounded-lg border border-stone-200 bg-[#FDFBF7] px-3 text-sm outline-none focus:border-[#C05A3A]">
+                <option value="">Choose a topic</option>
+                {questionGroups.map(({ group }) => <option key={group} value={group}>{group}</option>)}
+              </select>
+            </label>
+            {questionGroup && (
+              <label>Question
+                <select value={questionKey} onChange={(event) => { const key = event.target.value as HoraryQuestionKey | ""; setQuestionKey(key); const label = questionGroups.find((g) => g.group === questionGroup)?.questions.find((q) => q.key === key)?.label; if (label) setQuestion(label); }} className="mt-1 h-10 w-full rounded-lg border border-stone-200 bg-[#FDFBF7] px-3 text-sm outline-none focus:border-[#C05A3A]">
+                  <option value="">Choose a question</option>
+                  {questionGroups.find((g) => g.group === questionGroup)?.questions.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
           <label className="text-xs font-semibold text-stone-700">Question
             <input value={question} onChange={(event) => handleQuestionChange(event.target.value)} placeholder="Will I win the case?" className="mt-1 h-10 w-full rounded-lg border border-stone-200 bg-[#FDFBF7] px-3 text-sm outline-none focus:border-[#C05A3A]" />
           </label>
@@ -988,7 +1014,7 @@ export default function KpTab({ profile, language, viewPreferences, ChartRendere
           </div>
 
           <LazySection label="KP charts" height={520}>
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-xl border border-stone-200 bg-white p-3 shadow-sm">
                 <h2 className="mb-2 text-sm font-semibold text-stone-800">{mode === "horary" ? "Horary chart" : "Birth chart"} · South Indian</h2>
                 <div className="aspect-square overflow-hidden rounded-lg"><ChartRenderer style="south" ascendant={activeRendererData.ascendant} planets={activeRendererData.planets} points={activeRendererData.points} houseCusps={activeRendererData.houseCusps} varga={1} language={language} preferences={kpPreferences} /></div>
@@ -999,7 +1025,11 @@ export default function KpTab({ profile, language, viewPreferences, ChartRendere
               </div>
               <div className="rounded-xl border border-stone-200 bg-white p-3 shadow-sm">
                 <h2 className="mb-2 text-sm font-semibold text-stone-800">Bhav-Chalit chart</h2>
-                <div className="aspect-square overflow-hidden rounded-lg"><BhavaChalitChart model={activeModel} showOuterPlanets={viewPreferences.showOuterPlanets} showFortune /></div>
+                <div className="aspect-square overflow-hidden rounded-lg"><ExpandableBox title="Bhava Chalit (KP)"><BhavaChalitChart model={activeModel} showOuterPlanets={viewPreferences.showOuterPlanets} showFortune /></ExpandableBox></div>
+              </div>
+              <div className="rounded-xl border border-stone-200 bg-white p-3 shadow-sm">
+                <h2 className="mb-2 text-sm font-semibold text-stone-800">Bhava Cusps · KP (Placidus)</h2>
+                <div className="aspect-square overflow-hidden rounded-lg"><ChartRenderer style="bhava" ascendant={activeRendererData.ascendant} planets={activeRendererData.planets} points={activeRendererData.points} houseCusps={activeRendererData.houseCusps} varga={1} language="en" preferences={{ ...kpPreferences, showSignNumbers: false, useSignIcons: false, showBhavaCusps: true }} /></div>
               </div>
             </div>
           </LazySection>
@@ -1017,19 +1047,20 @@ export default function KpTab({ profile, language, viewPreferences, ChartRendere
 
           <LazySection label="Planets and cusps" height={620}>
             <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm">
+              <p className="border-b border-stone-200 bg-white px-4 py-2 text-[11px] text-stone-500">Rows use the chart colours: <span className="rounded bg-rose-50 px-1.5">fire</span> <span className="rounded bg-amber-50 px-1.5">earth</span> <span className="rounded bg-sky-50 px-1.5">air</span> <span className="rounded bg-cyan-50 px-1.5">water</span> sign.</p>
               <h2 className="border-b border-stone-200 bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-800">Planets and cusps details · {mode === "horary" ? "Horary" : "Natal"} and significators</h2>
-              <table className="w-full min-w-[1100px] text-left text-xs"><thead><tr className="border-b border-stone-200 text-[10px] uppercase tracking-wider text-stone-500"><th className="sticky left-0 z-20 bg-stone-100 px-3 py-2">PLANETS</th><th className="px-3 py-2">Sign</th><th className="px-3 py-2">Degrees</th><th className="px-3 py-2 bg-[#FFF59D]">Sign lord</th><th className="px-3 py-2 bg-[#BDE8F6]">Star lord</th><th className="px-3 py-2 bg-[#C8F2C2]">Sub lord</th><th className="px-3 py-2 bg-[#D7DCF5]">SSL</th><th className="px-3 py-2">Significators</th><th className="px-3 py-2">Cusp lord</th><th className="px-3 py-2">OCCU</th><th className="px-3 py-2">Star lord of</th><th className="px-3 py-2">Sub lord of</th><th className="px-3 py-2">Conjunct/Asp by</th><th className="px-3 py-2">Asp to</th></tr></thead><tbody>{activeChart.planets.map((planet) => <tr key={planet.body} className="border-b border-stone-100 last:border-0"><td className={`sticky left-0 z-10 bg-white px-3 py-2.5 font-semibold ${PLANET_COLORS[planet.body] ?? "text-stone-800"}`}>{planet.body}{planet.selfStar ? "#" : planet.noPlanetInStar ? "*" : ""}</td><td className="px-3 py-2.5">{planet.signLord}</td><td className="px-3 py-2.5 font-mono">{planet.degreeText}</td><td className="px-3 py-2.5 bg-[#FFF59D]/70"><LordBadge lord={planet.signLord} /></td><td className="px-3 py-2.5 bg-[#BDE8F6]/70"><LordBadge lord={planet.starLord} /></td><td className="px-3 py-2.5 bg-[#C8F2C2]/70"><LordBadge lord={planet.subLord} /></td><td className="px-3 py-2.5 bg-[#D7DCF5]/70"><LordBadge lord={planet.subSubLord} /></td><td className="px-3 py-2.5">{houseList(planet.significators)}</td><td className="px-3 py-2.5">{houseList(planet.owns)}</td><td className="px-3 py-2.5">{planet.occupies}</td><td className="px-3 py-2.5">{houseList(planet.starLordOfCusps)}</td><td className="px-3 py-2.5">{houseList(planet.subLordOfCusps)}</td><td className="px-3 py-2.5">{abbrList(planet.conjunctOrAspectedBy)}</td><td className="px-3 py-2.5">{planet.aspectsTo.join(" ")}</td></tr>)}</tbody></table>
+              <table className="w-full min-w-[1100px] text-left text-xs"><thead><tr className="border-b border-stone-200 text-[10px] uppercase tracking-wider text-stone-500"><th className="sticky left-0 z-20 bg-stone-100 px-3 py-2">PLANETS</th><th className="px-3 py-2">Sign</th><th className="px-3 py-2">Degrees</th><th className="px-3 py-2">Sign lord</th><th className="px-3 py-2">Star lord</th><th className="px-3 py-2">Sub lord</th><th className="px-3 py-2">SSL</th><th className="px-3 py-2">Significators</th><th className="px-3 py-2">Cusp lord</th><th className="px-3 py-2">OCCUPANT</th><th className="px-3 py-2">Star lord of</th><th className="px-3 py-2">Sub lord of</th><th className="px-3 py-2">Conjunct/Asp by</th><th className="px-3 py-2">Asp to</th></tr></thead><tbody>{activeChart.planets.map((planet) => { const planetSign = activeModel?.bodies.find((body) => body.key === planet.body)?.signIndex ?? 0; const tint = signRowClass(planetSign); return <tr key={planet.body} className={`border-b border-stone-100 last:border-0 ${tint}`}><td className={`sticky left-0 z-10 px-3 py-2.5 font-semibold ${tint} ${PLANET_COLORS[planet.body] ?? "text-stone-800"}`}>{planet.body}{planet.selfStar ? "#" : planet.noPlanetInStar ? "*" : ""}</td><td className="px-3 py-2.5">{SIGN_NAMES[planetSign]}</td><td className="px-3 py-2.5 font-mono">{planet.degreeText}</td><td className="px-3 py-2.5"><LordBadge lord={planet.signLord} /></td><td className="px-3 py-2.5"><LordBadge lord={planet.starLord} /></td><td className="px-3 py-2.5"><LordBadge lord={planet.subLord} /></td><td className="px-3 py-2.5"><LordBadge lord={planet.subSubLord} /></td><td className="px-3 py-2.5">{houseList(planet.significators)}</td><td className="px-3 py-2.5">{houseList(planet.owns)}</td><td className="px-3 py-2.5">{planet.occupies}</td><td className="px-3 py-2.5">{houseList(planet.starLordOfCusps)}</td><td className="px-3 py-2.5">{houseList(planet.subLordOfCusps)}</td><td className="px-3 py-2.5">{abbrList(planet.conjunctOrAspectedBy)}</td><td className="px-3 py-2.5">{planet.aspectsTo.join(" ")}</td></tr>; })}</tbody></table>
             </div>
             <div className="mt-4 overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm">
               <h2 className="border-b border-stone-200 bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-800">Cusps significators</h2>
-              <table className="w-full min-w-[1050px] text-left text-xs"><thead><tr className="border-b border-stone-200 text-[10px] uppercase tracking-wider text-stone-500"><th className="sticky left-0 z-20 bg-stone-100 px-3 py-2">CUSPS</th><th className="px-3 py-2">Sign</th><th className="px-3 py-2">Degrees</th><th className="px-3 py-2 bg-[#FFF59D]">Sign lord</th><th className="px-3 py-2 bg-[#BDE8F6]">Star lord</th><th className="px-3 py-2 bg-[#C8F2C2]">Sub lord</th><th className="px-3 py-2 bg-[#D7DCF5]">SSL</th><th className="px-3 py-2">Significators</th><th className="px-3 py-2">A-Planet's STL</th><th className="px-3 py-2">B-OCCU</th><th className="px-3 py-2">C-In CL's star</th><th className="px-3 py-2">D-Lord</th><th className="px-3 py-2">Asp by</th><th className="px-3 py-2">Cuspal-Asp</th></tr></thead><tbody>{activeChart.cusps.map((cusp) => <tr key={cusp.house} className="border-b border-stone-100 last:border-0"><td className="sticky left-0 z-10 bg-white px-3 py-2.5 font-semibold">Cusp {cusp.roman}</td><td className="px-3 py-2.5">{cusp.sign}</td><td className="px-3 py-2.5 font-mono">{cusp.degreeText}</td><td className="px-3 py-2.5 bg-[#FFF59D]/70"><LordBadge lord={cusp.signLord} /></td><td className="px-3 py-2.5 bg-[#BDE8F6]/70"><LordBadge lord={cusp.starLord} /></td><td className="px-3 py-2.5 bg-[#C8F2C2]/70"><LordBadge lord={cusp.subLord} /></td><td className="px-3 py-2.5 bg-[#D7DCF5]/70"><LordBadge lord={cusp.subSubLord} /></td><td className="px-3 py-2.5">{abbrList(cusp.significators)}</td><td className="px-3 py-2.5">{abbrList(cusp.a)}</td><td className="px-3 py-2.5">{abbrList(cusp.b)}</td><td className="px-3 py-2.5">{abbrList(cusp.c)}</td><td className="px-3 py-2.5">{abbrList(cusp.d)}</td><td className="px-3 py-2.5">{abbrList(cusp.aspectedBy)}</td><td className="px-3 py-2.5">{abbrList(cusp.cuspalAspect)}</td></tr>)}</tbody></table>
+              <table className="w-full min-w-[1050px] text-left text-xs"><thead><tr className="border-b border-stone-200 text-[10px] uppercase tracking-wider text-stone-500"><th className="sticky left-0 z-20 bg-stone-100 px-3 py-2">CUSPS</th><th className="px-3 py-2">Sign</th><th className="px-3 py-2">Degrees</th><th className="px-3 py-2">Sign lord</th><th className="px-3 py-2">Star lord</th><th className="px-3 py-2">Sub lord</th><th className="px-3 py-2">SSL</th><th className="px-3 py-2">Significators</th><th className="px-3 py-2">A-Planet's STL</th><th className="px-3 py-2">B-OCCUPANT</th><th className="px-3 py-2">C-In CL's star</th><th className="px-3 py-2">D-Lord</th><th className="px-3 py-2">Asp by</th><th className="px-3 py-2">Cuspal-Asp</th></tr></thead><tbody>{activeChart.cusps.map((cusp) => { const tint = signRowClass(Math.max(0, SIGN_NAMES.indexOf(cusp.sign))); return <tr key={cusp.house} className={`border-b border-stone-100 last:border-0 ${tint}`}><td className={`sticky left-0 z-10 px-3 py-2.5 font-semibold ${tint}`}>Cusp {cusp.roman}</td><td className="px-3 py-2.5">{cusp.sign}</td><td className="px-3 py-2.5 font-mono">{cusp.degreeText}</td><td className="px-3 py-2.5"><LordBadge lord={cusp.signLord} /></td><td className="px-3 py-2.5"><LordBadge lord={cusp.starLord} /></td><td className="px-3 py-2.5"><LordBadge lord={cusp.subLord} /></td><td className="px-3 py-2.5"><LordBadge lord={cusp.subSubLord} /></td><td className="px-3 py-2.5">{abbrList(cusp.significators)}</td><td className="px-3 py-2.5">{abbrList(cusp.a)}</td><td className="px-3 py-2.5">{abbrList(cusp.b)}</td><td className="px-3 py-2.5">{abbrList(cusp.c)}</td><td className="px-3 py-2.5">{abbrList(cusp.d)}</td><td className="px-3 py-2.5">{abbrList(cusp.aspectedBy)}</td><td className="px-3 py-2.5">{abbrList(cusp.cuspalAspect)}</td></tr>; })}</tbody></table>
             </div>
           </LazySection>
 
           <LazySection label="Nadi and transit" height={420}>
             <div className="grid gap-4 lg:grid-cols-[1fr_1.15fr]">
-              <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"><h2 className="text-sm font-semibold text-stone-800">Nadi significators</h2><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{activeChart.nadi.map((row) => <div key={row.planet} className="rounded-lg border border-stone-100 bg-stone-50 p-3"><div className="flex items-center justify-between"><strong className={PLANET_COLORS[row.planet]}>{row.planet} {row.mark}</strong><span className="text-xs text-stone-500">{houseList(row.significators)}</span></div><div className="mt-2 grid grid-cols-2 gap-2 text-[11px]"><div><span className="text-stone-500">Star</span> {LORD_ABBR[row.starLord] ?? row.starLord}<br />{houseList(row.starLordSignificators)}</div><div><span className="text-stone-500">Sub</span> {LORD_ABBR[row.subLord] ?? row.subLord}<br />{houseList(row.subLordSignificators)}</div></div></div>)}</div></div>
-              <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm"><h2 className="border-b border-stone-200 bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-800">Planets details · Transit</h2><table className="w-full min-w-[650px] text-left text-xs"><thead><tr className="border-b border-stone-200 text-[10px] uppercase tracking-wider text-stone-500"><th className="px-3 py-2">Planet</th><th className="px-3 py-2">Sign</th><th className="px-3 py-2">Degrees</th><th className="bg-[#FFF59D] px-3 py-2">Sign lord</th><th className="bg-[#BDE8F6] px-3 py-2">Star lord</th><th className="bg-[#C8F2C2] px-3 py-2">Sub lord</th><th className="px-3 py-2">Cusp(N)</th></tr></thead><tbody>{activeTransit.map((row) => <tr key={row.body} className="border-b border-stone-100"><td className={`px-3 py-2.5 font-semibold ${PLANET_COLORS[row.body]}`}>{row.body}{row.retrograde ? "®" : ""}</td><td className="px-3 py-2.5">{row.sign}</td><td className="px-3 py-2.5 font-mono">{row.degreeText}</td><td className="bg-[#FFF59D]/70 px-3 py-2.5"><LordBadge lord={row.signLord} /></td><td className="bg-[#BDE8F6]/70 px-3 py-2.5"><LordBadge lord={row.starLord} /></td><td className="bg-[#C8F2C2]/70 px-3 py-2.5"><LordBadge lord={row.subLord} /></td><td className="px-3 py-2.5 font-semibold">{row.natalHouse}</td></tr>)}</tbody></table></div>
+              <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"><h2 className="text-sm font-semibold text-stone-800">Nadi significators</h2><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{activeChart.nadi.map((row) => <div key={row.planet} className={`rounded-lg border border-stone-100 p-3 ${signRowClass(activeModel?.bodies.find((body) => body.key === row.planet)?.signIndex ?? 0)}`}><div className="flex items-center justify-between"><strong className={PLANET_COLORS[row.planet]}>{row.planet} {row.mark}</strong><span className="text-xs text-stone-500">{houseList(row.significators)}</span></div><div className="mt-2 grid grid-cols-2 gap-2 text-[11px]"><div><span className="text-stone-500">Star</span> {LORD_ABBR[row.starLord] ?? row.starLord}<br />{houseList(row.starLordSignificators)}</div><div><span className="text-stone-500">Sub</span> {LORD_ABBR[row.subLord] ?? row.subLord}<br />{houseList(row.subLordSignificators)}</div></div></div>)}</div></div>
+              <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm"><h2 className="border-b border-stone-200 bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-800">Planets details · Transit</h2><table className="w-full min-w-[650px] text-left text-xs"><thead><tr className="border-b border-stone-200 text-[10px] uppercase tracking-wider text-stone-500"><th className="px-3 py-2">Planet</th><th className="px-3 py-2">Sign</th><th className="px-3 py-2">Degrees</th><th className="px-3 py-2">Sign lord</th><th className="px-3 py-2">Star lord</th><th className="px-3 py-2">Sub lord</th><th className="px-3 py-2">Cusp(N)</th></tr></thead><tbody>{activeTransit.map((row) => <tr key={row.body} className={`border-b border-stone-100 ${signRowClass(Math.max(0, SIGN_NAMES.indexOf(row.sign)))}`}><td className={`px-3 py-2.5 font-semibold ${PLANET_COLORS[row.body]}`}>{row.body}{row.retrograde ? "®" : ""}</td><td className="px-3 py-2.5">{row.sign}</td><td className="px-3 py-2.5 font-mono">{row.degreeText}</td><td className="px-3 py-2.5"><LordBadge lord={row.signLord} /></td><td className="px-3 py-2.5"><LordBadge lord={row.starLord} /></td><td className="px-3 py-2.5"><LordBadge lord={row.subLord} /></td><td className="px-3 py-2.5 font-semibold">{row.natalHouse}</td></tr>)}</tbody></table></div>
             </div>
           </LazySection>
 
@@ -1046,6 +1077,8 @@ export default function KpTab({ profile, language, viewPreferences, ChartRendere
           )}
         </>
       )}
+
+      {mode === "horary" && <LegalDisclaimer topic={questionKey === "longevity" || questionGroup.startsWith("Health") ? "longevity" : "general"} />}
 
       {show249 && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 p-4" role="dialog" aria-modal="true" aria-label="KP 249 table">

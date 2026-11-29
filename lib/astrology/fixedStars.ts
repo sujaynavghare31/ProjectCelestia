@@ -1,0 +1,63 @@
+// Major fixed stars (traditional natures after Ptolemy, meanings after Robson / Brady), used with the
+// Sayana (tropical) chart. Positions come from Swiss Ephemeris (sefstars.txt) via /api/fixed-stars.
+export type StarTone = "benefic" | "malefic" | "mixed";
+export type FixedStar = { name: string; swe: string; nature: string; tone: StarTone; gift: string; caution: string };
+
+export const FIXED_STARS: FixedStar[] = [
+  { name: "Alpheratz", swe: "Alpheratz", nature: "Jupiter–Venus", tone: "benefic", gift: "independence, popularity, honours", caution: "over-confidence" },
+  { name: "Baten Kaitos", swe: "Baten Kaitos", nature: "Saturn", tone: "malefic", gift: "endurance", caution: "falls, forced change, isolation" },
+  { name: "Mirach", swe: "Mirach", nature: "Venus", tone: "benefic", gift: "beauty, love, artistic gifts, good fortune in marriage", caution: "indulgence" },
+  { name: "Hamal", swe: "Hamal", nature: "Mars–Saturn", tone: "malefic", gift: "drive and independence", caution: "accidents, headstrong action" },
+  { name: "Menkar", swe: "Menkar", nature: "Saturn", tone: "malefic", gift: "resilience", caution: "illness, loss, public criticism" },
+  { name: "Algol", swe: "Algol", nature: "Saturn–Jupiter", tone: "malefic", gift: "intense passion and strength", caution: "accidents, head and throat troubles, losing one's temper" },
+  { name: "Alcyone (Pleiades)", swe: "Alcyone", nature: "Moon–Mars", tone: "malefic", gift: "vision and ambition", caution: "eye troubles, sorrow, disgrace" },
+  { name: "Aldebaran", swe: "Aldebaran", nature: "Mars", tone: "mixed", gift: "honour, courage, success through integrity (royal star)", caution: "loss of success if integrity is compromised" },
+  { name: "Rigel", swe: "Rigel", nature: "Jupiter–Saturn", tone: "benefic", gift: "teaching, invention, lasting honours", caution: "rigidity" },
+  { name: "Bellatrix", swe: "Bellatrix", nature: "Mars–Mercury", tone: "mixed", gift: "quick success, military or competitive honours", caution: "sudden loss of position" },
+  { name: "Capella", swe: "Capella", nature: "Mars–Mercury", tone: "benefic", gift: "curiosity, learning, honours and wealth", caution: "restlessness" },
+  { name: "El Nath", swe: "El Nath", nature: "Mars", tone: "mixed", gift: "fortune and eminence", caution: "neutral when unafflicted" },
+  { name: "Betelgeuse", swe: "Betelgeuse", nature: "Mars–Mercury", tone: "benefic", gift: "great success, honours, wealth", caution: "pride" },
+  { name: "Sirius", swe: "Sirius", nature: "Jupiter–Mars", tone: "mixed", gift: "fame, ambition, honours, guardianship", caution: "burning out from over-ambition" },
+  { name: "Canopus", swe: "Canopus", nature: "Saturn–Jupiter", tone: "benefic", gift: "voyages, education, turning bad into good", caution: "troubles that later turn out well" },
+  { name: "Castor", swe: "Castor", nature: "Mercury", tone: "mixed", gift: "writing, intellect, sudden fame", caution: "sudden loss, legal trouble" },
+  { name: "Pollux", swe: "Pollux", nature: "Mars", tone: "malefic", gift: "courage and sporting ability", caution: "harshness, rashness, risk" },
+  { name: "Procyon", swe: "Procyon", nature: "Mercury–Mars", tone: "mixed", gift: "sudden rise, activity", caution: "sudden fall, hasty action" },
+  { name: "Praesepe", swe: "Praesepe Cluster", nature: "Mars–Moon", tone: "malefic", gift: "industry, prophetic gifts", caution: "eye troubles, disgrace, accidents" },
+  { name: "Alphard", swe: "Alphard", nature: "Saturn–Venus", tone: "malefic", gift: "wisdom and artistic appreciation", caution: "strong passions, scandal, toxins" },
+  { name: "Regulus", swe: "Regulus", nature: "Mars–Jupiter", tone: "benefic", gift: "success, leadership, high office (royal star)", caution: "losing gains through revenge or pride" },
+  { name: "Zosma", swe: "Zosma", nature: "Saturn–Venus", tone: "malefic", gift: "benefit through others' misfortune; insight", caution: "egoism, disgrace, health worries" },
+  { name: "Denebola", swe: "Denebola", nature: "Saturn–Venus", tone: "malefic", gift: "nobility, self-control", caution: "misfortune through nature or public opinion" },
+  { name: "Vindemiatrix", swe: "Vindemiatrix", nature: "Saturn–Mercury", tone: "malefic", gift: "careful study", caution: "false friends, disgrace, separation" },
+  { name: "Algorab", swe: "Algorab", nature: "Mars–Saturn", tone: "malefic", gift: "persistence", caution: "destructiveness and dishonesty" },
+  { name: "Spica", swe: "Spica", nature: "Venus–Mars", tone: "benefic", gift: "brilliance, gifts, success, protection — the most fortunate star", caution: "gifts are lost if used unfairly" },
+  { name: "Arcturus", swe: "Arcturus", nature: "Mars–Jupiter", tone: "benefic", gift: "riches, honours, prosperity through self-determination", caution: "going it alone" },
+  { name: "Zuben Elgenubi", swe: "Zuben Elgenubi", nature: "Saturn–Mars", tone: "malefic", gift: "social reform", caution: "ill-health, lies, loss" },
+  { name: "Zuben Eschamali", swe: "Zuben Eschamali", nature: "Jupiter–Mercury", tone: "benefic", gift: "good fortune, high ambition, honour", caution: "short-lived gains" },
+  { name: "Unukalhai", swe: "Unukalhai", nature: "Saturn–Mars", tone: "malefic", gift: "endurance", caution: "accidents and conflict" },
+  { name: "Acrux", swe: "Acrux", nature: "Jupiter", tone: "benefic", gift: "justice, ceremonial magic, religion", caution: "—" },
+  { name: "Agena", swe: "Agena", nature: "Venus–Jupiter", tone: "benefic", gift: "position, friendship, health, refinement", caution: "—" },
+  { name: "Toliman", swe: "Toliman", nature: "Venus–Jupiter", tone: "benefic", gift: "beneficence, friends, refined position", caution: "—" },
+  { name: "Antares", swe: "Antares", nature: "Mars–Jupiter", tone: "mixed", gift: "courage, adventure, success through obsession (royal star)", caution: "self-sabotage, rash action" },
+  { name: "Ras Alhague", swe: "Rasalhague", nature: "Saturn–Venus", tone: "mixed", gift: "healing, the ability to heal", caution: "relationship troubles, infections" },
+  { name: "Lesath", swe: "Lesath", nature: "Mercury–Mars", tone: "malefic", gift: "acuteness", caution: "hidden enemies and risky situations" },
+  { name: "Facies", swe: "Facies", nature: "Sun–Mars", tone: "malefic", gift: "focus and leadership", caution: "ruthlessness, eye trouble" },
+  { name: "Vega", swe: "Vega", nature: "Venus–Mercury", tone: "benefic", gift: "charisma, artistic gifts, idealism", caution: "pretentiousness" },
+  { name: "Altair", swe: "Altair", nature: "Mars–Jupiter", tone: "mixed", gift: "boldness, sudden wealth", caution: "rash risks; gains that do not last" },
+  { name: "Deneb Algedi", swe: "Deneb Algedi", nature: "Saturn–Jupiter", tone: "mixed", gift: "justice, law, wisdom", caution: "sorrow through life events" },
+  { name: "Sadalsuud", swe: "Sadalsuud", nature: "Saturn–Mercury", tone: "benefic", gift: "luck of lucks, trouble turned into good fortune", caution: "—" },
+  { name: "Sadalmelik", swe: "Sadalmelik", nature: "Saturn–Mercury", tone: "mixed", gift: "persistence, legal matters", caution: "opposition and sudden setbacks" },
+  { name: "Fomalhaut", swe: "Fomalhaut", nature: "Venus–Mercury", tone: "mixed", gift: "idealism, fame, artistic and spiritual success (royal star)", caution: "fall through corruption" },
+  { name: "Deneb Adige", swe: "Deneb Adige", nature: "Venus–Mercury", tone: "benefic", gift: "intelligence, ingenuity, quick learning", caution: "—" },
+  { name: "Skat", swe: "Skat", nature: "Saturn–Jupiter", tone: "benefic", gift: "good fortune, lasting happiness", caution: "—" },
+  { name: "Markab", swe: "Markab", nature: "Mars–Mercury", tone: "malefic", gift: "intellect and spirit", caution: "cuts, burns and fevers" },
+  { name: "Scheat", swe: "Scheat", nature: "Mars–Mercury", tone: "malefic", gift: "independent thinking", caution: "misfortune, risks around water and confinement" },
+  { name: "Achernar", swe: "Achernar", nature: "Jupiter", tone: "benefic", gift: "success in public office, religious benefits", caution: "—" },
+];
+
+/** Plain words for what a planet / angle brings to a star contact. */
+export const STAR_POINT_THEME: Record<string, string> = {
+  Sun: "your vitality, reputation and life direction", Moon: "your emotions, home and public life", Mercury: "your mind, speech, studies and business",
+  Venus: "your love life, art and money", Mars: "your drive, courage and conflicts", Jupiter: "your growth, luck and beliefs",
+  Saturn: "your duties, career structure and endurance", Uranus: "sudden changes and inventions", Neptune: "your ideals and imagination",
+  Pluto: "your power and deep transformations", Rahu: "your ambitions", Ascendant: "your body and personality", MC: "your career and public standing",
+};

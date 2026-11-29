@@ -124,7 +124,7 @@ function Matrix({ planets }: { planets: PlanetPosition[] }) {
               <th className={`whitespace-nowrap px-4 py-4 font-medium ${row.className}`}>{row.element} <span className="text-xs font-normal text-stone-500">· {row.dosha}</span></th>
               {MODALITIES.map((modality) => {
                 const occupants = planets.filter((planet) => row.signs.some((sign) => sign === planet.sign) && modality.signs.some((sign) => sign === planet.sign));
-                return <td key={modality.name} className="px-4 py-4"><div className="flex flex-wrap gap-1.5">{occupants.length ? occupants.map((planet) => <span key={planet.id} className="rounded-full bg-stone-100 px-2.5 py-1 text-xs text-stone-700">{planet.name}</span>) : <span className="text-stone-300">—</span>}</div></td>;
+                return <td key={modality.name} className="px-4 py-4"><div className="flex flex-wrap gap-1.5">{occupants.length ? occupants.map((planet) => { const isPoint = ["ASC", "MC", "Fortuna"].includes(planet.name); return <span key={planet.id} className={`rounded-full px-2.5 py-1 text-xs ${isPoint ? "bg-[#FBE9E1] font-semibold text-[#A9472A]" : "bg-stone-100 text-stone-700"}`}>{planet.name}</span>; }) : <span className="text-stone-300">—</span>}</div></td>;
               })}
             </tr>
           ))}
@@ -141,7 +141,9 @@ export function AyurvedicAnatomy({
   transitPlanets,
   transitLoading,
   transitError,
+  matrixPoints = [],
 }: {
+  matrixPoints?: PlanetPosition[];
   natalAscendantSign: number | null;
   natalHouseForSign: (sign: number) => number | null;
   birthPlanets: PlanetPosition[];
@@ -179,8 +181,8 @@ export function AyurvedicAnatomy({
       </header>
 
       <div>
-        <div className="mb-3 flex items-baseline justify-between gap-3"><h3 className="font-serif text-xl tracking-wide text-stone-900">Element &amp; Dosha Matrix</h3><span className="text-xs text-stone-500">Natal placements</span></div>
-        <Matrix planets={birthPlanets} />
+        <div className="mb-3 flex items-baseline justify-between gap-3"><h3 className="font-serif text-xl tracking-wide text-stone-900">Element &amp; Dosha Matrix</h3><span className="text-xs text-stone-500">Natal placements · with ASC, MC &amp; Fortuna</span></div>
+        <Matrix planets={[...birthPlanets, ...matrixPoints]} />
       </div>
 
       <div className="grid items-start gap-6 md:grid-cols-[minmax(160px,0.8fr)_minmax(240px,1.2fr)] xl:gap-8 lg:grid-cols-[minmax(190px,0.75fr)_minmax(230px,0.8fr)_minmax(300px,1.25fr)]">

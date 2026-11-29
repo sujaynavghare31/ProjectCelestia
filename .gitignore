@@ -14,3 +14,9 @@ lib/generated/prisma/
 /lib/generated/prisma
 .clerk/
 .vercel
+
+# Laptop (local mode) saved charts
+.local-data/
+# Asteroid ephemeris files (downloaded by npm run fetch-ephe)
+ephe/*.se1
+ephe/**/*.se1

@@ -29,6 +29,11 @@ export default function MedicalTab({
         transitPlanets={chartMode === "transit" ? data?.planets ?? [] : transitData?.planets ?? []}
         transitLoading={transitLoading}
         transitError={transitError}
+        matrixPoints={data ? [
+          { ...data.ascendant, id: "matrix-asc", name: "ASC" },
+          ...(data.mc ? [{ ...data.mc, id: "matrix-mc", name: "MC" }] : []),
+          ...data.points.filter((point) => point.name === "Part of Fortune").map((point) => ({ ...point, id: "matrix-fortuna", name: "Fortuna" })),
+        ] : []}
       />
     </section>
   );

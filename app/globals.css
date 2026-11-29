@@ -4,6 +4,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
+  --font-sans: "Inter", "Noto Sans Devanagari", "Noto Sans Symbols 2", "Segoe UI Symbol", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Noto Serif", "Noto Sans Devanagari", Georgia, serif;
+  --font-mono: "JetBrains Mono", "Noto Sans Symbols 2", ui-monospace, Consolas, monospace;
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-card: hsl(var(--card));
@@ -201,9 +204,27 @@ html {
 }
 
 @media (max-width: 767px) {
+  /* 16px stops iOS Safari zooming into form fields. */
   input,
   select,
   textarea {
     font-size: 16px;
   }
 }
+
+/* Cross-browser consistency (Chrome / Edge / Firefox / Safari) */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+svg text { font-family: var(--font-sans); }
+/* In the base layer so Tailwind text-* utilities still win. */
+@layer base {
+  input, select, textarea, button { font-family: inherit; letter-spacing: inherit; }
+}
+::-ms-reveal, ::-ms-clear { display: none; }

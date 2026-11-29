@@ -33,6 +33,8 @@ function readMidpointPreferences(value: unknown, fallback: MidpointPreferences):
       ? value.cuspReceivers as MidpointPreferences["cuspReceivers"]
       : fallback.cuspReceivers,
     includeKetu: typeof value.includeKetu === "boolean" ? value.includeKetu : fallback.includeKetu,
+    cuspPairs: typeof value.cuspPairs === "boolean" ? value.cuspPairs : fallback.cuspPairs ?? false,
+    includeAsteroids: typeof value.includeAsteroids === "boolean" ? value.includeAsteroids : fallback.includeAsteroids ?? false,
     onlyActivated: typeof value.onlyActivated === "boolean" ? value.onlyActivated : fallback.onlyActivated,
     dialSort: typeof value.dialSort === "boolean" ? value.dialSort : fallback.dialSort,
     planetFilter: typeof value.planetFilter === "string" && validPlanetFilters.includes(value.planetFilter)

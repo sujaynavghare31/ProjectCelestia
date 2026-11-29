@@ -107,6 +107,8 @@ export default function MidpointsTab({
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <ToggleButton pressed={preferences.includeKetu} onClick={() => update("includeKetu", !preferences.includeKetu)}>Include Ketu</ToggleButton>
+          <ToggleButton pressed={Boolean(preferences.cuspPairs)} onClick={() => update("cuspPairs", !preferences.cuspPairs)}>Cusps in pairs</ToggleButton>
+          <ToggleButton pressed={Boolean(preferences.includeAsteroids)} onClick={() => update("includeAsteroids", !preferences.includeAsteroids)}>Asteroids &amp; points</ToggleButton>
           <ToggleButton pressed={preferences.onlyActivated} onClick={() => update("onlyActivated", !preferences.onlyActivated)}>Only midpoints with points on them</ToggleButton>
           <ToggleButton pressed={preferences.dialSort} onClick={() => update("dialSort", !preferences.dialSort)}>Sort by 90° dial</ToggleButton>
           <label className="flex min-w-[180px] flex-1 items-center gap-2 text-xs font-medium sm:max-w-xs">

@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { UserButton } from "@clerk/nextjs";
-import { ArrowRight, CalendarDays, Compass, Heart, Info, MapPin, Orbit, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
+import { isLocalMode } from "@/lib/clerk-config";
+import { ArrowRight, CalendarDays, Compass, Heart, Info, MapPin, Orbit, Plus, RotateCcw, Search, Sparkles, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -21,11 +22,12 @@ type SaveNotesAction = (profileId: string, notes: string) => Promise<SavedChartA
 type DeleteProfileAction = (profileId: string) => Promise<SavedChartActionResult<string>>;
 
 const appNavigationItems = [
-  { id: "panchang", label: "Panchang", icon: CalendarDays },
+  { id: "panchang", label: "Panchang & Muhurat", icon: CalendarDays },
   { id: "kundali", label: "Kundali", icon: Compass },
   { id: "numerology", label: "Numerology", icon: Sparkles },
   { id: "jamakkol", label: "Jamakkol", icon: Orbit },
   { id: "match", label: "Match Making", icon: Heart },
+  { id: "returns", label: "Returns", icon: RotateCcw },
   { id: "about", label: "About", icon: Info },
 ] as const;
 
@@ -319,7 +321,7 @@ export default function SavedChartsLibrary({
             <Link href="/saved-charts" aria-current="page" className="hidden min-h-11 items-center rounded-lg bg-[#C05A3A]/10 px-2 py-2 text-xs font-semibold text-[#A7472F] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 xl:inline-flex">
               Saved charts
             </Link>
-            <UserButton />
+            {isLocalMode ? <span className="text-xs font-semibold text-emerald-700">Local</span> : <UserButton />}
           </div>
         </div>
         <nav aria-label="Primary navigation" className="grid w-full grid-cols-5 gap-1 border-t border-stone-200/80 bg-white px-2 py-2 lg:hidden">

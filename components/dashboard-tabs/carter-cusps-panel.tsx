@@ -171,7 +171,7 @@ export default function CarterCuspsPanel({
           </table>
         </div>
       </div>
-      <details className="mt-3 rounded-lg border border-border bg-muted/20 px-3 py-2">
+      <details hidden className="mt-3 hidden rounded-lg border border-border bg-muted/20 px-3 py-2">
         <summary className="cursor-pointer text-xs font-medium">Show working</summary>
         <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[minmax(190px,auto)_1fr]">
           <dt className="text-muted-foreground">Time difference</dt><dd>{result.step1.timeDifference.text}</dd>

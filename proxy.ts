@@ -1,6 +1,10 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
 
-export default clerkMiddleware();
+// Laptop (local) mode runs without the Clerk sign-in service.
+const localMode = process.env.NEXT_PUBLIC_LOCAL_MODE === "true";
+
+export default localMode ? () => NextResponse.next() : clerkMiddleware();
 
 export const config = {
   matcher: [

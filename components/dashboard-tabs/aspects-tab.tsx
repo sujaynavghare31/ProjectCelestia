@@ -6,6 +6,8 @@ import { planetName, signName } from "@/lib/astrology/localization";
 import { ASPECT_SET, DEFAULT_ORBS, type AspectKey } from "@/src/lib/aspects/aspectSet";
 import { calculateAspects, type AspectBody, type AspectHit } from "@/src/lib/aspects/calc";
 import { POINT_CATALOG, type PointCatalogItem } from "@/src/lib/points/catalog";
+import { fetchPointPositions, useAvailablePointKeys } from "@/src/lib/points/client";
+import { findPatterns, PATTERN_INFO } from "@/src/lib/aspects/patterns";
 
 const DEFAULT_PLANETS = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"];
 const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
@@ -28,33 +30,107 @@ function orbText(value: number) {
   return `${value >= 0 ? "+" : "-"}${degrees}°${String(minutes).padStart(2, "0")}′`;
 }
 
-function VedicDrishti({ planets, ascendant, mc, language }: { planets: PlanetPosition[]; ascendant: PlanetPosition; mc?: PlanetPosition; language: CelestialLanguage }) {
-  const targets = [
-    { name: "ASC", sign: ascendant.sign, longitude: ascendant.longitude },
-    { name: "MC", sign: mc?.sign ?? ((ascendant.sign + 9) % 12), longitude: mc?.longitude ?? ascendant.longitude },
-  ];
-  const drishtis = planets.filter(({ name }) => ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"].includes(name));
+function VedicDrishti({ planets, language }: { planets: PlanetPosition[]; ascendant: PlanetPosition; mc?: PlanetPosition; language: CelestialLanguage }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[520px] text-center text-xs">
-        <thead><tr><th className="sticky left-0 bg-card px-3 py-2 text-left">Graha</th>{targets.map((target) => <th key={target.name} className="px-3 py-2">{target.name}</th>)}</tr></thead>
+      <GrahaDrishtiMatrix planets={planets} language={language} />
+      <SignDrishtiTable planets={planets} language={language} />
+    </div>
+  );
+}
+
+const SIGN_SHORT = ["Ar", "Ta", "Ge", "Cn", "Le", "Vi", "Li", "Sc", "Sg", "Cp", "Aq", "Pi"];
+
+/** Jaimini rashi drishti: movable → fixed (except adjacent), fixed → movable (except adjacent), dual → other duals. */
+export function rashiDrishtiSigns(sign: number) {
+  const modality = sign % 3;
+  return Array.from({ length: 12 }, (_, target) => target).filter((target) => {
+    if (target === sign) return false;
+    if (modality === 2) return target % 3 === 2;
+    const wanted = modality === 0 ? 1 : 0;
+    const adjacent = (target - sign + 12) % 12 === 1 || (sign - target + 12) % 12 === 1;
+    return target % 3 === wanted && !adjacent;
+  });
+}
+
+/** Sign-wise view: every graha's full (7th) and special aspects as signs, plus Jaimini rashi drishti. */
+function SignDrishtiTable({ planets, language }: { planets: PlanetPosition[]; language: CelestialLanguage }) {
+  const [nodeAspects, setNodeAspects] = useState(false);
+  const grahas = DRISHTI_GRAHAS.map((name) => planets.find((planet) => planet.name === name)).filter((planet): planet is PlanetPosition => Boolean(planet));
+  return (
+    <div className="mt-5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-xs font-semibold">Sign-wise aspects (rashi)</h4>
+        <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><input type="checkbox" checked={nodeAspects} onChange={(event) => setNodeAspects(event.target.checked)} />Rahu/Ketu 5·7·9</label>
+      </div>
+      <table className="w-full min-w-[560px] text-center text-[11px]">
+        <thead><tr><th className="sticky left-0 bg-card px-2 py-1.5 text-left">Graha (sign)</th>{SIGN_SHORT.map((sign) => <th key={sign} className="px-1 py-1.5">{sign}</th>)}<th className="px-2 py-1.5 text-left">Jaimini rashi drishti</th></tr></thead>
         <tbody>
-          {drishtis.map((planet) => (
-            <tr key={planet.id}>
-              <th className="sticky left-0 bg-card px-3 py-2 text-left">{planetName(planet.name, language, planet.symbol)}</th>
-              {targets.map((target) => {
-                const distance = ((target.sign - planet.sign + 12) % 12) + 1;
-                const seventh = distance === 7;
-                const special = planet.name === "Mars" && [4, 8].includes(distance)
-                  || planet.name === "Jupiter" && [5, 9].includes(distance)
-                  || planet.name === "Saturn" && [3, 10].includes(distance);
-                return <td key={target.name} className={seventh || special ? "font-semibold text-amber-700 dark:text-amber-300" : "text-muted-foreground"}>{seventh ? "7" : special ? distance : "·"}</td>;
-              })}
-            </tr>
-          ))}
+          {grahas.map((planet) => {
+            const distances = grahaDrishtiDistances(planet.name, nodeAspects);
+            const aspected = new Map(distances.map((distance) => [(planet.sign + distance - 1) % 12, distance]));
+            return (
+              <tr key={planet.id} className="border-t border-border">
+                <th className="sticky left-0 bg-card px-2 py-1.5 text-left">{planetName(planet.name, language, planet.symbol)} <span className="font-normal text-muted-foreground">({SIGN_SHORT[planet.sign]})</span></th>
+                {SIGN_SHORT.map((sign, index) => {
+                  const distance = aspected.get(index);
+                  const own = index === planet.sign;
+                  return <td key={sign} className={distance ? (distance === 7 ? "font-semibold text-blue-700 dark:text-blue-300" : "font-semibold text-amber-700 dark:text-amber-300") : own ? "bg-muted/50" : "text-muted-foreground"} title={distance ? `${planet.name} aspects ${SIGNS[index]} (${distance}th)` : undefined}>{distance ?? (own ? "●" : "·")}</td>;
+                })}
+                <td className="px-2 text-left">{rashiDrishtiSigns(planet.sign).map((sign) => SIGN_SHORT[sign]).join(" ")}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
-      <p className="mt-2 text-xs text-muted-foreground">Parashari drishti · Mars 4/8 · Jupiter 5/9 · Saturn 3/10 · all planets 7th.</p>
+      <p className="mt-1 text-[11px] text-muted-foreground">● own sign · <span className="text-blue-700 dark:text-blue-300">7</span> = full 7th aspect (every graha) · <span className="text-amber-700 dark:text-amber-300">4/8, 5/9, 3/10</span> = special aspects of Mars, Jupiter, Saturn. Jaimini rashi drishti: movable signs aspect fixed signs (not the adjacent one), fixed aspect movable (not adjacent), dual aspect the other duals.</p>
+    </div>
+  );
+}
+
+const DRISHTI_GRAHAS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"];
+
+/** Sign-based graha drishti (counted inclusively from the aspecting planet's sign). */
+export function grahaDrishtiDistances(name: string, includeNodeAspects: boolean) {
+  if (name === "Mars") return [4, 7, 8];
+  if (name === "Jupiter") return [5, 7, 9];
+  if (name === "Saturn") return [3, 7, 10];
+  if ((name === "Rahu" || name === "Ketu") && includeNodeAspects) return [5, 7, 9];
+  if (name === "Rahu" || name === "Ketu") return [];
+  return [7];
+}
+
+function GrahaDrishtiMatrix({ planets, language }: { planets: PlanetPosition[]; language: CelestialLanguage }) {
+  const [nodeAspects, setNodeAspects] = useState(false);
+  const grahas = DRISHTI_GRAHAS.map((name) => planets.find((planet) => planet.name === name)).filter((planet): planet is PlanetPosition => Boolean(planet));
+  return (
+    <div className="mt-4">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-xs font-semibold">Graha drishti — planet to planet &amp; houses</h4>
+        <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><input type="checkbox" checked={nodeAspects} onChange={(event) => setNodeAspects(event.target.checked)} />Rahu/Ketu 5·7·9</label>
+      </div>
+      <table className="w-full min-w-[560px] text-center text-[11px]">
+        <thead><tr><th className="sticky left-0 bg-card px-2 py-1.5 text-left">Aspects →</th>{grahas.map((target) => <th key={target.id} className="px-1 py-1.5">{planetName(target.name, language, target.symbol).slice(0, 3)}</th>)}<th className="px-2 py-1.5 text-left">Houses aspected</th></tr></thead>
+        <tbody>
+          {grahas.map((source) => {
+            const distances = grahaDrishtiDistances(source.name, nodeAspects);
+            const houses = distances.map((distance) => ((source.house - 1 + distance - 1) % 12) + 1);
+            return (
+              <tr key={source.id} className="border-t border-border">
+                <th className="sticky left-0 bg-card px-2 py-1.5 text-left">{planetName(source.name, language, source.symbol)}</th>
+                {grahas.map((target) => {
+                  if (target.id === source.id) return <td key={target.id} className="text-muted-foreground">—</td>;
+                  const distance = ((target.sign - source.sign + 12) % 12) + 1;
+                  const aspects = distances.includes(distance);
+                  return <td key={target.id} className={aspects ? "font-semibold text-amber-700 dark:text-amber-300" : "text-muted-foreground"} title={`${source.name} → ${target.name}: ${distance}th sign`}>{aspects ? distance : "·"}</td>;
+                })}
+                <td className="px-2 text-left">{houses.length ? houses.map((house) => `H${house}`).join(", ") : "—"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="mt-1 text-[11px] text-muted-foreground">Numbers show the sign distance (inclusive) when the row planet aspects the column planet. Houses are whole-sign from the Lagna.</p>
     </div>
   );
 }
@@ -71,12 +147,17 @@ export default function AspectsTab({
   language,
   useSignIcons,
 }: {
-  data: { planets: PlanetPosition[]; ascendant: PlanetPosition; mc?: PlanetPosition; input?: { date: string; time: string; lat: number; lng: number; timezone: string } } | null;
+  data: { planets: PlanetPosition[]; ascendant: PlanetPosition; mc?: PlanetPosition; ayanamsa?: { degrees: number }; input?: { date: string; time: string; lat: number; lng: number; timezone: string } } | null;
   language: CelestialLanguage;
   useSignIcons: boolean;
 }) {
   const [enabled, setEnabled] = useState<Set<AspectKey>>(new Set(ASPECT_SET.filter((aspect) => aspect.defaultEnabled).map((aspect) => aspect.key)));
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const availableKeys = useAvailablePointKeys();
+  const pointChoices = availableKeys ? POINT_CATALOG.filter((point) => availableKeys.includes(point.key)) : POINT_CATALOG;
+  useEffect(() => {
+    if (availableKeys) setSelectedKeys((current) => current.filter((key) => availableKeys.includes(key)));
+  }, [availableKeys]);
   const [extraPositions, setExtraPositions] = useState<Record<string, { longitude: number; speed: number; error?: string }>>({});
   const [view, setView] = useState<"grid" | "list">("grid");
   const [excludeFormulaPairs, setExcludeFormulaPairs] = useState(true);
@@ -100,23 +181,22 @@ export default function AspectsTab({
   useEffect(() => {
     if (!data || selectedKeys.length === 0) return;
     let active = true;
-    fetch("/api/points", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        birthUtc: data.input ? `${data.input.date}T${data.input.time.length === 5 ? `${data.input.time}:00` : data.input.time}Z` : "",
-        lat: data.input?.lat ?? 0,
-        lon: data.input?.lng ?? 0,
-        keys: selectedKeys,
-        zodiac: "sidereal",
-        ayanamsaMode: "lahiri",
-      }),
-    }).then(async (response) => {
-      const payload = await response.json() as { positions?: Array<{ key: string; longitude?: number; speed?: number; error?: string }> };
+    if (!data.input) return;
+    // Server returns tropical positions; subtract the chart's own ayanamsa so asteroids
+    // match the planets exactly (same zodiac, same birth instant in UTC).
+    fetchPointPositions({
+      date: data.input.date,
+      time: data.input.time,
+      timezone: data.input.timezone,
+      lat: data.input.lat,
+      lng: data.input.lng,
+      ayanamsaDegrees: data.ayanamsa?.degrees ?? 0,
+      ascendantLongitude: data.ascendant.longitude,
+    }, selectedKeys).then((positions) => {
       if (!active) return;
-      setExtraPositions(Object.fromEntries((payload.positions ?? []).map((position) => [position.key, {
-        longitude: position.longitude ?? 0,
-        speed: position.speed ?? 0,
+      setExtraPositions(Object.fromEntries(positions.map((position) => [position.key, {
+        longitude: position.longitude,
+        speed: position.speed,
         error: position.error,
       }])));
     }).catch(() => {
@@ -153,6 +233,7 @@ export default function AspectsTab({
 
   const hits = useMemo(() => calculateAspects(bodies, enabled, DEFAULT_ORBS, excludeFormulaPairs), [bodies, enabled, excludeFormulaPairs]);
   const hitMap = useMemo(() => new Map(hits.map((hit) => [`${hit.a}:${hit.b}`, hit])), [hits]);
+  const patterns = useMemo(() => findPatterns(bodies), [bodies]);
 
   if (!data) return <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Load a chart to view planetary aspects.</p>;
 
@@ -181,7 +262,7 @@ export default function AspectsTab({
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-2">
       <section className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm" aria-labelledby="vedic-drishti-heading">
-        <h3 id="vedic-drishti-heading" className="mb-3 text-sm font-semibold">Vedic Drishti</h3>
+        <h3 id="vedic-drishti-heading" className="mb-3 text-sm font-semibold">Graha Drishti (Vedic)</h3>
         <VedicDrishti planets={data.planets} ascendant={data.ascendant} mc={data.mc} language={language} />
       </section>
       <section className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm lg:col-span-1" aria-labelledby="western-aspects-heading">
@@ -204,11 +285,11 @@ export default function AspectsTab({
           <div className="mb-1 flex items-center justify-between text-xs"><span className="font-medium">Add asteroids / points</span><span className="text-muted-foreground">{selectedKeys.length}/20</span></div>
           <div className="mb-2 flex gap-2 text-[11px]">
             <button type="button" onClick={() => setSelectedKeys(["chiron", "ceres", "pallas", "juno", "vesta", "lilith-mean"])} className="rounded border border-border px-2 py-1">Core 5 + Chiron</button>
-            <button type="button" onClick={() => setSelectedKeys(POINT_CATALOG.filter((point) => point.group === "core").map((point) => point.key))} className="rounded border border-border px-2 py-1">All core</button>
+            <button type="button" onClick={() => setSelectedKeys(pointChoices.filter((point) => point.group === "core").map((point) => point.key))} className="rounded border border-border px-2 py-1">All core</button>
             <button type="button" onClick={() => setSelectedKeys([])} className="rounded border border-border px-2 py-1">Clear</button>
           </div>
           <div className="max-h-36 overflow-y-auto rounded-md border border-border p-2">
-            {POINT_CATALOG.map((item) => (
+            {pointChoices.map((item) => (
               <label key={item.key} className="flex cursor-pointer items-center gap-2 px-1 py-1 text-xs">
                 <input type="checkbox" checked={selectedKeys.includes(item.key)} disabled={!selectedKeys.includes(item.key) && selectedKeys.length >= 20} onChange={() => togglePoint(item)} />
                 <span title={item.group} className="text-muted-foreground">{item.glyph}</span>{item.name}
@@ -222,7 +303,7 @@ export default function AspectsTab({
           <div className="max-w-full overflow-x-auto">
             {bodies.length > 23 && <p className="mb-2 text-xs text-muted-foreground">Tip: switch to List view</p>}
             <table className="border-separate border-spacing-0 text-center text-[10px]">
-              <thead><tr><th className="sticky left-0 z-20 min-w-24 bg-card px-2 py-2 text-left">Body</th>{bodies.map((body) => <th key={body.id} className="size-10 min-w-10 px-1 py-2 font-medium" title={body.name}>{body.name === "ASC" || body.name === "MC" ? body.name : body.name === "True Node" ? "N" : planetName(body.name, language).slice(0, 2)}</th>)}</tr></thead>
+              <thead><tr><th className="sticky left-0 z-20 min-w-24 bg-card px-2 py-2 text-left">Body</th>{bodies.map((body) => <th key={body.id} className="size-10 min-w-10 px-1 py-2 font-medium" title={body.name}>{body.name === "ASC" || body.name === "MC" ? body.name : body.name === "True Node" ? "N" : body.kind === "small" ? (POINT_CATALOG.find((point) => point.name === body.name)?.glyph ?? body.name.slice(0, 2)) : planetName(body.name, language).slice(0, 2)}</th>)}</tr></thead>
               <tbody>{bodies.map((body, row) => (
                 <tr key={body.id}>
                   <th className="sticky left-0 z-10 min-w-24 bg-card px-2 py-2 text-left">{body.name}</th>
@@ -247,6 +328,26 @@ export default function AspectsTab({
               })}</tbody>
             </table>
           </div>
+        )}
+      </section>
+      <section className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm lg:col-span-2" aria-labelledby="aspect-patterns-heading">
+        <h3 id="aspect-patterns-heading" className="text-sm font-semibold">Aspect patterns</h3>
+        <p className="mb-3 text-xs text-muted-foreground">Yod · T-Square · Grand Cross (Grand Square) · Grand Trine · Kite · Mystic Rectangle (Mystic Square) · Mystic Triangle (Minor Grand Trine). Uses the orbs above; includes ASC, MC and any added asteroids.</p>
+        {patterns.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No major aspect patterns within orb in this chart.</p>
+        ) : (
+          <ul className="grid gap-2 md:grid-cols-2">
+            {patterns.map((pattern) => (
+              <li key={`${pattern.type}-${pattern.members.join("-")}-${pattern.apex ?? ""}`} className="rounded-lg border border-border bg-muted/20 p-3 text-xs">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-semibold">{pattern.type}{PATTERN_INFO[pattern.type].aka ? <span className="font-normal text-muted-foreground"> · {PATTERN_INFO[pattern.type].aka}</span> : null}</span>
+                  <span className="text-muted-foreground">max orb {orbText(pattern.maxOrb).slice(1)}</span>
+                </div>
+                <p className="mt-1">{pattern.members.join(" · ")}{pattern.apex ? <span className="font-semibold text-amber-700 dark:text-amber-300"> — apex {pattern.apex}</span> : null}</p>
+                <p className="mt-1 text-muted-foreground">{pattern.description}</p>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
     </div>

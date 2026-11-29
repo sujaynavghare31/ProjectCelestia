@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { NextResponse } from "next/server";
 import swe from "swisseph";
 import { z } from "zod";
@@ -25,6 +25,12 @@ const ayanamsas: Record<string, number> = {
   raman: swe.SE_SIDM_RAMAN,
 };
 
+// Ephemeris data is local: ./ephe (asteroid files from `npm run fetch-ephe`) and the
+// main files shipped inside the swisseph package (seas_18 = Chiron, Pholus, Ceres, Pallas, Juno, Vesta).
+const EPHE_DIRS = [join(process.cwd(), "ephe"), join(process.cwd(), "node_modules", "swisseph", "ephe")];
+const ephePathList = EPHE_DIRS.filter((dir) => existsSync(dir)).join(delimiter);
+const fileAvailable = (file: string) => EPHE_DIRS.some((dir) => existsSync(join(dir, file)));
+
 const cache = new Map<string, { expiresAt: number; body: unknown }>();
 const normalize = (value: number) => ((value % 360) + 360) % 360;
 const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
@@ -40,6 +46,12 @@ function houseFor(longitude: number, cusps: number[] | undefined) {
     if (normalize(normalized - start) < span) return house + 1;
   }
   return 12;
+}
+
+/** Keys of the points that can be calculated with the ephemeris files present on this server. */
+export async function GET() {
+  const available = POINT_CATALOG.filter((item) => !item.file || fileAvailable(item.file)).map((item) => item.key);
+  return NextResponse.json({ available });
 }
 
 export async function POST(request: Request) {
@@ -60,16 +72,27 @@ export async function POST(request: Request) {
 
   const date = new Date(birthUtc);
   const jd = swe.swe_julday(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600, swe.SE_GREG_CAL);
-  swe.swe_set_ephe_path(join(process.cwd(), "ephe"));
+  swe.swe_set_ephe_path(ephePathList || join(process.cwd(), "ephe"));
   if (zodiac === "sidereal") swe.swe_set_sid_mode(ayanamsas[ayanamsaMode] ?? swe.SE_SIDM_LAHIRI, 0, 0);
   const flags = swe.SEFLG_SWIEPH | swe.SEFLG_SPEED | (zodiac === "sidereal" ? swe.SEFLG_SIDEREAL : 0);
-  const houses = swe.swe_houses_ex(jd, zodiac === "sidereal" ? swe.SEFLG_SIDEREAL : 0, lat, lon, houseSystem as "P") as unknown as {
-    cusps?: number[];
+  // node-swisseph returns { house[12], ascendant, mc, armc, vertex, equatorialAscendant, … }
+  const rawHouses = swe.swe_houses_ex(jd, zodiac === "sidereal" ? swe.SEFLG_SIDEREAL : 0, lat, lon, houseSystem as "P") as unknown as {
+    house?: number[];
     ascendant: number;
     mc: number;
-    ascmc?: number[];
+    vertex?: number;
+    equatorialAscendant?: number;
   };
-  const ascmc = houses.ascmc ?? [];
+  const houses = { ...rawHouses, cusps: rawHouses.house };
+  const ascmc: number[] = [];
+  // Declination / right ascension do not depend on the zodiac: convert the tropical
+  // ecliptic position with the true obliquity (negative eps = ecliptic → equator).
+  const nutation = swe.swe_calc_ut(jd, swe.SE_ECL_NUT, swe.SEFLG_MOSEPH) as { longitude: number };
+  const ayanamsaNow = zodiac === "sidereal" ? (swe.swe_get_ayanamsa_ut(jd) as number) : 0;
+  const equatorialOf = (longitude: number, latitude: number) => {
+    const result = swe.swe_cotrans([normalize(longitude + ayanamsaNow), latitude, 1], -nutation.longitude) as { longitude: number; latitude: number };
+    return { declination: result.latitude, rightAscension: normalize(result.longitude) };
+  };
   const sun = swe.swe_calc_ut(jd, swe.SE_SUN, flags) as { longitude: number; longitudeSpeed: number; error?: string };
   const moon = swe.swe_calc_ut(jd, swe.SE_MOON, flags) as { longitude: number; longitudeSpeed: number; error?: string };
   type PointResponse = {
@@ -82,6 +105,8 @@ export async function POST(request: Request) {
     sign?: string;
     degreeText?: string;
     house?: number;
+    declination?: number;
+    rightAscension?: number;
     nakshatra?: string;
     pada?: number;
     error?: string;
@@ -105,16 +130,16 @@ export async function POST(request: Request) {
         ? houses.ascendant + moon.longitude - sun.longitude
         : houses.ascendant + sun.longitude - moon.longitude);
     } else if (def.calc === "vertex") {
-      longitude = normalize(ascmc[3] ?? houses.ascendant);
+      longitude = normalize(houses.vertex ?? ascmc[3] ?? houses.ascendant);
     } else if (def.calc === "eastpoint") {
-      longitude = normalize(ascmc[4] ?? houses.ascendant);
+      longitude = normalize(houses.equatorialAscendant ?? ascmc[4] ?? houses.ascendant);
     } else if (def.calc === "priapus") {
       const lilith = swe.swe_calc_ut(jd, swe.SE_MEAN_APOG, flags) as { longitude: number; longitudeSpeed: number; error?: string };
       longitude = normalize(lilith.longitude + 180);
       speed = -(lilith.longitudeSpeed ?? 0);
     } else {
       if (def.file) {
-        const fileExists = existsSync(join(process.cwd(), "ephe", def.file));
+        const fileExists = fileAvailable(def.file);
         if (!fileExists) {
           points.push({ key, error: "data file not installed" });
           continue;
@@ -125,7 +150,10 @@ export async function POST(request: Request) {
         points.push({ key, error: "unsupported point" });
         continue;
       }
-      const result = swe.swe_calc_ut(jd, code, flags) as { longitude: number; latitude: number; distance: number; longitudeSpeed: number; error?: string };
+      type CalcResult = { longitude: number; latitude: number; distance: number; longitudeSpeed: number; error?: string };
+      let result = swe.swe_calc_ut(jd, code, flags) as CalcResult;
+      // The first file read after switching files can report a spurious error; one retry clears it.
+      if (result.error || !Number.isFinite(result.longitude)) result = swe.swe_calc_ut(jd, code, flags) as CalcResult;
       if (result.error || !Number.isFinite(result.longitude)) {
         if (Number.isFinite(date.getUTCFullYear()) && (date.getUTCFullYear() < 650 || date.getUTCFullYear() > 4650)) {
           points.push({ key, error: "outside ephemeris range" });
@@ -141,6 +169,7 @@ export async function POST(request: Request) {
     }
 
     const normalized = normalize(longitude ?? 0);
+    const equatorial = equatorialOf(normalized, latitude);
     const signIndex = Math.floor(normalized / 30);
     const nakIndex = Math.floor(normalized / (360 / 27));
     points.push({
@@ -153,6 +182,8 @@ export async function POST(request: Request) {
       sign: SIGNS[signIndex],
       degreeText: `${Math.floor(normalized % 30)}° ${Math.floor(((normalized % 30) % 1) * 60)}′`,
       house: houseFor(normalized, houses.cusps),
+      declination: equatorial.declination,
+      rightAscension: equatorial.rightAscension,
       nakshatra: zodiac === "sidereal" ? NAKSHATRAS[nakIndex] : undefined,
       pada: zodiac === "sidereal" ? Math.floor(((normalized % (360 / 27)) / (360 / 27)) * 4) + 1 : undefined,
     });
