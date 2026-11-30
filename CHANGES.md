@@ -1,3 +1,41 @@
+# Update 12: search visibility (SEO / AI search) and Help
+
+> This release is merged on top of the current GitHub code. That code is Update 11 plus the later team changes: the numerology calculator and profile-field components, the API caches (`lru-cache`, `points-cache`, `api-metrics`), font loading and the saved-charts improvements. Everything from both sides is kept, and all 510 tests pass.
+
+## Own page for every tool
+- Each tool has a clean address that opens it directly and can be shared:
+  - `/kundali`, `/panchang`, `/muhurat`, `/jamakkol`, `/kp-astrology`, `/jaimini`, `/nadi-btr`, `/dasha`, `/prediction`, `/transit-calendar`;
+  - `/vargas`, `/numerology`, `/kundali-milan`, `/varshaphal`, `/about`, `/help`.
+- Switching tools or Kundali tabs updates the address, and Back/Forward work.
+- Old `?tab=` links still work.
+- The portal stays loaded while moving between pages (shared layout `app/(app)/layout.tsx`).
+
+## Text for search engines and AI assistants
+- Every page has its own title, description, canonical address, Open Graph / Twitter preview and keywords (`lib/seo/routes.ts`).
+- Under the tools, each page shows readable text: what the tool does, how to use it, FAQs, and links to related tools (`components/seo/seo-section.tsx`).
+- Structured data (JSON-LD) on each page:
+  - WebApplication and BreadcrumbList on every page;
+  - FAQPage on each page's FAQs;
+  - Organization and WebSite on the home page;
+  - HowTo steps for the tutorials.
+- `sitemap.xml`, `robots.txt` and `llms.txt`.
+  - `robots.txt` allows Google, Bing and the AI crawlers: GPTBot, OAI-SearchBot, ChatGPT-User, Google-Extended, PerplexityBot, ClaudeBot, Claude-SearchBot and Applebot-Extended.
+  - API, account and saved-chart pages stay private.
+- Share-preview image (`/opengraph-image`), drawn without internet so the build works offline.
+- Google and Bing verification: set `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `NEXT_PUBLIC_BING_SITE_VERIFICATION`. Set `NEXT_PUBLIC_SITE_URL` if the domain changes.
+- Brand: "Jyotishi" (Project Celestia) in titles, header and footer.
+
+## Help & FAQ
+- New **Help & FAQ** item in the top menu and the phone menu (`/help`):
+  - **12 step-by-step tutorials:** first kundli, Core Dashboard, Panchang & Muhurat, Jamakkol, KP, Jaimini, Nadi & BTR, Dasha, Prediction, Numerology, Kundli Milan, Varshaphal;
+  - **11 FAQs**;
+  - links that open each tool.
+- The footer has Help & FAQ and About links.
+
+## GitHub
+- `push-branch.bat` replaces the old push scripts. It asks for the branch name and refuses to run outside the git clone or when a sub-folder has its own `.git`, which is what caused the empty branch. It shows the files before committing and pushes with `--force-with-lease`.
+- `GITHUB_PUSH.md` is rewritten.
+
 # Update 11 (final)
 
 - **Jamakkol: Vedic exaltation fixed.** Jama grahas are now marked exalted in the correct signs: Sun Aries, Moon Taurus, Mars Capricorn, Mercury Virgo, Jupiter Cancer, Venus Pisces, Saturn Libra, Rahu (Snake) Taurus. Saturn in Pisces is no longer shown as exalted.

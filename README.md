@@ -1,4 +1,4 @@
-# Project Celestia (jyotishi.tech)
+# Jyotishi — Project Celestia (jyotishi.tech)
 
 An interactive Vedic + modern astrology portal: Kundali, KP, Jaimini, dashas, Tajik returns, Panchang & Muhurat, numerology, match making and plain-language predictions.
 
@@ -29,8 +29,19 @@ An interactive Vedic + modern astrology portal: Kundali, KP, Jaimini, dashas, Ta
 - **Panchang & Muhurat:** daily panchang plus a muhurat finder (26 activities, Indian rules or electional rules).
 - **Jamakkol:** degrees in every box, MC, all six upagrahas, its own Mean/True node switch and an optional D9 chart (South and/or North Indian style), Vedic exaltation marks.
 - **More:** Numerology (with asset alignment), Match making.
+- **Help & FAQ** (`/help`): step-by-step tutorials for every module and common questions.
 
 All pages work on phones: the Kundali tabs become a drop-down, and tables scroll inside their cards.
+
+## Pages, search and help
+
+- Every tool has its own address. The text, titles, FAQs and structured data for search engines are in `lib/seo/routes.ts`, and the Help tutorials are in `lib/seo/help.ts`.
+- `app/sitemap.ts`, `app/robots.ts`, `public/llms.txt` and `app/opengraph-image.tsx` are generated with the site.
+- After deploying:
+  1. Add the site in **Google Search Console** and **Bing Webmaster Tools**.
+  2. Put the verification codes in `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` and `NEXT_PUBLIC_BING_SITE_VERIFICATION` (Vercel → Settings → Environment Variables) and redeploy.
+  3. Submit `https://jyotishi.tech/sitemap.xml`.
+- Set `NEXT_PUBLIC_SITE_URL` if the domain changes.
 
 ## Install on Windows (desktop release, no sign-in)
 
@@ -73,7 +84,7 @@ The online site (Vercel) uses Clerk + Supabase keys from its environment setting
 
 ## GitHub
 
-- To publish the current work on the **`ashutoshupdates`** branch, run **`push-ashutoshupdates-branch.bat`** inside your git clone.
+- To publish the current work on a branch (default **`ashutoshupdates`**), copy the release into your git clone and run **`push-branch.bat`**. Step-by-step instructions are in **GITHUB_PUSH.md**.
 - Then open a pull request on GitHub to merge into `main`.
 - See **GITHUB_PUSH.md** for the step-by-step guide and **CHANGES.md** for the release notes.
 

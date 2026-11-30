@@ -27,6 +27,7 @@ import {
   FolderOpen,
 } from "lucide-react";
 import Link from "next/link";
+import { DASHBOARD_PATHS } from "@/lib/seo/routes";
 import type { CarterZodiac, ChartSettings, ChartStyle, CelestialLanguage, CuspSystem, EphemerisResponse, HouseSystem, MidpointPreferences, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
 import ChartControls, { CoreCalculationControls } from "@/components/ChartControls";
 import { getBirthDateTimeDefaults, getCurrentBirthDateTime, useKundaliStore, type BirthProfile } from "@/lib/kundali-store";
@@ -1206,7 +1207,7 @@ type DashaSystem = "vimshottari" | "chara" | "ashtottari" | "yogini" | "kalachak
 type DashaSeed = "moon" | "ascendant" | "sun" | "ascendant-lord";
 type DashaLagnaMode = "natural" | "maha-lord" | "antar-lord";
 type DashboardTab = "core" | "my" | "nadi" | "kp" | "jaimini" | "dasha" | "aspects" | "midpoints" | "ashtakavarga" | "medical" | "transit-calendar" | "jamakkol" | "vargas" | "yuddha" | "sphuta" | "sbc";
-type DashboardNavigationRequest = { tab: "core" | "jamakkol"; id: number };
+type DashboardNavigationRequest = { tab: string; id: number };
 
 // All existing astrology views remain available; strength modules are now grouped with Ashtakavarga.
 const STRENGTH_SUBTABS = [
@@ -1234,7 +1235,10 @@ const DASHBOARD_TABS: Array<{ id: DashboardTab; label: string }> = [
 const midpointReportCache = new Map<string, ReturnType<typeof createMidpointReport>>();
 
 function dashboardTabFromLocation(): DashboardTab {
+  // Clean URLs first (/kp-astrology, /jaimini …), then the older ?tab= links.
+  const pathTab = Object.entries(DASHBOARD_PATHS).find(([, path]) => path === window.location.pathname.replace(/\/$/, ""))?.[0];
   const params = new URLSearchParams(window.location.search);
+  if (pathTab && !params.get("tab")) return pathTab as DashboardTab;
   const rawValue = params.get("tab");
   if (rawValue === "16-kundlis" || rawValue === "shodashvarga") {
     params.set("tab", "vargas");
@@ -1587,9 +1591,10 @@ export function KundaliDashboard({
 
   useEffect(() => {
     if (!navigationRequest) return;
-    setSelectedDashboardTab(navigationRequest.tab);
-    setVisitedTabs((visited) => retainRecentTabs(visited, navigationRequest.tab));
-    startTabTransition(() => setDashboardTab(navigationRequest.tab));
+    const requested = navigationRequest.tab as DashboardTab;
+    setSelectedDashboardTab(requested);
+    setVisitedTabs((visited) => retainRecentTabs(visited, requested));
+    startTabTransition(() => setDashboardTab(requested));
   }, [navigationRequest]);
 
   useEffect(() => {
@@ -2011,8 +2016,10 @@ export function KundaliDashboard({
     setSelectedDashboardTab(nextTab);
     setVisitedTabs((visited) => retainRecentTabs(visited, nextTab));
     const url = new URL(window.location.href);
-    if (nextTab === "core") url.searchParams.delete("tab");
-    else url.searchParams.set("tab", nextTab);
+    const cleanPath = DASHBOARD_PATHS[nextTab];
+    url.searchParams.delete("tab");
+    if (cleanPath) url.pathname = cleanPath;
+    else { url.pathname = "/kundali"; url.searchParams.set("tab", nextTab); }
     window.history.pushState(null, "", `${url.pathname}${url.search}${url.hash}`);
     startTabTransition(() => setDashboardTab(nextTab));
   };
