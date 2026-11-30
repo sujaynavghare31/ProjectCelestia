@@ -1,0 +1,20 @@
+# Jyotishi (jyotishi.tech)
+
+> Jyotishi (Project Celestia) is a free Vedic and modern astrology web portal. Planet positions use the Swiss Ephemeris; sunrise-based techniques use the Hindu sunrise; Jaimini dashas, special lagnas and Tajik strengths are validated against Jagannatha Hora with automated tests. Built by Sujay Navghare and Ashutosh Vashishth.
+
+## Tools
+- [Free Kundli (Janam Kundali)](https://jyotishi.tech/kundali): birth chart in North/South/East Indian style, D1–D150 vargas, planet table with nakshatra, dignity and avasthas; Nirayana (many ayanamsas) or Sayana (with fixed stars and lunar mansions).
+- [Panchang](https://jyotishi.tech/panchang) and [Shubh Muhurat finder](https://jyotishi.tech/muhurat): daily panchang for any city; muhurat search for 26 activities.
+- [Jamakkol Prasannam](https://jyotishi.tech/jamakkol): Tamil horary with jama grahas, Udayam, Aarudam, Kavippu, six upagrahas and D9 (South/North Indian).
+- [KP Astrology & KP Horary](https://jyotishi.tech/kp-astrology): cusps, star/sub lords, significators, ruling planets, horary numbers 1–249 with 174 questions.
+- [Jaimini](https://jyotishi.tech/jaimini): 7/8 chara karakas, arudhas, special lagnas, Chara and Narayana dashas.
+- [Nadi & Birth Time Rectification](https://jyotishi.tech/nadi-btr): Chandra Kala Nadi nadiamsa (D150) with rectification candidates.
+- [Dasha systems](https://jyotishi.tech/dasha): Vimshottari, Yogini, Ashtottari, Kalachakra, Chara.
+- [Predictions](https://jyotishi.tech/prediction): plain-language career (job vs business), marriage, children, education, health, fixed stars and Nadi readings by age.
+- [Transit calendar](https://jyotishi.tech/transit-calendar), [Vargas](https://jyotishi.tech/vargas), [Numerology](https://jyotishi.tech/numerology), [Kundli Milan](https://jyotishi.tech/kundali-milan), [Varshaphal / Solar return](https://jyotishi.tech/varshaphal).
+
+## Help
+- [Help & tutorials](https://jyotishi.tech/help): step-by-step guides and FAQs.
+- [About & methodology](https://jyotishi.tech/about)
+
+All tools are free. Readings are traditional astrology for reflection, not medical, legal or financial advice.

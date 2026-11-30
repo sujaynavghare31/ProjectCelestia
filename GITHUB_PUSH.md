@@ -1,42 +1,38 @@
-# Push this update to GitHub (branch `ashutoshupdates`)
+# Push this version to a GitHub branch
 
-1. Open your existing ProjectCelestia **git clone** in VS Code. If you don't have one:
-   `git clone https://github.com/<your-account>/<repo>.git C:\Jyotishi`
-2. Unzip this release and copy **all its files and folders** over the clone → **Replace**.
-   (`node_modules`, `.next`, `.env*` and `.local-data` are not in the zip — keep yours.)
-3. Double-click **`push-ashutoshupdates-branch.bat`**. Or, in the VS Code terminal:
-   ```
+**Repository:** https://github.com/sujaynavghare31/ProjectCelestia
+
+> Important: the project files (app, components, lib, package.json …) must sit directly in your git clone, never inside a sub-folder that has its own `.git`. Otherwise GitHub receives only a link and the branch looks empty (404).
+
+## First time on this computer
+
+```bat
+git clone https://github.com/sujaynavghare31/ProjectCelestia.git C:\JyotishiGit
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+```
+
+## Every release
+
+1. Unzip the release. Open its `ProjectCelestia-main` folder, select everything **inside** it (Ctrl+A), copy, and paste **into** `C:\JyotishiGit`. Choose **Replace**.
+2. Double-click **`push-branch.bat`** in `C:\JyotishiGit`.
+   - Type a branch name, or press Enter for `ashutoshupdates`.
+   - It checks the folder, shows the files to be committed, asks you to confirm, then pushes.
+3. **Or** use the Command Prompt:
+   ```bat
+   cd C:\JyotishiGit
+   git fetch origin
    git checkout -B ashutoshupdates
    git add -A
-   git commit -m "Update 8"
-   git push -u origin ashutoshupdates
+   git status
+   git commit -m "Update 12: SEO pages, Help and tutorials"
+   git push --force-with-lease -u origin ashutoshupdates
    ```
-4. On GitHub, choose **Compare & pull request** to review and merge `ashutoshupdates` into `main`.
-   Vercel builds a preview for the branch automatically, and deploys to production when it is merged.
+   `git status` must list files like `app/(app)/help/page.tsx` and `components/home/help-center.tsx`, not a single `ProjectCelestia` entry.
+4. Check https://github.com/sujaynavghare31/ProjectCelestia/tree/ashutoshupdates. The top level must show `app`, `components`, `lib`, `public`, `package.json` and `README.md`.
+5. Click **Compare & pull request**, review, and merge into `main`. Vercel builds a preview first and deploys production after the merge.
 
----
+## If the push is refused
 
-# Push this update to GitHub with VS Code
-
-## If you already have the portal repository on your computer
-1. In VS Code: **File → Open Folder** → your existing ProjectCelestia folder.
-2. **Source Control** (`Ctrl+Shift+G`) → **⋯ → Pull** (get the latest version first).
-3. Unzip this update and copy **all its files and folders** over your project folder → **Replace**.
-   (Do not copy `node_modules`, `.next` or `.env` files — they are not in the zip.)
-4. In the VS Code terminal:
-   ```
-   git add .
-   git commit -m "Vargas & Nadi, varga fixes, asteroids, aspect patterns, essential dignities, local mode"
-   git push
-   ```
-5. Vercel deploys automatically from GitHub. The live site keeps using Clerk + Supabase — local mode is only switched on by `NEXT_PUBLIC_LOCAL_MODE=true`, which the Windows installer writes into `.env.local` (never committed).
-
-## If this is a new repository
-1. Unzip, open the folder in VS Code.
-2. **Source Control → Publish to GitHub** → choose **private** → keep all files ticked.
-
-## Install on another laptop from GitHub
-```
-git clone https://github.com/<your-account>/<repo>.git C:\Jyotishi
-```
-Then double-click `install-windows.bat` in that folder.
+- **403 / Permission denied:** the repository owner must add your GitHub account under Settings → Collaborators (accept the email invite), or fork the repository and push to your fork.
+- **Stale info / rejected:** someone pushed to the same branch. Run `git pull --rebase origin <branch>` and push again.
