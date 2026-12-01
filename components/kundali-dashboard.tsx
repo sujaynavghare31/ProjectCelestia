@@ -71,6 +71,14 @@ const JamakkolTab = dynamic(() => import("@/components/dashboard-tabs/jamakkol-t
     </div>
   ),
 });
+const VedicHoraryTab = dynamic(() => import("@/components/dashboard-tabs/vedic-horary-tab"), {
+  ssr: false,
+  loading: () => (
+    <div role="status" className="grid min-h-48 place-items-center rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
+      <span className="inline-flex items-center gap-2"><LoaderCircle aria-hidden="true" className="size-4 animate-spin" />Loading Vedic Horary…</span>
+    </div>
+  ),
+});
 
 const ChartSettingsDrawer = dynamic(
   () => import("@/components/kundali-dashboard-dialogs").then((module) => module.ChartSettingsDrawer),
@@ -1206,7 +1214,7 @@ type AuxiliaryType = "divisional" | "transit" | "solar" | "tajika" | "progressio
 type DashaSystem = "vimshottari" | "chara" | "ashtottari" | "yogini" | "kalachakra";
 type DashaSeed = "moon" | "ascendant" | "sun" | "ascendant-lord";
 type DashaLagnaMode = "natural" | "maha-lord" | "antar-lord";
-type DashboardTab = "core" | "my" | "nadi" | "kp" | "jaimini" | "dasha" | "aspects" | "midpoints" | "ashtakavarga" | "medical" | "transit-calendar" | "jamakkol" | "vargas" | "yuddha" | "sphuta" | "sbc";
+type DashboardTab = "core" | "my" | "nadi" | "kp" | "jaimini" | "dasha" | "aspects" | "midpoints" | "ashtakavarga" | "medical" | "transit-calendar" | "jamakkol" | "vedic-horary" | "vargas" | "yuddha" | "sphuta" | "sbc";
 type DashboardNavigationRequest = { tab: string; id: number };
 
 // All existing astrology views remain available; strength modules are now grouped with Ashtakavarga.
@@ -1245,7 +1253,7 @@ function dashboardTabFromLocation(): DashboardTab {
     window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params.toString()}${window.location.hash}`);
   }
   const value = params.get("tab");
-  return value === "jamakkol" || value === "my" || DASHBOARD_TABS.some(({ id }) => id === value) ? value as DashboardTab : "core";
+  return value === "jamakkol" || value === "vedic-horary" || value === "my" || DASHBOARD_TABS.some(({ id }) => id === value) ? value as DashboardTab : "core";
 }
 
 function retainRecentTabs(visited: Set<DashboardTab>, selected: DashboardTab) {
@@ -2398,7 +2406,7 @@ export function KundaliDashboard({
           />
         )}
 
-        {selectedDashboardTab !== "jamakkol" && (
+        {selectedDashboardTab !== "jamakkol" && selectedDashboardTab !== "vedic-horary" && (
           <>
           <label className="block md:hidden">
             <span className="sr-only">Kundali section</span>
@@ -2433,15 +2441,15 @@ export function KundaliDashboard({
 
         <div
           id="kundali-tab-panel"
-          role={selectedDashboardTab === "jamakkol" ? "region" : "tabpanel"}
-          aria-label={selectedDashboardTab === "jamakkol" ? "Jamakkol analysis" : undefined}
-          aria-labelledby={selectedDashboardTab === "jamakkol" ? "main-navigation-jamakkol" : `kundali-tab-${selectedDashboardTab}`}
+          role={selectedDashboardTab === "jamakkol" || selectedDashboardTab === "vedic-horary" ? "region" : "tabpanel"}
+          aria-label={selectedDashboardTab === "jamakkol" ? "Jamakkol analysis" : selectedDashboardTab === "vedic-horary" ? "Vedic Horary analysis" : undefined}
+          aria-labelledby={selectedDashboardTab === "jamakkol" ? "main-navigation-jamakkol" : selectedDashboardTab === "vedic-horary" ? "main-navigation-vedic-horary" : `kundali-tab-${selectedDashboardTab}`}
           aria-busy={isTabTransitionPending}
           className="min-w-0"
         >
         {isTabTransitionPending && dashboardTab !== selectedDashboardTab && (
           <CelestiaLoader
-            label={`Opening ${DASHBOARD_TABS.find(({ id }) => id === selectedDashboardTab)?.label ?? "Jamakkol"}…`}
+            label={`Opening ${DASHBOARD_TABS.find(({ id }) => id === selectedDashboardTab)?.label ?? (selectedDashboardTab === "vedic-horary" ? "Vedic Horary" : "Jamakkol")}…`}
             sublabel="Loading the selected chart and calculations…"
             tone="dashboard"
           />
@@ -2485,6 +2493,16 @@ export function KundaliDashboard({
               transitDate={transitDate}
               transitTime={transitTime}
               transitMode={transitMode}
+            />
+          )}
+        </RetainedTab>
+        <RetainedTab active={dashboardTab === "vedic-horary"} retained={visitedTabs.has("vedic-horary")}>
+          {visitedTabs.has("vedic-horary") && (
+            <VedicHoraryTab
+              profile={submittedProfile ?? profile}
+              chartStyle={chartStyle}
+              viewPreferences={viewPreferences}
+              ChartRenderer={SvgChart}
             />
           )}
         </RetainedTab>

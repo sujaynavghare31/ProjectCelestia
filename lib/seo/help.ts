@@ -51,6 +51,17 @@ export const TUTORIALS: Tutorial[] = [
     tips: ["Switch to தமிழ் for Tamil labels. Jama grahas in their exaltation sign are marked ✓ / ↑."],
   },
   {
+    id: "vedic-horary", title: "Vedic horary by number", path: "/vedic-horary",
+    summary: "Read a Prashna chart from a selected number, question and moment.",
+    steps: [
+      "Open Vedic Horary and enter a whole number from 1 to 108; it selects the starting Navamsa pada for the Prashna Lagna.",
+      "Choose a question from the grouped list, or enter question words that match a listed topic.",
+      "Choose From number (PL) or Rising now, then set the moment and place of the question.",
+      "Read the matter-house factors and verdict, and open the optional bhava-cusps chart if needed.",
+      "Choose the Vimshottari span and depth; expand a period row to inspect its sub-periods.",
+    ],
+  },
+  {
     id: "kp", title: "KP chart and KP horary", path: "/kp-astrology",
     summary: "Cusps, star and sub lords, significators and prashna with numbers 1–249.",
     steps: [
@@ -139,6 +150,7 @@ export const HELP_FAQS: HelpFaq[] = [
   { group: "Saving", q: "Save chart says the name already exists.", a: "Saving the same person again updates the existing chart. If a different person already uses the name, the dialog lets you choose another name or save a copy." },
   { group: "Saving", q: "Where are charts saved on the laptop version?", a: "In the .local-data folder inside the installation folder. Back up that folder to keep your charts." },
   { group: "Tools", q: "Which node does Jamakkol use?", a: "Mean node by default, with a True node option in the Jamakkol header." },
+  { group: "Tools", q: "How is Vedic Horary's Prashna Lagna selected?", a: "In From number mode, the chosen number from 1 to 108 maps to the starting longitude of its Navamsa pada; Rising now uses the sidereal ascendant at the selected question moment." },
   { group: "Tools", q: "How are muhurats chosen?", a: "Every 10 minutes in the range is checked against tithi, weekday, nakshatra, yoga, Bhadra, Rahu Kalam and other bad periods, lagna, Guru/Shukra asta and Tara/Chandra bala; the cleanest windows are listed first." },
   { group: "Tools", q: "Are the predictions reliable?", a: "They are traditional indications to reflect on. Always use professional advice for medical, legal, financial and relationship decisions." },
 ];

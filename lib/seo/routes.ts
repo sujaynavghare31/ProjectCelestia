@@ -10,6 +10,7 @@ export const NAV_PATHS: Record<string, string> = {
   kundali: "/kundali",
   numerology: "/numerology",
   jamakkol: "/jamakkol",
+  "vedic-horary": "/vedic-horary",
   match: "/kundali-milan",
   returns: "/varshaphal",
   about: "/about",
@@ -26,6 +27,7 @@ export const DASHBOARD_PATHS: Record<string, string> = {
   medical: "/prediction",
   "transit-calendar": "/transit-calendar",
   jamakkol: "/jamakkol",
+  "vedic-horary": "/vedic-horary",
   vargas: "/vargas",
 };
 
@@ -37,7 +39,7 @@ export function viewForPath(pathname: string): { nav: string; dashboardTab: stri
   if (path === "/") return null;
   if (path === MUHURAT_PATH) return { nav: "panchang", dashboardTab: null };
   const dash = Object.entries(DASHBOARD_PATHS).find(([, p]) => p === path)?.[0];
-  if (dash) return { nav: dash === "jamakkol" ? "jamakkol" : "kundali", dashboardTab: dash };
+  if (dash) return { nav: dash === "jamakkol" ? "jamakkol" : dash === "vedic-horary" ? "vedic-horary" : "kundali", dashboardTab: dash };
   const nav = Object.entries(NAV_PATHS).find(([, p]) => p === path)?.[0];
   return nav ? { nav, dashboardTab: null } : null;
 }
@@ -147,6 +149,27 @@ export const SEO_PAGES: SeoPage[] = [
       ...COMMON_FAQ,
     ],
     keywords: ["jamakkol", "jamakkol prasannam", "jama graha", "tamil horary astrology", "udayam aarudam kavippu"],
+  },
+  {
+    path: "/vedic-horary",
+    title: "Vedic Horary – Prashna by number 1–108",
+    description: "Explore a Vedic horary chart from a number between 1 and 108, with Prashna Lagna, question factors, a traditional verdict and compressed Vimshottari periods.",
+    h1: "Vedic Horary by number",
+    intro: [
+      "Vedic Horary (Prashna) uses the number chosen by the querent to set a Prashna Lagna at the start of one of 108 Navamsa padas. Read the resulting chart for the question and its traditional indications.",
+      "Jyotishi calculates planetary positions for the question's moment and place, compares the Lagna and matter-house lords, and shows an optional Placidus bhava chart and Vimshottari dasha periods compressed to a span you select.",
+    ],
+    howTo: [
+      "Enter a number from 1 to 108, then choose a question or describe it in your own words.",
+      "Choose the Prashna Lagna from your number or the rising Lagna at the question moment.",
+      "Set the date, time and place of the question; the chart uses the selected place's time zone.",
+      "Review the factors, chart and dasha periods; expand rows to inspect deeper sub-periods.",
+    ],
+    faqs: [
+      { q: "What does the number 1–108 represent?", a: "Each number selects one Navamsa pada. Its starting longitude becomes the Prashna Lagna when you use the From number mode." },
+      ...COMMON_FAQ,
+    ],
+    keywords: ["prashna", "vedic horary", "horary astrology", "prashna kundali", "ank prashna"],
   },
   {
     path: "/kp-astrology",
