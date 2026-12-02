@@ -7,16 +7,18 @@ import MedicalTab from "@/components/dashboard-tabs/medical-tab";
 import { LegalDisclaimer } from "@/components/ui/legal-disclaimer";
 import { FixedStarPrediction } from "@/components/dashboard-tabs/fixed-stars";
 import { NadiPrediction } from "@/components/dashboard-tabs/nadi-prediction";
-import { useSpecialLagnas } from "@/src/lib/jaimini/useUpagrahas";
+import { vitalityJudgement } from "@/lib/astrology/prediction/hyleg";
+import { quadrantAnalysis } from "@/lib/astrology/prediction/quadrants";
+import { possibility } from "@/lib/astrology/prediction/possibility";
 import {
-  BODY_PART, SIGNS, analyseTopic, jaiminiLongevity, midpoint, signOf,
+  BODY_PART, analyseTopic, midpoint, norm, signOf,
   type PredictionTopic,
 } from "@/lib/astrology/prediction/engine";
 
-type Sub = "medical" | PredictionTopic | "longevity" | "stars" | "nadi";
+type Sub = "medical" | PredictionTopic | "longevity" | "stars" | "nadi" | "quadrant";
 const SUBS: Array<[Sub, string]> = [
   ["medical", "Medical"], ["profession", "Profession (vocation)"], ["education", "Education"], ["health", "Health report"],
-  ["marriage", "Marriage"], ["children", "Children"], ["longevity", "Longevity"], ["stars", "Fixed stars"], ["nadi", "Nadi"],
+  ["marriage", "Marriage"], ["children", "Children"], ["quadrant", "Quadrant–Hemisphere"], ["longevity", "Vitality"], ["stars", "Fixed stars"], ["nadi", "Nadi"],
 ];
 type TransitWindow = { planet: string; target: string; aspect: number; start: string; end: string; exact: string; minOrb: number };
 
@@ -28,10 +30,14 @@ export default function PredictionTab(props: { data: EphemerisResponse | null; t
       <div role="tablist" aria-label="Prediction topics" className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-sm">
         {SUBS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={sub === id} onClick={() => setSub(id)} className={`rounded-lg px-3 py-2 text-xs ${sub === id ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>{label}</button>)}
       </div>
+      <p role="note" className="rounded-lg border border-amber-300/80 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200">
+        Disclaimer: this is not a final judgement. It is generated from the horoscope only — please contact your astrologer before drawing any conclusion.
+      </p>
       {sub === "medical" && <MedicalTab {...props} />}
+      {data && sub === "quadrant" && <QuadrantReport data={data} />}
       {data && sub === "stars" && <FixedStarPrediction data={data} />}
       {data && sub === "nadi" && <NadiPrediction data={data} />}
-      {data && sub !== "medical" && sub !== "longevity" && sub !== "stars" && sub !== "nadi" && <TopicReport key={sub} topic={sub} data={data} transitData={props.transitData} />}
+      {data && sub !== "medical" && sub !== "longevity" && sub !== "stars" && sub !== "nadi" && sub !== "quadrant" && <TopicReport key={sub} topic={sub} data={data} transitData={props.transitData} />}
       {data && sub === "longevity" && <LongevityReport data={data} />}
       {!data && sub !== "medical" && <p className="text-sm text-muted-foreground">Calculate a chart first.</p>}
       <LegalDisclaimer topic={sub === "longevity" ? "longevity" : sub === "medical" || sub === "health" ? "health" : "general"} />
@@ -97,6 +103,7 @@ function TopicReport({ topic, data, transitData }: { topic: PredictionTopic; dat
         <h3 className="text-sm font-semibold">{title}</h3>
         {(topic === "marriage" || topic === "children") && <label className="flex items-center gap-1.5"><input type="checkbox" checked={already} onChange={(e) => setAlready(e.target.checked)} />{topic === "marriage" ? "Already married" : "Already have children"}</label>}
       </header>
+      {(topic === "marriage" || topic === "children") && <PossibilityCard topic={topic} data={data} />}
       <section className="rounded-xl border border-border bg-card p-4">
         <h4 className="mb-2 text-sm font-semibold">Summary</h4>
         <p className="mb-2 text-[11px] text-muted-foreground">{n.windowNote}</p>
@@ -126,31 +133,64 @@ function TopicReport({ topic, data, transitData }: { topic: PredictionTopic; dat
   );
 }
 
-function LongevityReport({ data }: { data: EphemerisResponse }) {
-  const special = useSpecialLagnas(data);
-  const hl = special.rows.find((r) => r.key === "HL")?.longitude;
-  const sign = (name: string) => signOf(data.planets.find((p) => p.name === name)?.longitude ?? 0);
-  const result = hl === undefined ? null : jaiminiLongevity({ lagnaSign: data.ascendant.sign, moonSign: sign("Moon"), saturnSign: sign("Saturn"), horaLagnaSign: signOf(hl), planetSign: sign });
-  const asc = data.ascendant.sign;
-  const benefKendra = data.planets.filter((p) => ["Jupiter", "Venus", "Mercury"].includes(p.name) && [1, 4, 7, 10].includes(((p.sign - asc + 12) % 12) + 1)).map((p) => p.name);
+const sortedCusps = (data: EphemerisResponse) => (data.houseCusps.length === 12 ? [...data.houseCusps].sort((x, y) => x.house - y.house).map((c) => c.longitude) : []);
+const LEVEL_TONE: Record<string, string> = {
+  long: "border-emerald-300 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100",
+  strong: "border-emerald-300 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100",
+  good: "border-sky-300 bg-sky-50 text-sky-900 dark:bg-sky-950/30 dark:text-sky-100",
+};
+const toneOf = (level: string) => LEVEL_TONE[level] ?? "border-amber-300 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-100";
+
+function PossibilityCard({ topic, data }: { topic: "marriage" | "children"; data: EphemerisResponse }) {
+  const r = useMemo(() => possibility(topic, data.planets.map((p) => ({ name: p.name, longitude: p.longitude })), data.ascendant.longitude, sortedCusps(data)), [topic, data]);
   return (
-    <section className="space-y-3 rounded-xl border border-border bg-card p-4 text-xs">
-      <h3 className="text-sm font-semibold">Longevity (Ayur) — classical category</h3>
-      {special.loading && <p className="text-muted-foreground">Calculating Hora Lagna…</p>}
-      {special.error && <p role="alert" className="text-destructive">{special.error}</p>}
-      {result && (
-        <>
-          <table className="w-full text-left"><thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-1">Pair (Jaimini)</th><th>Signs</th><th>Indication</th></tr></thead>
-            <tbody className="divide-y divide-border">{result.pairs.map((p) => <tr key={p.label}><td className="py-1.5">{p.label}</td><td>{p.signs.map((s) => SIGNS[s]).join(" + ")}</td><td className="font-semibold">{p.result}</td></tr>)}</tbody></table>
-          <p className="text-sm">Overall: <strong>{result.final}</strong> <span className="text-xs text-muted-foreground">({result.rule})</span></p>
-          <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
-            <li>Movable + movable or fixed + dual → long; movable + fixed or dual + dual → middle; movable + dual or fixed + fixed → short (Jaimini Sutras 2.1).</li>
-            <li>Classical texts then adjust the category (kakshya vriddhi / hrasa) for benefics or malefics in kendras, Saturn as Atmakaraka, etc. {benefKendra.length ? `Benefics in kendras here (${benefKendra.join(", ")}) are traditionally protective.` : ""}</li>
-            <li>The category is a traditional, symbolic grouping. It is never a forecast of age or date of death, and this site makes no such forecast.</li>
-          </ul>
-          <p className="text-[11px] text-muted-foreground">Health areas to look after: {BODY_PART[asc]} (Ascendant), {BODY_PART[(asc + 5) % 12]} (6th sign), {BODY_PART[(asc + 7) % 12]} (8th sign).</p>
-        </>
-      )}
+    <section className="space-y-2 rounded-xl border border-border bg-card p-4" aria-label={`${topic} possibility`}>
+      <h4 className="text-sm font-semibold">{topic === "marriage" ? "Possibility of marriage and married life" : "Possibility of children"}</h4>
+      <p className={`rounded-lg border p-2 text-sm font-semibold ${toneOf(r.level)}`}>{r.headline}</p>
+      <ul className="list-disc space-y-0.5 pl-4">{r.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      {r.life && <>
+        <p className="pt-1 text-sm font-semibold">{r.life.headline}</p>
+        <ul className="list-disc space-y-0.5 pl-4">{r.life.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      </>}
+    </section>
+  );
+}
+
+function QuadrantReport({ data }: { data: EphemerisResponse }) {
+  const r = useMemo(() => quadrantAnalysis(data.planets.map((p) => ({ name: p.name, longitude: p.longitude })), data.ascendant.longitude, sortedCusps(data)), [data]);
+  const cell = (title: string, names: string[]) => (
+    <div className="rounded-lg border border-border p-2"><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{title} · {names.length}</p><p className="mt-0.5 min-h-4">{names.join(", ") || "—"}</p></div>
+  );
+  return (
+    <section className="space-y-3 rounded-xl border border-border bg-card p-4 text-xs" aria-label="Quadrant and hemisphere judgement">
+      <h3 className="text-sm font-semibold">Quadrant & hemisphere judgement of the birth chart</h3>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {cell("Quadrant IV · houses 10–12", r.quadrants[3])}{cell("Quadrant III · houses 7–9", r.quadrants[2])}
+        {cell("Quadrant I · houses 1–3", r.quadrants[0])}{cell("Quadrant II · houses 4–6", r.quadrants[1])}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-4">
+        {cell("Eastern (self)", r.east)}{cell("Western (others)", r.west)}{cell("Southern (above horizon)", r.south)}{cell("Northern (below horizon)", r.north)}
+      </div>
+      <h4 className="pt-1 text-sm font-semibold">Judgement</h4>
+      <ul className="list-disc space-y-1 pl-4 text-[13px] leading-relaxed">{r.judgement.map((l) => <li key={l}>{l}</li>)}</ul>
+      <p className="text-[11px] text-muted-foreground">Houses from the chart&apos;s {data.houseCuspSystem || "house"} cusps; Sun to Pluto are counted (nodes excluded).</p>
+    </section>
+  );
+}
+
+function LongevityReport({ data }: { data: EphemerisResponse }) {
+  const shift = data.input.zodiacMode === "tropical" ? 0 : data.ayanamsa.degrees;
+  const r = useMemo(() => {
+    const cusps = sortedCusps(data);
+    return cusps.length === 12 ? vitalityJudgement(data.planets, data.ascendant.longitude, cusps, { tropicalShift: shift }) : null;
+  }, [data, shift]);
+  return (
+    <section className="space-y-3 rounded-xl border border-border bg-card p-4 text-xs" aria-label="Vitality judgement">
+      <h3 className="text-sm font-semibold">Vitality — overall judgement from the horoscope</h3>
+      {r ? <p className={`rounded-lg border p-3 text-base font-semibold ${toneOf(r.level === "strong" ? "long" : r.level === "good" ? "good" : "care")}`}>{r.verdict}</p>
+        : <p className="text-muted-foreground">House cusps are needed for this judgement.</p>}
+      <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-2 font-medium text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">This judgement comes from the horoscope only and is not final. Please contact your astrologer before drawing any conclusion.</p>
+      <p className="text-[11px] text-muted-foreground">A symbolic indication of vitality only. It never forecasts an age or date of death, and none is made here.</p>
     </section>
   );
 }

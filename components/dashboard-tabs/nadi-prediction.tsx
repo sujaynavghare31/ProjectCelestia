@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { EphemerisResponse } from "@/lib/kundali-types";
 import { NADIAMSA_METHODS, SIGNS, formatDegreeMinutes, nadiamsaName, nadiamsaNeighbours, nadiamsaOf, type NadiamsaMethod } from "@/src/lib/nadi/navamsa";
 import { noteKey, portalNadiReading, type NadiNotes } from "@/lib/astrology/nadi/readings";
+import { PatelTimeline } from "@/components/dashboard-tabs/patel-timeline";
 
 const STORE = "celestia-nadi-notes";
 const METHOD_KEY = "celestia-nadiamsa-method";
@@ -119,6 +120,8 @@ export function NadiPrediction({ data }: { data: EphemerisResponse }) {
           </table>
         </div>
       </section>
+
+      <PatelTimeline data={data} />
 
       <aside role="note" className="rounded-xl border border-amber-300/70 bg-amber-50/70 p-3 text-[11px] leading-relaxed text-stone-700 dark:bg-amber-950/20 dark:text-stone-300">
         <strong>About these readings.</strong> Nadi readings depend on a birth time accurate to the minute; a one-minute error can change the nadiamsa.

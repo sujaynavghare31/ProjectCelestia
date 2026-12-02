@@ -20,7 +20,6 @@ import {
   Gem,
   FolderOpen,
   Globe2,
-  Hash,
   Heart,
   Info,
   Menu,
@@ -92,7 +91,6 @@ const navigationItems = [
   { id: "kundali", label: "Kundali", icon: Compass },
   { id: "numerology", label: "Numerology", icon: Sparkles },
   { id: "jamakkol", label: "Jamakkol", icon: Orbit },
-  { id: "vedic-horary", label: "Vedic Horary", icon: Hash },
   { id: "match", label: "Match Making", icon: Heart },
   { id: "returns", label: "Returns", icon: RotateCcw },
   { id: "about", label: "About", icon: Info },
@@ -103,7 +101,6 @@ const mobileNavigationItems = [
   { id: "kundali", label: "Kundali", icon: Compass },
   { id: "numerology", label: "Numerology", icon: Sparkles },
   { id: "jamakkol", label: "Jamakkol", icon: Orbit },
-  { id: "vedic-horary", label: "Vedic Horary", icon: Hash },
   { id: "match", label: "Match Making", icon: Heart },
   { id: "returns", label: "Returns", icon: RotateCcw },
 ] as const;
@@ -218,7 +215,7 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
   // The first render already matches the URL (also on the server), so /help, /panchang … are indexable.
   const initialView = viewForPath(pathname ?? "/");
   const initialNav = initialView?.nav ?? "kundali";
-  const initialTab = initialNav === "jamakkol" || initialNav === "vedic-horary" ? "kundali" : initialNav;
+  const initialTab = initialNav === "jamakkol" ? "kundali" : initialNav;
   const [activeTab, setActiveTab] = useState(initialTab);
   const [selectedTab, setSelectedTab] = useState(initialTab);
   const [, startTabTransition] = useTransition();
@@ -239,7 +236,7 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
     const destination = navigationItems.find(({ id }) => id === tab)?.id;
     if (!destination) return;
     setActiveNavigation(destination);
-    const nextTab = destination === "jamakkol" || destination === "vedic-horary" ? "kundali" : destination;
+    const nextTab = destination === "jamakkol" ? "kundali" : destination;
     setActiveTab(nextTab);
     setSelectedTab(nextTab);
   }, []);
@@ -251,12 +248,12 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
     const destination = navigationItems.find(({ id }) => id === view.nav)?.id;
     if (!destination) return;
     setActiveNavigation(destination);
-    const nextTab = destination === "jamakkol" || destination === "vedic-horary" ? "kundali" : destination;
+    const nextTab = destination === "jamakkol" ? "kundali" : destination;
     setSelectedTab(nextTab);
     setActiveTab(nextTab);
     // ?tab= (tabs without their own page) wins over the page's default tab.
     const requested = new URLSearchParams(window.location.search).get("tab") ?? view.dashboardTab;
-    if (requested && (destination === "kundali" || destination === "jamakkol" || destination === "vedic-horary")) setDashboardNavigationRequest((current) => ({ tab: requested, id: (current?.id ?? 0) + 1 }));
+    if (requested && (destination === "kundali" || destination === "jamakkol")) setDashboardNavigationRequest((current) => ({ tab: requested, id: (current?.id ?? 0) + 1 }));
   }, [pathname]);
 
   useEffect(() => {
@@ -280,12 +277,12 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
     const path = NAV_PATHS[destination];
     if (path && (path !== pathname || window.location.search)) router.push(path, { scroll: false });
     setActiveNavigation(destination);
-    const nextTab = destination === "jamakkol" || destination === "vedic-horary" ? "kundali" : destination;
+    const nextTab = destination === "jamakkol" ? "kundali" : destination;
     setSelectedTab(nextTab);
     startTabTransition(() => setActiveTab(nextTab));
-    if (destination === "jamakkol" || destination === "vedic-horary" || destination === "kundali") {
+    if (destination === "jamakkol" || destination === "kundali") {
       setDashboardNavigationRequest((current) => ({
-        tab: destination === "jamakkol" || destination === "vedic-horary" ? destination : "core",
+        tab: destination === "jamakkol" ? "jamakkol" : "core",
         id: (current?.id ?? 0) + 1,
       }));
     }

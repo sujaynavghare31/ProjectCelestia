@@ -19,6 +19,7 @@ import {
   prashnaBhavaCusps,
   prashnaLagna,
   scorePrashna,
+  GENERAL_PRASHNA,
   VIMSHOTTARI_LEVELS,
   wholeSignHouse,
   type VedicHoraryDepth,
@@ -81,9 +82,6 @@ type DerivedChart = {
   momentMs: number;
 };
 
-function isQuestionKey(value: unknown): value is HoraryQuestionKey {
-  return typeof value === "string" && Object.prototype.hasOwnProperty.call(HORARY_QUESTIONS, value);
-}
 
 function isGraha(name: string): name is Graha {
   return GRAHAS.has(name);
@@ -313,7 +311,7 @@ export default function VedicHoraryTab({ profile, chartStyle, viewPreferences, C
   const [place, setPlace] = useState<Place>(() => profilePlace);
   const [placeCustomized, setPlaceCustomized] = useState(false);
   const [number, setNumber] = useState("1");
-  const [questionKey, setQuestionKey] = useState<HoraryQuestionKey>("job");
+  const [questionKey, setQuestionKey] = useState<HoraryQuestionKey | "">("");
   const [questionWords, setQuestionWords] = useState("");
   const [lagnaMode, setLagnaMode] = useState<"pl" | "rising">("pl");
   const [spanYears, setSpanYears] = useState("1");
@@ -322,6 +320,7 @@ export default function VedicHoraryTab({ profile, chartStyle, viewPreferences, C
   const [momentDate, setMomentDate] = useState(() => localMomentInZone(profilePlace.timezone).date);
   const [momentTime, setMomentTime] = useState(() => localMomentInZone(profilePlace.timezone).time);
   const [settingsReady, setSettingsReady] = useState(false);
+  const [customMoment, setCustomMoment] = useState(false);
   const [ephemeris, setEphemeris] = useState<EphemerisResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -332,7 +331,6 @@ export default function VedicHoraryTab({ profile, chartStyle, viewPreferences, C
       if (saved) {
         const settings = JSON.parse(saved) as SavedSettings;
         if (typeof settings.number === "string") setNumber(settings.number);
-        if (isQuestionKey(settings.questionKey)) setQuestionKey(settings.questionKey);
         if (typeof settings.questionWords === "string") setQuestionWords(settings.questionWords);
         if (settings.lagnaMode === "pl" || settings.lagnaMode === "rising") setLagnaMode(settings.lagnaMode);
         if (typeof settings.spanYears === "string") setSpanYears(settings.spanYears);
@@ -340,8 +338,6 @@ export default function VedicHoraryTab({ profile, chartStyle, viewPreferences, C
           setDepth(Number(settings.depth) as VedicHoraryDepth);
         }
         if (typeof settings.showBhavaCusps === "boolean") setShowBhavaCusps(settings.showBhavaCusps);
-        if (typeof settings.momentDate === "string") setMomentDate(settings.momentDate);
-        if (typeof settings.momentTime === "string") setMomentTime(settings.momentTime);
         if (settings.placeCustomized !== false && isPlace(settings.place)) {
           setPlace(settings.place);
           setPlaceCustomized(true);
@@ -409,7 +405,7 @@ export default function VedicHoraryTab({ profile, chartStyle, viewPreferences, C
   const numericNumber = Number(number);
   const validNumber = Number.isInteger(numericNumber) && numericNumber >= 1 && numericNumber <= 108;
   const detectedKey = detectQuestionCategory(questionWords);
-  const selectedQuestion = HORARY_QUESTIONS[detectedKey ?? questionKey];
+  const selectedQuestion = detectedKey ? HORARY_QUESTIONS[detectedKey] : questionKey ? HORARY_QUESTIONS[questionKey] : GENERAL_PRASHNA;
   const numericSpan = Number(spanYears);
   const validSpan = Number.isFinite(numericSpan) && numericSpan >= 0.1 && numericSpan <= 120;
   const selectedChartStyle = chartStyle === "bhava" ? "diamond" : chartStyle;
@@ -501,6 +497,7 @@ export default function VedicHoraryTab({ profile, chartStyle, viewPreferences, C
     const current = localMomentInZone(place.timezone);
     setMomentDate(current.date);
     setMomentTime(current.time);
+    setCustomMoment(false);
   };
 
   const numberInfo = validNumber ? navamsaInfo(numericNumber) : null;
@@ -539,7 +536,8 @@ export default function VedicHoraryTab({ profile, chartStyle, viewPreferences, C
 
           <label className="min-w-0 space-y-1.5 text-xs font-medium">
             <span>Question</span>
-            <select className={CONTROL_CLASS} value={detectedKey ?? questionKey} onChange={(event) => setQuestionKey(event.target.value as HoraryQuestionKey)}>
+            <select className={CONTROL_CLASS} value={detectedKey ?? questionKey} onChange={(event) => setQuestionKey(event.target.value as HoraryQuestionKey | "")}>
+              <option value="">— None: judge my own query —</option>
               {HORARY_QUESTION_GROUPS.map(({ group, questions }) => (
                 <optgroup key={group} label={group}>
                   {questions.map((question) => <option key={question.key} value={question.key}>{question.label}</option>)}
@@ -627,14 +625,17 @@ export default function VedicHoraryTab({ profile, chartStyle, viewPreferences, C
 
           <div className="min-w-0 space-y-1.5 text-xs font-medium sm:col-span-2">
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="vedic-horary-moment-date">Moment</label>
+              <label htmlFor="vedic-horary-moment-date">Moment <span className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${customMoment ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"}`}>{customMoment ? "Custom date & time" : "Current time"}</span></label>
+              <span className="flex gap-1">
+              <button type="button" onClick={() => { setCustomMoment(true); document.getElementById("vedic-horary-moment-date")?.focus(); }} className="rounded-md px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/10">Custom</button>
               <button type="button" onClick={handleNow} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                <Clock3 className="size-3.5" aria-hidden="true" />Now
+                <Clock3 className="size-3.5" aria-hidden="true" />Use now
               </button>
+              </span>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <input id="vedic-horary-moment-date" type="date" value={momentDate} onChange={(event) => setMomentDate(event.target.value)} className={CONTROL_CLASS} />
-              <input aria-label="Question time" type="time" step={1} value={momentTime} onChange={(event) => setMomentTime(event.target.value)} className={CONTROL_CLASS} />
+              <input id="vedic-horary-moment-date" type="date" value={momentDate} onChange={(event) => { setMomentDate(event.target.value); setCustomMoment(true); }} className={CONTROL_CLASS} />
+              <input aria-label="Question time" type="time" step={1} value={momentTime} onChange={(event) => { setMomentTime(event.target.value); setCustomMoment(true); }} className={CONTROL_CLASS} />
             </div>
           </div>
 
@@ -660,7 +661,7 @@ export default function VedicHoraryTab({ profile, chartStyle, viewPreferences, C
         <>
           <section className={`${PANEL_CLASS} border-l border-l-primary`} aria-labelledby="vedic-horary-verdict-title">
             <h3 id="vedic-horary-verdict-title" className="text-sm font-semibold">{derived.score.question}</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Matter = {derived.score.matterHouse}th house · {place.name} · {momentDate} {momentTime} ({place.timezone})</p>
+            <p className="mt-1 text-xs text-muted-foreground">{selectedQuestion === GENERAL_PRASHNA ? "No question selected — judge your own query from the lord of its house (2 money, 3 travel/siblings, 4 home/property, 5 children/education, 6 illness/service, 7 marriage/partner, 9 fortune/long journey, 10 career, 11 gains)" : `Matter = ${derived.score.matterHouse}th house`} · {place.name} · {momentDate} {momentTime} ({place.timezone})</p>
             <p className={`mt-3 text-base font-semibold ${derived.score.score >= 3 ? "text-emerald-700 dark:text-emerald-300" : derived.score.score >= 1 ? "text-amber-700 dark:text-amber-300" : "text-rose-700 dark:text-rose-300"}`}>
               {derived.score.verdict}
               <span className="ml-2 text-xs font-medium opacity-80">Score {derived.score.score}</span>

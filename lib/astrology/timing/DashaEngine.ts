@@ -26,7 +26,7 @@ const NAKSHATRA_NAMES = [
 ] as const;
 
 export type DashaSystem = "vimshottari" | "yogini" | "ashtottari" | "chara" | "kalachakra";
-export type DashaDepth = "Maha Dasha" | "Antar Dasha" | "Pratyantar Dasha" | "Sookshma Dasha";
+export type DashaDepth = "Maha Dasha" | "Antar Dasha" | "Pratyantar Dasha" | "Sookshma Dasha" | "Prana Dasha" | "Deha Dasha";
 
 export interface DashaPeriodNode {
   id: string;
@@ -51,7 +51,7 @@ export interface DashaEngineResult {
   notices?: string[];
 }
 
-const DEPTH_NAMES: DashaDepth[] = ["Maha Dasha", "Antar Dasha", "Pratyantar Dasha", "Sookshma Dasha"];
+const DEPTH_NAMES: DashaDepth[] = ["Maha Dasha", "Antar Dasha", "Pratyantar Dasha", "Sookshma Dasha", "Prana Dasha", "Deha Dasha"];
 const DAY_MS = 86_400_000;
 const KALACHAKRA_YEARS = [7, 16, 9, 21, 5, 9, 16, 7, 10, 4, 4, 10] as const;
 const SAVYA_SIGNS = new Set([1, 2, 3, 7, 8, 9]);

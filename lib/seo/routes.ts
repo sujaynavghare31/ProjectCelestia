@@ -10,7 +10,6 @@ export const NAV_PATHS: Record<string, string> = {
   kundali: "/kundali",
   numerology: "/numerology",
   jamakkol: "/jamakkol",
-  "vedic-horary": "/vedic-horary",
   match: "/kundali-milan",
   returns: "/varshaphal",
   about: "/about",
@@ -39,7 +38,7 @@ export function viewForPath(pathname: string): { nav: string; dashboardTab: stri
   if (path === "/") return null;
   if (path === MUHURAT_PATH) return { nav: "panchang", dashboardTab: null };
   const dash = Object.entries(DASHBOARD_PATHS).find(([, p]) => p === path)?.[0];
-  if (dash) return { nav: dash === "jamakkol" ? "jamakkol" : dash === "vedic-horary" ? "vedic-horary" : "kundali", dashboardTab: dash };
+  if (dash) return { nav: dash === "jamakkol" ? "jamakkol" : "kundali", dashboardTab: dash };
   const nav = Object.entries(NAV_PATHS).find(([, p]) => p === path)?.[0];
   return nav ? { nav, dashboardTab: null } : null;
 }

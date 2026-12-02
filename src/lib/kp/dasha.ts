@@ -58,3 +58,31 @@ export function vimshottari(moonLongitude: number, birthUtcMs: number, levels: 1
 export function dashaAt(moonLongitude: number, birthUtcMs: number, when: Date, opts: DashaOptions = {}) {
   return ([1, 2, 3, 4] as const).map((lv) => vimshottari(moonLongitude, birthUtcMs, lv, opts).periods.find((p) => p.start <= when && when < p.end) ?? null);
 }
+
+export const VIMSHOTTARI_LEVEL_NAMES = ["Maha", "Antar", "Pratyantar", "Sookshma", "Prana", "Deha"] as const;
+
+/** The nine sub-periods of a period (any level), proportional to the Vimshottari years. */
+export function subPeriods(period: DashaPeriod): DashaPeriod[] {
+  const span = period.end.getTime() - period.start.getTime();
+  let s = period.start.getTime();
+  return sub9(period.lords[period.lords.length - 1]).map((l) => {
+    const len = (span * DASHA_YEARS[l]) / 120;
+    const p = { lords: [...period.lords, l], start: new Date(s), end: new Date(s + len) };
+    s += len;
+    return p;
+  });
+}
+
+/** Running period at `when` for every level 1..levels (up to 6 = Deha), without building the whole tree. */
+export function dashaPath(moonLongitude: number, birthUtcMs: number, when: Date, levels = 6, opts: DashaOptions = {}): DashaPeriod[] {
+  const mahas = vimshottari(moonLongitude, birthUtcMs, 1, opts).periods;
+  const path: DashaPeriod[] = [];
+  let candidates = mahas;
+  for (let lv = 0; lv < levels; lv += 1) {
+    const hit = candidates.find((p) => p.start <= when && when < p.end);
+    if (!hit) break;
+    path.push(hit);
+    candidates = subPeriods(hit);
+  }
+  return path;
+}

@@ -28,7 +28,7 @@ const SYSTEM_LABELS: Record<DashaSystem, string> = {
 };
 
 const VISIBLE_LEVELS: Record<DashaSystem, number> = {
-  vimshottari: 4,
+  vimshottari: 6,
   ashtottari: 3,
   yogini: 3,
   chara: 2,

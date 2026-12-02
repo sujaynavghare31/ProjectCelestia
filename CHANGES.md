@@ -1,3 +1,67 @@
+# Update 15: My Dashboard midpoints & Deha, Vitality, cleaner pages, Jamakkol place
+
+> On top of Update 14. 537 tests pass; `next build` is clean. Windows: `start-windows.bat` rebuilds automatically (RELEASE.txt = update-15).
+
+## My Dashboard
+- **Midpoints (planets & cusps)** replaces the midpoint tree: pairs of Sun … Pluto, Rahu, **Ketu**, ASC, MC and house cusps (cusp/cusp pairs skipped), with the planets or cusps that fall on each midpoint. Orb option, **1° by default**; aspect chips; "show all midpoints".
+- **Vimshottari** with a "Down to" drop-down: Maha, Antar, Pratyantar, Sookshma, Prana, **Deha** (running periods + the sub-periods of the current parent).
+- New widget **Triplicity & quadruplicity**.
+
+## Dasha Systems
+- Vimshottari now expands to **Prana and Deha** (table and cascading timeline).
+
+## Prediction → Vitality (was Longevity)
+- Giver of life after Bonatti: Sun in 1/10/11 or in 7/8/9 in a masculine sign; else Moon in 1/4/7/10 or in 2/5/8/11 in a feminine sign; else Ascendant (waxing Moon) or Part of Fortune (waning Moon: Asc + Moon − Sun). The 6th/12th-house 25° rule, Sun–Jupiter trine/exchange, Ascendant ruler, benefic aspects, anareta (Mars/Saturn) and Moon affliction are weighed internally.
+- Shows **one overall verdict** plus the "not final — contact your astrologer" note.
+
+## Other
+- Text below the tools ("Free Kundli (Janam Kundali) online", how-to, FAQs) removed; only **Free tools** links and **Help & FAQ** remain (page title kept for screen readers / search engines).
+- Solar Arc: natal planets in the charts are labelled **N** (not T).
+- Jamakkol: **Custom place** search (like Vedic Horary) and "Chart place" to go back.
+
+# Update 14: elements grid, Quadrant–Hemisphere, Solar Arc progression, horary moments
+
+> On top of Update 13. 532 tests pass; `next build` is clean.
+
+## Drishti & Aspects
+- New **Triplicity & Quadruplicity** grid before the Vedic and Western aspects: rows Fire/Earth/Air/Water, columns Cardinal/Fixed/Mutable, planet glyphs with AC and MC, totals, strongest and missing element. Optional tropical (Sayana) signs.
+
+## Progression (Solar Arc) — new Kundali tab before Prediction
+- Enter an age: every planet, Lagna, MC, cusps and points move 1° per year (age 10 → 10°).
+- D1 always shown; tick D3, D5, D6, D7, D9, D10, D12, D16, D20, D24, D27, D30 (normal), D30 (cyclic), D40, D45, D60.
+- Natal → directed table with sign changes, and directed-to-natal contacts within 1°. Optional natal planets in the charts.
+
+## Prediction
+- Every sub-tab shows: "this is not a final judgement … please contact your astrologer".
+- New **Quadrant–Hemisphere** sub-tab: planets by quadrant and hemisphere with a written judgement.
+- **Longevity** now judges from the horoscope with the giver-of-life (hyleg) method, tropical signs and degree aspects: hyleg places, Sun–Jupiter trine/exchange, Ascendant ruler, benefic aspects to the Ascendant and hyleg, Mars/Saturn afflictions, 8th house. The Jaimini category was removed from this screen. Clear "not final" note.
+- **Marriage / Children**: possibility of marriage and of children, and quality of married life.
+- **Nadi**: renamed "Eventful years from the Navamsa". Once shown, the timeline stays open and recalculates automatically when birth details change.
+
+## Horary moments
+- **Vedic Horary**: opens at the current date/time every time; "Use now" and "Custom" buttons; no question pre-selected (general judgement of the querent's own query until a question is chosen).
+- **KP horary**: judgment moment defaults to now (was the birth time), with "Use now" / "Custom".
+- **Jamakkol**: Moment bar with "Use now", "Custom" date/time and "Back to chart time".
+
+# Update 13: Vedic Horary (Prashna) tab, Hyleg longevity, Patel Navamsa eventful years
+
+> Built on the GitHub `main` snapshot of 2 Dec 2026 (including the Copilot Vedic Horary work). 525 tests pass; `next build` is clean.
+
+## Kundali → Vedic Horary (Prashna)
+- Vedic Horary is now a normal Kundali tab, right after **Vargas** (it was a separate top menu item). `/vedic-horary` still opens it directly.
+- Lagna from the number 1–108 (start of that navamsa) or the rising Lagna; prashna factors with a verdict; Vimshottari from the Moon at the question moment over 1 year by default (1 / 2 / 3 buttons, or type a span); bhava cusps (Placidus) chart option.
+- Removed the duplicate root `app/page.tsx` (it clashed with `app/(app)/page.tsx`).
+
+## Prediction → Longevity: Hyleg
+- New `lib/astrology/prediction/hyleg.ts` (+ tests). Sun or Moon is hyleg in bhava 1, 10, 11; in bhava 6 or 12 at 25°+ past the cusp; in bhava 7, 8, 9 in a male (odd) sign.
+- Supports: Sun–Jupiter trine (1/5/9) or exchange; Lagna lord in a good bhava (1, 2, 4, 5, 7, 9, 10, 11); benefic occupying or aspecting the Lagna.
+- Hyleg + 2 or more supports → **Dirgha ayu — longevity and health good**.
+- The Moon uses the same rule but must be unafflicted (Mars/Saturn/Rahu/Ketu conjunction or aspect, dark Moon, Scorpio). A checkbox lets an afflicted Moon still count.
+
+## Prediction → Nadi: eventful years (C.S. Patel)
+- New `src/lib/nadi/patelEventful.ts` (+ tests matching `Patel_Navamsa_Eventful_Years.xlsx` exactly): five methods (Body→Lagna, Lagna→Body, 0° Aries→Body with exact date, Body→navamsa lord, Body→Moon), optional Gulika.
+- Nothing is calculated until **Show timeline** is pressed. Table: year, age, from/to, body, method, good/difficult, hits per year; filter for years with 2+ hits.
+
 # Update 12: search visibility (SEO / AI search) and Help
 
 > This release is merged on top of the current GitHub code. That code is Update 11 plus the later team changes: the numerology calculator and profile-field components, the API caches (`lru-cache`, `points-cache`, `api-metrics`), font loading and the saved-charts improvements. Everything from both sides is kept, and all 510 tests pass.

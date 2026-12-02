@@ -33,7 +33,7 @@ function formatDate(value: string) {
 }
 
 const MAX_LEVEL: Record<DashaSystem, number> = {
-  vimshottari: 4,
+  vimshottari: 6,
   ashtottari: 3,
   yogini: 3,
   chara: 2,
@@ -43,7 +43,9 @@ const MAX_LEVEL: Record<DashaSystem, number> = {
 function levelOf(period: DashaPeriodNode) {
   return period.name === "Maha Dasha" ? 1
     : period.name === "Antar Dasha" ? 2
-      : period.name === "Pratyantar Dasha" ? 3 : 4;
+      : period.name === "Pratyantar Dasha" ? 3
+        : period.name === "Sookshma Dasha" ? 4
+          : period.name === "Prana Dasha" ? 5 : 6;
 }
 
 export default function DashaTable({
@@ -67,7 +69,7 @@ export default function DashaTable({
           {periods.length} major periods · Expand rows to inspect nested periods
           {system === "chara" || system === "kalachakra"
             ? "."
-            : `; expand rows to calculate up to ${system === "vimshottari" ? "Sookshma" : "Pratyantar"} dates on demand.`}
+            : `; expand rows to calculate up to ${system === "vimshottari" ? "Deha" : "Pratyantar"} dates on demand.`}
         </p>
       </div>
 

@@ -54,6 +54,9 @@ function requiredLongitude(planets: Partial<Record<Graha, number>>, planet: Grah
   return norm(longitude);
 }
 
+/** No question selected: the querent judges their own query; only the general Prashna factors are scored. */
+export const GENERAL_PRASHNA = { label: "Your own query — general judgement of the Prashna chart", cusp: 1, favourable: [] as number[], negative: [] as number[] };
+
 export function scorePrashna(
   lagna: number,
   planets: Partial<Record<Graha, number>>,
@@ -78,6 +81,24 @@ export function scorePrashna(
 
   const placementValue = (house: number): -1 | 0 | 1 =>
     FAVOURABLE_HOUSES.has(house) ? 1 : NEGATIVE_HOUSES.has(house) ? -1 : 0;
+  if (question === GENERAL_PRASHNA || (question.cusp === 1 && question.favourable.length === 0 && question.negative.length === 0)) {
+    const moonSun = ((longitudes.Moon - longitudes.Sun) % 360 + 360) % 360;
+    const beneficInLagna = occupiedHouses(BENEFICS).includes(1);
+    const general: HoraryFactor[] = [
+      { text: `Lagna lord ${lagnaLord} in house ${lagnaLordHouse}`, value: placementValue(lagnaLordHouse) },
+      { text: `Moon in house ${moonHouse}`, value: placementValue(moonHouse) },
+      { text: `Moon ${moonSun < 180 ? "waxing (growing strength)" : "waning"}`, value: moonSun < 180 ? 1 : 0 },
+      { text: `Benefic in the Lagna (${beneficInLagna ? "present" : "none"})`, value: beneficInLagna ? 1 : 0 },
+      { text: `Benefics in kendras (${occupiedHouses(BENEFICS).some((house) => KENDRAS.has(house)) ? "present" : "none"})`, value: occupiedHouses(BENEFICS).some((house) => KENDRAS.has(house)) ? 1 : 0 },
+      { text: `Malefics in houses 1, 7 or 8 (${occupiedHouses(MALEFICS).some((house) => AFFLICTED_HOUSES.has(house)) ? "present" : "none"})`, value: occupiedHouses(MALEFICS).some((house) => AFFLICTED_HOUSES.has(house)) ? -1 : 0 },
+    ];
+    const total = general.reduce((sum, factor) => sum + factor.value, 0);
+    return {
+      score: total,
+      verdict: total >= 3 ? "Favourable moment – the querent is supported" : total >= 1 ? "Mixed – judge your matter's house lord" : "Difficult moment – obstacles around the querent",
+      factors: general, question: question.label, matterHouse: 1,
+    };
+  }
   const karyaFavourable = question.favourable.includes(karyaLordHouse);
   const karyaNegative = question.negative.includes(karyaLordHouse);
   const factors: HoraryFactor[] = [

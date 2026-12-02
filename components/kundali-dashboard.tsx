@@ -128,6 +128,7 @@ const MidpointsTab = dynamic(() => import("@/components/dashboard-tabs/midpoints
 const NadiBtrTab = dynamic(() => import("@/src/components/nadi/NadiBtrTab"), {
   loading: () => <CelestiaLoader label="Preparing Nadi & BTR…" sublabel="Loading Kunda Lagna and Nadi tools…" tone="dashboard" />,
 });
+const SolarArcTab = dynamic(() => import("@/components/dashboard-tabs/solar-arc-tab"), { ssr: false });
 const ShodashvargaTab = dynamic(() => import("@/components/dashboard-tabs/shodashvarga-tab"), {
   loading: () => <CelestiaLoader label="Preparing Vargas…" sublabel="Loading the divisional chart views…" tone="dashboard" />,
 });
@@ -521,7 +522,7 @@ function ChartOverflowFrame({
                       onBlur={onBodyLeave}
                       className="shrink-0 whitespace-nowrap font-semibold text-foreground outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-primary/50"
                     >
-                      {body.isTransit ? "T " : ""}{name}
+                      {body.isTransit ? `${(body as { tag?: string }).tag ?? "T"} ` : ""}{name}
                     </span>
                   );
                 })}
@@ -570,6 +571,7 @@ function SvgChartComponent({
   houseCusps = [],
   language = "en",
   showTransitLabels = false,
+  overlayTag = "T",
   preferences = DEFAULT_CHART_PREFERENCES,
 }: {
   style: ChartStyle;
@@ -583,6 +585,8 @@ function SvgChartComponent({
   houseCusps?: EphemerisResponse["houseCusps"];
   language?: CelestialLanguage;
   showTransitLabels?: boolean;
+  /** Letter shown before overlay bodies ("T" transit, "N" natal …). */
+  overlayTag?: string;
   preferences?: ViewPreferences;
 }) {
   const hoveredPlanet = useKundaliStore((state) => state.hoveredPlanet);
@@ -619,6 +623,7 @@ function SvgChartComponent({
         ...planet,
         id: `transit-${planet.id}`,
         isTransit: true,
+        tag: overlayTag,
       })),
     ];
     const chartViewModel = buildChartViewModel(
@@ -713,7 +718,7 @@ function SvgChartComponent({
       placidusCusps,
       vargottamaIds,
     };
-  }, [ascendant, planets, points, varga, houseBasedPlacement, referenceHouse, overlay, showTransitLabels, houseCusps, style, preferences]);
+  }, [ascendant, planets, points, varga, houseBasedPlacement, referenceHouse, overlay, showTransitLabels, overlayTag, houseCusps, style, preferences]);
   const isVargottama = (body: PlanetPosition) => vargottamaIds.has(body.id);
   const spotlightActive = hoveredPlanet !== null;
   const isHighlighted = (body: PlanetPosition, vargottama: boolean) =>
@@ -735,7 +740,7 @@ function SvgChartComponent({
   if (style === "placidus") {
     return (
       <div className="relative aspect-square w-full overflow-hidden rounded-xl">
-        <PlacidusWheel ascendant={ascendant} planets={planets} points={points} cusps={placidusCusps} referenceHouse={referenceHouse} overlay={overlay} labelPlanetsAsTransit={showTransitLabels} language={language} preferences={preferences} />
+        <PlacidusWheel ascendant={ascendant} planets={planets} points={points} cusps={placidusCusps} referenceHouse={referenceHouse} overlay={overlay} labelPlanetsAsTransit={showTransitLabels} overlayTag={overlayTag} language={language} preferences={preferences} />
       </div>
     );
   }
@@ -791,7 +796,7 @@ function SvgChartComponent({
                     {body.motion === "R" && <title>Retrograde Motion</title>}
                     {vargottama && <rect x={x - labelWidth / 2} y={bodyBaseline - 9} width={labelWidth} height="11" rx="4" fill="none" stroke="#C05A3A" strokeWidth="1" />}
                     <text x={x} y={bodyBaseline} fill="hsl(var(--foreground))" fontSize={bhavaPlacement ? (houseNumber >= 9 && houseNumber <= 12 ? "6" : "7") : houseNumber >= 9 && houseNumber <= 12 ? "7" : "8"} fontWeight="600" textAnchor="middle" textLength={name.length > 10 ? "48" : undefined} lengthAdjust={name.length > 10 ? "spacingAndGlyphs" : undefined}>
-                      {body.isTransit ? "T " : ""}{name}{body.motion === "R" && <tspan fill="hsl(var(--foreground))" fontSize="8" fontWeight="800" dy="-3">ᴿ</tspan>}
+                      {body.isTransit ? `${(body as { tag?: string }).tag ?? "T"} ` : ""}{name}{body.motion === "R" && <tspan fill="hsl(var(--foreground))" fontSize="8" fontWeight="800" dy="-3">ᴿ</tspan>}
                     </text>
                   </g>
                 );
@@ -843,7 +848,7 @@ function SvgChartComponent({
                   const bodyLabel = `${name}${bhavaPlacement ? superscript : ""}`;
                   return (
                     <span key={body.id} title={`${body.name}${body.name === "Ascendant" && bhavaPlacement && body.chartHouse !== 1 ? " · Ascendant falls before cusp 1 in this house system" : ""}`} className={`inline-flex items-center gap-0.5 whitespace-nowrap font-semibold text-foreground ${vargottama ? "rounded-full border border-[#C05A3A] px-1" : ""}`}>
-                      {body.isTransit ? "T " : ""}{bodyLabel}{body.motion === "R" && <span className="font-bold text-foreground">R</span>}
+                      {body.isTransit ? `${(body as { tag?: string }).tag ?? "T"} ` : ""}{bodyLabel}{body.motion === "R" && <span className="font-bold text-foreground">R</span>}
                     </span>
                   );
                 })}
@@ -936,7 +941,7 @@ function SvgChartComponent({
                     textLength={estimatedLabelWidth > availableLabelWidth ? labelWidth : undefined}
                     lengthAdjust="spacingAndGlyphs"
                   >
-                    {body.isTransit ? "T " : ""}{name}{body.motion === "R" && <tspan fill="hsl(var(--foreground))" fontSize="8" fontWeight="800" dy="-3">ᴿ</tspan>}
+                    {body.isTransit ? `${(body as { tag?: string }).tag ?? "T"} ` : ""}{name}{body.motion === "R" && <tspan fill="hsl(var(--foreground))" fontSize="8" fontWeight="800" dy="-3">ᴿ</tspan>}
                   </text>
                   {body.name === "Ascendant" && bhavaPlacement && body.chartHouse !== 1 && (
                     <g transform={`translate(${x + 14} ${bodyY - 7})`}>
@@ -1214,7 +1219,7 @@ type AuxiliaryType = "divisional" | "transit" | "solar" | "tajika" | "progressio
 type DashaSystem = "vimshottari" | "chara" | "ashtottari" | "yogini" | "kalachakra";
 type DashaSeed = "moon" | "ascendant" | "sun" | "ascendant-lord";
 type DashaLagnaMode = "natural" | "maha-lord" | "antar-lord";
-type DashboardTab = "core" | "my" | "nadi" | "kp" | "jaimini" | "dasha" | "aspects" | "midpoints" | "ashtakavarga" | "medical" | "transit-calendar" | "jamakkol" | "vedic-horary" | "vargas" | "yuddha" | "sphuta" | "sbc";
+type DashboardTab = "core" | "my" | "nadi" | "kp" | "jaimini" | "dasha" | "aspects" | "midpoints" | "ashtakavarga" | "medical" | "transit-calendar" | "jamakkol" | "vedic-horary" | "vargas" | "yuddha" | "sphuta" | "sbc" | "solar-arc";
 type DashboardNavigationRequest = { tab: string; id: number };
 
 // All existing astrology views remain available; strength modules are now grouped with Ashtakavarga.
@@ -1230,6 +1235,7 @@ const DASHBOARD_TABS: Array<{ id: DashboardTab; label: string }> = [
   { id: "sphuta", label: "Sphutas" },
   { id: "sbc", label: "Sarvatobhadra" },
   { id: "vargas", label: "Vargas" },
+  { id: "vedic-horary", label: "Vedic Horary (Prashna)" },
   { id: "nadi", label: "Nadi & BTR" },
   { id: "kp", label: "KP Astrology" },
   { id: "jaimini", label: "Jaimini" },
@@ -1237,6 +1243,7 @@ const DASHBOARD_TABS: Array<{ id: DashboardTab; label: string }> = [
   { id: "aspects", label: "Drishti & Aspects" },
   { id: "midpoints", label: "Midpoints" },
   { id: "ashtakavarga", label: "Ashtakavarga & Strength" },
+  { id: "solar-arc", label: "Progression (Solar Arc)" },
   { id: "medical", label: "Prediction" },
   { id: "transit-calendar", label: "Transit Calendar" },
 ];
@@ -1253,7 +1260,7 @@ function dashboardTabFromLocation(): DashboardTab {
     window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params.toString()}${window.location.hash}`);
   }
   const value = params.get("tab");
-  return value === "jamakkol" || value === "vedic-horary" || value === "my" || DASHBOARD_TABS.some(({ id }) => id === value) ? value as DashboardTab : "core";
+  return value === "jamakkol" || value === "my" || DASHBOARD_TABS.some(({ id }) => id === value) ? value as DashboardTab : "core";
 }
 
 function retainRecentTabs(visited: Set<DashboardTab>, selected: DashboardTab) {
@@ -2406,7 +2413,7 @@ export function KundaliDashboard({
           />
         )}
 
-        {selectedDashboardTab !== "jamakkol" && selectedDashboardTab !== "vedic-horary" && (
+        {selectedDashboardTab !== "jamakkol" && (
           <>
           <label className="block md:hidden">
             <span className="sr-only">Kundali section</span>
@@ -2441,15 +2448,15 @@ export function KundaliDashboard({
 
         <div
           id="kundali-tab-panel"
-          role={selectedDashboardTab === "jamakkol" || selectedDashboardTab === "vedic-horary" ? "region" : "tabpanel"}
-          aria-label={selectedDashboardTab === "jamakkol" ? "Jamakkol analysis" : selectedDashboardTab === "vedic-horary" ? "Vedic Horary analysis" : undefined}
-          aria-labelledby={selectedDashboardTab === "jamakkol" ? "main-navigation-jamakkol" : selectedDashboardTab === "vedic-horary" ? "main-navigation-vedic-horary" : `kundali-tab-${selectedDashboardTab}`}
+          role={selectedDashboardTab === "jamakkol" ? "region" : "tabpanel"}
+          aria-label={selectedDashboardTab === "jamakkol" ? "Jamakkol analysis" : undefined}
+          aria-labelledby={selectedDashboardTab === "jamakkol" ? "main-navigation-jamakkol" : `kundali-tab-${selectedDashboardTab}`}
           aria-busy={isTabTransitionPending}
           className="min-w-0"
         >
         {isTabTransitionPending && dashboardTab !== selectedDashboardTab && (
           <CelestiaLoader
-            label={`Opening ${DASHBOARD_TABS.find(({ id }) => id === selectedDashboardTab)?.label ?? (selectedDashboardTab === "vedic-horary" ? "Vedic Horary" : "Jamakkol")}…`}
+            label={`Opening ${DASHBOARD_TABS.find(({ id }) => id === selectedDashboardTab)?.label ?? "Jamakkol"}…`}
             sublabel="Loading the selected chart and calculations…"
             tone="dashboard"
           />
@@ -2934,6 +2941,11 @@ export function KundaliDashboard({
         </RetainedTab>
         <RetainedTab active={dashboardTab === "sbc"} retained={visitedTabs.has("sbc")}>
           {visitedTabs.has("sbc") && displayData && <SarvatobhadraTab data={displayData} />}
+        </RetainedTab>
+        <RetainedTab active={dashboardTab === "solar-arc"} retained={visitedTabs.has("solar-arc")}>
+          {visitedTabs.has("solar-arc") && (
+            <SolarArcTab data={data} chartStyle={chartStyle} language={language} preferences={viewPreferences} ChartRenderer={SvgChart} />
+          )}
         </RetainedTab>
         <RetainedTab active={dashboardTab === "medical"} retained={visitedTabs.has("medical")}>
           {visitedTabs.has("medical") && (

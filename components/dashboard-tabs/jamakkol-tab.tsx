@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useKundaliStore, type BirthProfile } from "@/lib/kundali-store";
 import type { EphemerisResponse } from "@/lib/kundali-types";
 import { fetchEphemeris } from "@/lib/astrology/ephemeris-client";
+import PlaceSearch from "@/src/components/place/PlaceSearch";
+import { DEFAULT_PLACE, type Place } from "@/src/lib/geocode/place";
 import {
   COLORS,
   colorForPoint,
@@ -238,7 +240,13 @@ function JamakkolLanguageSelector({
   );
 }
 
-export default function JamakkolTab({ profile, data, chartMode, transitDate, transitTime, transitMode }: Props) {
+export default function JamakkolTab({ profile: birthProfile, data, chartMode, transitDate, transitTime, transitMode }: Props) {
+  // Optional question place (like Vedic Horary); by default the chart's place is used.
+  const [customPlace, setCustomPlace] = useState<Place | null>(null);
+  const [placeOpen, setPlaceOpen] = useState(false);
+  const profile = useMemo(() => (customPlace
+    ? { ...birthProfile, city: customPlace.name, lat: customPlace.latitude, lng: customPlace.longitude, timezone: customPlace.timezone }
+    : birthProfile), [birthProfile, customPlace]);
   const [language, setLanguage] = useState<JamakkolLanguage>("en");
   const [upagrahaSelection, setUpagrahaSelection] = useState<string[]>(["yk"]);
   const [computedUpagrahas, setComputedUpagrahas] = useState<Array<{ key: string; name: string; abbr: string; longitude: number; partNo: number; lord: string; startTime: string }>>([]);
@@ -266,13 +274,22 @@ export default function JamakkolTab({ profile, data, chartMode, transitDate, tra
     } catch { /* storage unavailable */ }
   }, []);
   const remember = (key: string, value: string) => { try { window.localStorage.setItem(key, value); } catch { /* ignore */ } };
-  const jamaDateTime = chartMode === "birth"
+  const [momentMode, setMomentMode] = useState<"chart" | "now" | "custom">("chart");
+  const [customMoment, setCustomMoment] = useState<{ date: string; time: string }>({ date: profile.date, time: profile.time });
+  const nowInZone = () => {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: profile.timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+    const read = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
+    return { date: `${read("year")}-${read("month")}-${read("day")}`, time: `${read("hour")}:${read("minute")}:${read("second")}` };
+  };
+  const useNow = () => { setCustomMoment(nowInZone()); setMomentMode("now"); };
+  const chartDateTime = chartMode === "birth"
     ? { date: profile.date, time: profile.time }
     : transitMode === "specific"
       ? { date: transitDate, time: transitTime }
       : data
         ? { date: data.input.date, time: data.input.time }
         : { date: profile.date, time: profile.time };
+  const jamaDateTime = momentMode === "chart" || !customMoment.date || !customMoment.time ? chartDateTime : customMoment;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -425,6 +442,29 @@ export default function JamakkolTab({ profile, data, chartMode, transitDate, tra
           <JamakkolLanguageSelector language={language} onChange={setLanguage} />
         </div>
       </section>
+      <section className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3 text-xs shadow-sm" aria-label="Jamakkol moment">
+        <span className="mb-1.5 font-semibold">Moment</span>
+        <span className={`mb-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ${momentMode === "custom" ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" : momentMode === "now" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" : "bg-muted text-muted-foreground"}`}>{momentMode === "custom" ? "Custom date & time" : momentMode === "now" ? "Current time" : "Chart time"}</span>
+        <button type="button" onClick={useNow} className="h-8 rounded-md border border-primary/40 px-3 font-semibold text-primary hover:bg-primary/10">Use now</button>
+        <button type="button" onClick={() => { if (momentMode === "chart") setCustomMoment(jamaDateTime); setMomentMode("custom"); }} className="h-8 rounded-md border border-input px-3 font-semibold">Custom</button>
+        {momentMode !== "chart" && <button type="button" onClick={() => setMomentMode("chart")} className="h-8 rounded-md border border-input px-3">Back to chart time</button>}
+        <button type="button" onClick={() => setPlaceOpen((v) => !v)} className={`h-8 rounded-md border px-3 font-semibold ${customPlace ? "border-amber-400 text-amber-800 dark:text-amber-200" : "border-input"}`}>{customPlace ? `Place: ${customPlace.name}` : "Custom place"}</button>
+        {customPlace && <button type="button" onClick={() => { setCustomPlace(null); setPlaceOpen(false); }} className="h-8 rounded-md border border-input px-3">Chart place</button>}
+        {momentMode === "custom" && <>
+          <input aria-label="Jamakkol date" type="date" value={customMoment.date} onChange={(event) => setCustomMoment((m) => ({ ...m, date: event.target.value }))} className="h-8 rounded-md border border-input bg-card px-2" />
+          <input aria-label="Jamakkol time" type="time" step={1} value={customMoment.time.length === 5 ? `${customMoment.time}:00` : customMoment.time} onChange={(event) => setCustomMoment((m) => ({ ...m, time: event.target.value }))} className="h-8 rounded-md border border-input bg-card px-2" />
+        </>}
+      </section>
+      {placeOpen && (
+        <section className="rounded-xl border border-border bg-card p-3 text-xs shadow-sm" aria-label="Jamakkol place">
+          <PlaceSearch
+            value={customPlace ?? { name: birthProfile.city || DEFAULT_PLACE.name, country: "", latitude: Number.isFinite(birthProfile.lat) ? birthProfile.lat : DEFAULT_PLACE.latitude, longitude: Number.isFinite(birthProfile.lng) ? birthProfile.lng : DEFAULT_PLACE.longitude, timezone: birthProfile.timezone || DEFAULT_PLACE.timezone, source: "custom" }}
+            onChange={(next) => { setCustomPlace(next); setPlaceOpen(false); }}
+            label="Jamakkol place"
+          />
+          <p className="mt-1.5 text-[11px] text-muted-foreground">Pick the place where the question is asked. The chart, Jamam and upagrahas use this place and its time zone.</p>
+        </section>
+      )}
       <p className="text-xs font-medium text-muted-foreground">{calculatedFor} · {nodeType === "mean" ? "Mean node" : "True node"}</p>
       <section className="rounded-xl border border-border bg-card p-3 shadow-sm" aria-label="Upagrahas on chart">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">

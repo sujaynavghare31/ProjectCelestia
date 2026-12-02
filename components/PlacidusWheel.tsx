@@ -36,7 +36,7 @@ const ASPECTS = [
 ];
 const ELEMENT_COLORS = ["#FCA5A5", "#FDE68A", "#BAE6FD", "#A7F3D0"];
 
-type WheelBody = PlanetPosition & { transit: boolean };
+type WheelBody = PlanetPosition & { transit: boolean; tag?: string };
 type Point = { x: number; y: number };
 type AspectLine = { key: string; from: Point; to: Point; color: string; firstName: string; secondName: string; label: string; orb: number; tight: boolean };
 type BodyPlacement = { body: WheelBody; point: Point; degreePoint: Point };
@@ -155,6 +155,7 @@ function PlacidusWheel({
   referenceHouse,
   overlay,
   labelPlanetsAsTransit = false,
+  overlayTag = "T",
   language,
   preferences,
 }: {
@@ -165,6 +166,8 @@ function PlacidusWheel({
   referenceHouse: number;
   overlay?: PlanetPosition[];
   labelPlanetsAsTransit?: boolean;
+  /** Letter shown before overlay bodies ("T" transit, "N" natal …). */
+  overlayTag?: string;
   language: CelestialLanguage;
   preferences: ViewPreferences;
 }) {
@@ -197,7 +200,7 @@ function PlacidusWheel({
           (preferences.showOuterPlanets || !["Uranus", "Neptune", "Pluto"].includes(planet.name))
           && (preferences.showAsteroids || !["Chiron", "Lilith"].includes(planet.name))
         ))
-        .map((planet) => ({ ...planet, transit: true })),
+        .map((planet) => ({ ...planet, transit: true, tag: overlayTag })),
     ];
     let arudhaPadas: ArudhaPada[] = [];
     if (preferences.showArudhaPadas) {
@@ -239,7 +242,7 @@ function PlacidusWheel({
       bodyPlacements: getBodyPlacements(chartBodies, referenceLongitude),
       aspectLines: getAspectLines(visiblePlanets, referenceLongitude),
     };
-  }, [ascendant, planets, points, cusps, referenceHouse, overlay, labelPlanetsAsTransit, preferences]);
+  }, [ascendant, planets, points, cusps, referenceHouse, overlay, labelPlanetsAsTransit, overlayTag, preferences]);
   return (
     <svg
       viewBox="0 0 1000 1000"
@@ -437,7 +440,7 @@ function PlacidusWheel({
       {bodyPlacements.map(({ body, point, degreePoint }, index) => {
         const glyph = PLANET_GLYPHS[body.name] ?? body.symbol;
         const displayName = bodyName(body, language, preferences.usePlanetIcons);
-        const display = `${body.transit ? "T " : ""}${displayName} · ${formatPlanetDegree(body.degree)}`;
+        const display = `${body.transit ? `${body.tag ?? "T"} ` : ""}${displayName} · ${formatPlanetDegree(body.degree)}`;
         const retrograde = body.motion === "R";
         const vargottama = body.name !== "Ascendant" && body.sign === getNavamsaSign(body);
         const highlighted = hoveredPlanet === null
@@ -487,7 +490,7 @@ function PlacidusWheel({
               fontWeight="700"
               textAnchor="middle"
             >
-              {body.transit ? "T " : ""}{glyph}{retrograde ? <tspan fontSize="6" dy="-6">R</tspan> : null}
+              {body.transit ? `${body.tag ?? "T"} ` : ""}{glyph}{retrograde ? <tspan fontSize="6" dy="-6">R</tspan> : null}
             </text>
             <text
               x={point.x}
