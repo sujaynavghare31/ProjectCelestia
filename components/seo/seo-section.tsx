@@ -34,30 +34,20 @@ export function structuredData(page: SeoPage, faqs = page.faqs) {
   return { "@context": "https://schema.org", "@graph": graph };
 }
 
-/** Readable text for the page (shown below the tools): what it does, how to use it, FAQs and related tools. */
+/** Below the tools: links to the other free tools and to Help & FAQ. The page title stays for screen readers
+ *  and search engines (visually hidden); structured data (JSON-LD) is kept. */
 export function SeoSection({ path }: { path: string }) {
   const page = seoPage(path);
   const related = SEO_PAGES.filter((p) => p.path !== path && p.path !== "/").slice(0, 16);
   return (
-    <section aria-labelledby="page-guide-heading" className="mt-10 rounded-2xl border border-border bg-card/80 p-5 text-sm leading-relaxed text-muted-foreground shadow-sm sm:p-7">
+    <section aria-labelledby="page-guide-heading" className="mt-10 rounded-2xl border border-border bg-card/80 p-5 text-sm leading-relaxed text-muted-foreground shadow-sm sm:p-6">
       <JsonLd data={structuredData(page)} />
-      <h1 id="page-guide-heading" className="font-serif text-xl font-semibold text-foreground sm:text-2xl">{page.h1}</h1>
-      {page.intro.map((p) => <p key={p} className="mt-3 max-w-4xl">{p}</p>)}
-      {page.howTo && (
-        <>
-          <h2 className="mt-5 text-base font-semibold text-foreground">How to use it</h2>
-          <ol className="mt-2 max-w-4xl list-decimal space-y-1 pl-5">{page.howTo.map((s) => <li key={s}>{s}</li>)}</ol>
-        </>
-      )}
-      <h2 className="mt-5 text-base font-semibold text-foreground">Frequently asked questions</h2>
-      <dl className="mt-2 max-w-4xl space-y-3">
-        {page.faqs.map((f) => <div key={f.q}><dt className="font-medium text-foreground">{f.q}</dt><dd className="mt-0.5">{f.a}</dd></div>)}
-      </dl>
-      <p className="mt-4">New here? See the <Link href="/help" className="font-medium text-[#B44E2F] hover:underline">Help &amp; tutorials</Link> for step-by-step guides.</p>
-      <nav aria-label="More astrology tools" className="mt-5 border-t border-border pt-4">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.14em]">More free tools</h2>
+      <h1 id="page-guide-heading" className="sr-only">{page.h1}</h1>
+      <nav aria-label="More astrology tools">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.14em]">Free tools</h2>
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">{related.map((p) => <li key={p.path}><Link href={p.path} className="hover:text-foreground hover:underline">{p.h1}</Link></li>)}</ul>
       </nav>
+      <p className="mt-4 border-t border-border pt-3"><Link href="/help" className="font-medium text-[#B44E2F] hover:underline">Help &amp; FAQ</Link> — step-by-step guides and common questions.</p>
     </section>
   );
 }

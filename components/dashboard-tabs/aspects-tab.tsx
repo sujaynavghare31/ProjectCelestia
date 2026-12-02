@@ -8,6 +8,8 @@ import { calculateAspects, type AspectBody, type AspectHit } from "@/src/lib/asp
 import { POINT_CATALOG, type PointCatalogItem } from "@/src/lib/points/catalog";
 import { fetchPointPositions, useAvailablePointKeys } from "@/src/lib/points/client";
 import { findPatterns, PATTERN_INFO } from "@/src/lib/aspects/patterns";
+import { ElementModalityGrid } from "@/components/dashboard-tabs/element-grid";
+
 
 const DEFAULT_PLANETS = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"];
 const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
@@ -147,7 +149,7 @@ export default function AspectsTab({
   language,
   useSignIcons,
 }: {
-  data: { planets: PlanetPosition[]; ascendant: PlanetPosition; mc?: PlanetPosition; ayanamsa?: { degrees: number }; input?: { date: string; time: string; lat: number; lng: number; timezone: string } } | null;
+  data: { planets: PlanetPosition[]; ascendant: PlanetPosition; mc?: PlanetPosition; ayanamsa?: { degrees: number }; input?: { date: string; time: string; lat: number; lng: number; timezone: string; zodiacMode?: "sidereal" | "tropical" } } | null;
   language: CelestialLanguage;
   useSignIcons: boolean;
 }) {
@@ -261,6 +263,7 @@ export default function AspectsTab({
 
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      <ElementModalityGrid bodies={bodies.filter((b) => !POINT_CATALOG.some((p) => p.key === b.id))} tropicalShift={data.ayanamsa?.degrees ?? 0} chartSidereal={data.input?.zodiacMode !== "tropical"} />
       <section className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm" aria-labelledby="vedic-drishti-heading">
         <h3 id="vedic-drishti-heading" className="mb-3 text-sm font-semibold">Graha Drishti (Vedic)</h3>
         <VedicDrishti planets={data.planets} ascendant={data.ascendant} mc={data.mc} language={language} />

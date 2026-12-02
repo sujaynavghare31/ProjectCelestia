@@ -4,10 +4,12 @@ import { useEffect, useMemo, useState, type ComponentType } from "react";
 import type { CarterZodiac, CelestialLanguage, ChartStyle, EphemerisResponse, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
 import { calculateCarterCusps, getCarterPlacementCusps } from "@/lib/astrology/carter-chart";
 import { getBhavaCusps } from "@/src/lib/chart/cusps";
-import { dashaAt, vimshottari } from "@/src/lib/kp/dasha";
+import { VIMSHOTTARI_LEVEL_NAMES, dashaPath, subPeriods, vimshottari, type DashaPeriod } from "@/src/lib/kp/dasha";
 import { localDateTimeToUtc } from "@/lib/astrology/timezone";
 import { fetchEphemeris } from "@/lib/astrology/ephemeris-client";
-import { midpointTree, TREE_ASPECTS, type TreeAspect } from "@/src/lib/midpoints/tree";
+import { TREE_ASPECTS, type TreeAspect } from "@/src/lib/midpoints/tree";
+import { planetMidpoints } from "@/src/lib/midpoints/planetMidpoints";
+import { ElementModalityGrid } from "@/components/dashboard-tabs/element-grid";
 import { nakshatraName, planetName, signName } from "@/lib/astrology/localization";
 import EssentialDignitiesCard from "@/components/dashboard-tabs/essential-dignities-card";
 import CrossAspectGrid from "@/components/returns/CrossAspectGrid";
@@ -35,7 +37,7 @@ type ChartRendererProps = {
   preferences?: ViewPreferences;
 };
 
-type WidgetKey = "charts" | "dasha" | "midpoints" | "planets" | "dignities" | "solar" | "returns" | "aspects" | "jaimini" | "ashtakavarga" | "strength" | "nadi";
+type WidgetKey = "charts" | "dasha" | "midpoints" | "elements" | "planets" | "dignities" | "solar" | "returns" | "aspects" | "jaimini" | "ashtakavarga" | "strength" | "nadi";
 type ReturnKey = "tithi" | "tajik" | "solar";
 type StrengthKey = "shadbala" | "vimshopaka" | "bhavabala" | "yogas" | "upagrahas";
 type ChartKind = "north" | "south" | "bhava" | "placidus";
@@ -46,10 +48,11 @@ type Settings = {
   bhavaSystem: BhavaSystem;
   showD9: boolean;
   midpointCusps: boolean;
-  midpointPoints: boolean;
   midpointAspects: TreeAspect[];
-  midpointOrb: number;
-  midpointFocus: string[];
+  /** Orb for planet/cusp midpoints (default 1°). */
+  mpOrb: number;
+  midpointAll: boolean;
+  dashaDepth: number;
   planetColumns: Array<"degree" | "declination" | "nakshatra" | "house" | "speed">;
   returns: ReturnKey[];
   strength: StrengthKey[];
@@ -58,7 +61,8 @@ type Settings = {
 const WIDGETS: Array<{ key: WidgetKey; label: string }> = [
   { key: "charts", label: "Chart" },
   { key: "dasha", label: "Dasha" },
-  { key: "midpoints", label: "Midpoints (tree)" },
+  { key: "midpoints", label: "Midpoints (planets & cusps)" },
+  { key: "elements", label: "Triplicity & quadruplicity" },
   { key: "planets", label: "Planet info" },
   { key: "dignities", label: "Essential dignities" },
   { key: "returns", label: "Returns" },
@@ -76,17 +80,17 @@ const CHART_KINDS: Array<{ key: ChartKind; label: string }> = [
 const BHAVA_SYSTEMS: Array<{ key: BhavaSystem; label: string }> = [
   { key: "placidus", label: "Placidus" }, { key: "carter", label: "Carter (poli-equatorial)" }, { key: "equal", label: "Equal" }, { key: "sripati", label: "Sripati" },
 ];
-const FOCUS_BODIES = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto", "Rahu", "ASC", "MC"];
+const MIDPOINT_PLANETS = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto", "Rahu", "Ketu"];
 const DEFAULTS: Settings = {
   widgets: ["charts", "dasha", "planets", "dignities"],
   charts: ["north", "south"],
   bhavaSystem: "placidus",
   showD9: false,
   midpointCusps: true,
-  midpointPoints: true,
   midpointAspects: ["conjunction", "opposition", "square"],
-  midpointOrb: 1.5,
-  midpointFocus: ["Sun", "Moon", "ASC", "MC"],
+  mpOrb: 1,
+  midpointAll: false,
+  dashaDepth: 4,
   planetColumns: ["degree", "declination", "nakshatra", "house"],
   returns: ["tajik"],
   strength: ["shadbala"],
@@ -99,6 +103,7 @@ function dms(value: number) {
   return `${value < 0 ? "−" : ""}${Math.floor(total / 3600)}°${String(Math.floor((total % 3600) / 60)).padStart(2, "0")}′${String(total % 60).padStart(2, "0")}″`;
 }
 const fmtDate = (date: Date, timezone: string) => new Intl.DateTimeFormat("en-GB", { timeZone: timezone, day: "2-digit", month: "short", year: "numeric" }).format(date);
+const fmtDateTime = (date: Date, timezone: string) => new Intl.DateTimeFormat("en-GB", { timeZone: timezone, day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
 
 function toggle<T>(list: T[], value: T) {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
@@ -237,18 +242,36 @@ export default function MyDashboard({ data, Chart, language, preferences, carter
     if (!data || !moon) return null;
     const time = data.input.time.length === 5 ? `${data.input.time}:00` : data.input.time;
     const birthMs = localDateTimeToUtc(data.input.date, time, data.input.timezone).getTime();
-    return { current: dashaAt(moon.longitude, birthMs, new Date()), mahas: vimshottari(moon.longitude, birthMs, 1).periods };
+    return { current: dashaPath(moon.longitude, birthMs, new Date(), 6), mahas: vimshottari(moon.longitude, birthMs, 1).periods };
   }, [data]);
+  const dashaRows: DashaPeriod[] = useMemo(() => {
+    if (!dasha) return [];
+    const depth = Math.min(Math.max(1, settings.dashaDepth), 6);
+    if (depth === 1) return dasha.mahas;
+    const parent = dasha.current[depth - 2];
+    return parent ? subPeriods(parent) : [];
+  }, [dasha, settings.dashaDepth]);
 
-  const treeBodies = useMemo(() => data ? [
-    ...data.planets.filter((planet) => FOCUS_BODIES.includes(planet.name)).map((planet) => ({ name: planet.name, longitude: planet.longitude })),
-    { name: "ASC", longitude: data.ascendant.longitude },
-    { name: "MC", longitude: data.mc.longitude },
-    // Asteroids and sensitive points (Chiron, Lilith, Fortune, Gulika, Mandi …)
-    ...(settings.midpointPoints ? [...data.planets.filter((planet) => !FOCUS_BODIES.includes(planet.name) && planet.name !== "Ketu"), ...data.points].map((planet) => ({ name: planet.name, longitude: planet.longitude })) : []),
-    // House cusps C1 … C12 (C1 = ASC and C10 = MC in Placidus are left out to avoid duplicates)
-    ...(settings.midpointCusps ? data.houseCusps.filter((cusp) => cusp.house !== 1 && cusp.house !== 10).map((cusp) => ({ name: `C${cusp.house}`, longitude: cusp.longitude })) : []),
-  ] : [], [data, settings.midpointPoints, settings.midpointCusps]);
+  const midpointBodies = useMemo(() => {
+    if (!data) return [];
+    const planets = MIDPOINT_PLANETS.flatMap((name) => {
+      const p = data.planets.find((x) => x.name === name);
+      if (p) return [{ name, longitude: p.longitude }];
+      const rahu = data.planets.find((x) => x.name === "Rahu");
+      return name === "Ketu" && rahu ? [{ name, longitude: (rahu.longitude + 180) % 360 }] : [];
+    });
+    return [
+      ...planets,
+      { name: "ASC", longitude: data.ascendant.longitude },
+      { name: "MC", longitude: data.mc.longitude },
+      // House cusps C2 … C12 (C1 = ASC and C10 = MC are already included)
+      ...(settings.midpointCusps ? data.houseCusps.filter((cusp) => cusp.house !== 1 && cusp.house !== 10).map((cusp) => ({ name: `C${cusp.house}`, longitude: cusp.longitude })) : []),
+    ];
+  }, [data, settings.midpointCusps]);
+  const midpointRows = useMemo(() => {
+    const rows = planetMidpoints(midpointBodies, settings.midpointAspects, settings.mpOrb > 0 ? settings.mpOrb : 1);
+    return settings.midpointAll ? rows : rows.filter((r) => r.contacts.length > 0).sort((a, b) => a.contacts[0].orb - b.contacts[0].orb);
+  }, [midpointBodies, settings.midpointAspects, settings.mpOrb, settings.midpointAll]);
 
   if (!data) return <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Calculate a chart to see your dashboard.</p>;
   const has = (key: WidgetKey) => settings.widgets.includes(key);
@@ -274,15 +297,13 @@ export default function MyDashboard({ data, Chart, language, preferences, carter
               </label>
               <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={settings.showD9} onChange={() => update({ showD9: !settings.showD9 })} />Also show D9 (South if South is ticked, otherwise North)</label>
             </fieldset>
-            <fieldset className="rounded-lg border border-border p-3"><legend className="px-1 font-semibold">Midpoints</legend>
+            <fieldset className="rounded-lg border border-border p-3"><legend className="px-1 font-semibold">Midpoints (planets incl. Rahu/Ketu, ASC, MC, cusps)</legend>
               <div className="flex flex-wrap gap-1">{TREE_ASPECTS.map((aspect) => <Chip key={aspect.key} active={settings.midpointAspects.includes(aspect.key)} onClick={() => update({ midpointAspects: toggle(settings.midpointAspects, aspect.key) })}>{aspect.symbol} {aspect.label}</Chip>)}</div>
-              <div className="mt-2 flex flex-wrap gap-1">{FOCUS_BODIES.map((name) => <Chip key={name} active={settings.midpointFocus.includes(name)} onClick={() => update({ midpointFocus: toggle(settings.midpointFocus, name) })}>{name}</Chip>)}</div>
-              <div className="mt-2 flex flex-wrap gap-1">{treeBodies.filter((body) => !FOCUS_BODIES.includes(body.name)).map(({ name }) => <Chip key={name} active={settings.midpointFocus.includes(name)} onClick={() => update({ midpointFocus: toggle(settings.midpointFocus, name) })}>{name}</Chip>)}</div>
               <div className="mt-2 flex flex-wrap gap-3">
                 <label className="flex items-center gap-1.5"><input type="checkbox" checked={settings.midpointCusps} onChange={() => update({ midpointCusps: !settings.midpointCusps })} />Include house cusps</label>
-                <label className="flex items-center gap-1.5"><input type="checkbox" checked={settings.midpointPoints} onChange={() => update({ midpointPoints: !settings.midpointPoints })} />Include asteroids &amp; points</label>
+                <label className="flex items-center gap-1.5"><input type="checkbox" checked={settings.midpointAll} onChange={() => update({ midpointAll: !settings.midpointAll })} />Show all midpoints (not only occupied)</label>
               </div>
-              <label className="mt-2 flex items-center gap-2">Orb <input type="number" min={0.25} max={5} step={0.25} value={settings.midpointOrb} onChange={(event) => update({ midpointOrb: Number(event.target.value) || 1.5 })} className="h-7 w-16 rounded border border-input bg-card px-1" />°</label>
+              <label className="mt-2 flex items-center gap-2">Orb <input type="number" min={0.1} max={5} step={0.1} value={settings.mpOrb} onChange={(event) => update({ mpOrb: Number(event.target.value) || 1 })} className="h-7 w-16 rounded border border-input bg-card px-1" />°</label>
             </fieldset>
             <fieldset className="rounded-lg border border-border p-3"><legend className="px-1 font-semibold">Planet info columns</legend>
               <div className="flex flex-wrap gap-3">{(["degree", "declination", "nakshatra", "house", "speed"] as const).map((column) => <label key={column} className="flex items-center gap-1.5 capitalize"><input type="checkbox" checked={settings.planetColumns.includes(column)} onChange={() => update({ planetColumns: toggle(settings.planetColumns, column) })} />{column}</label>)}</div>
@@ -323,23 +344,26 @@ export default function MyDashboard({ data, Chart, language, preferences, carter
 
       <div className="grid gap-4 lg:grid-cols-2">
         {has("dasha") && dasha && (
-          <Card title="Vimshottari dasha">
-            <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-              {["Maha", "Antar", "Pratyantar", "Sookshma"].map((label, index) => {
+          <Card title="Vimshottari dasha" right={<label className="flex items-center gap-1.5 text-xs text-muted-foreground">Down to
+            <select aria-label="Vimshottari depth" value={settings.dashaDepth} onChange={(event) => update({ dashaDepth: Number(event.target.value) })} className="h-7 rounded border border-input bg-card px-1 text-foreground">
+              {VIMSHOTTARI_LEVEL_NAMES.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
+            </select></label>}>
+            <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+              {VIMSHOTTARI_LEVEL_NAMES.slice(0, Math.max(1, settings.dashaDepth)).map((label, index) => {
                 const period = dasha.current[index];
                 const progress = period ? Math.min(100, Math.max(0, ((now - period.start.getTime()) / (period.end.getTime() - period.start.getTime())) * 100)) : 0;
                 return (
                   <div key={label} className="rounded-lg bg-muted/40 p-2">
                     <p className="text-muted-foreground">{label}</p>
                     <p className="font-semibold">{period ? planetName(period.lords[index], language) : "—"}</p>
-                    {period && <><p className="text-[10px] text-muted-foreground">until {fmtDate(period.end, tz)}</p><div className="mt-1 h-1.5 rounded bg-border"><div className="h-1.5 rounded bg-primary" style={{ width: `${progress}%` }} /></div></>}
+                    {period && <><p className="text-[10px] text-muted-foreground">until {index >= 4 ? fmtDateTime(period.end, tz) : fmtDate(period.end, tz)}</p><div className="mt-1 h-1.5 rounded bg-border"><div className="h-1.5 rounded bg-primary" style={{ width: `${progress}%` }} /></div></>}
                   </div>
                 );
               })}
             </div>
             <table className="mt-3 w-full text-left text-xs">
-              <thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-1">Mahadasha</th><th>From</th><th>To</th></tr></thead>
-              <tbody className="divide-y divide-border">{dasha.mahas.map((period) => { const current = period.start.getTime() <= now && now < period.end.getTime(); return <tr key={period.start.toISOString()} className={current ? "bg-accent/50 font-semibold" : ""}><td className="py-1">{planetName(period.lords[0], language)}</td><td>{fmtDate(period.start, tz)}</td><td>{fmtDate(period.end, tz)}</td></tr>; })}</tbody>
+              <thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-1">{VIMSHOTTARI_LEVEL_NAMES[Math.max(1, settings.dashaDepth) - 1]}{settings.dashaDepth > 1 ? ` (in current ${VIMSHOTTARI_LEVEL_NAMES[settings.dashaDepth - 2]})` : ""}</th><th>From</th><th>To</th></tr></thead>
+              <tbody className="divide-y divide-border">{dashaRows.map((period) => { const current = period.start.getTime() <= now && now < period.end.getTime(); const f = settings.dashaDepth >= 5 ? fmtDateTime : fmtDate; return <tr key={period.start.toISOString()} className={current ? "bg-accent/50 font-semibold" : ""}><td className="py-1">{period.lords.map((l) => planetName(l, language)).join(" › ")}</td><td>{f(period.start, tz)}</td><td>{f(period.end, tz)}</td></tr>; })}</tbody>
             </table>
           </Card>
         )}
@@ -369,24 +393,24 @@ export default function MyDashboard({ data, Chart, language, preferences, carter
       </div>
 
       {has("midpoints") && (
-        <Card title="Midpoint trees" right={<span className="text-xs text-muted-foreground">orb {settings.midpointOrb}° · {settings.midpointAspects.map((key) => TREE_ASPECTS.find((item) => item.key === key)?.symbol).join(" ")}</span>}>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {settings.midpointFocus.map((name) => {
-              const focus = treeBodies.find((body) => body.name === name);
-              if (!focus) return null;
-              const leaves = midpointTree(focus, treeBodies, settings.midpointAspects, settings.midpointOrb);
-              return (
-                <div key={name} className="rounded-lg border border-border p-3 text-xs">
-                  <p className="font-semibold">{name} <span className="font-normal text-muted-foreground">{SIGNS[Math.floor(focus.longitude / 30)]} {dms(focus.longitude % 30)}</span></p>
-                  <ul className="mt-1.5 border-l-2 border-primary/40 pl-3">
-                    {leaves.length ? leaves.map((leaf) => <li key={leaf.pair.join("/")} className="py-0.5">{leaf.symbol} {leaf.pair[0]}/{leaf.pair[1]} <span className="text-muted-foreground">{leaf.orb.toFixed(2)}°</span></li>) : <li className="text-muted-foreground">No midpoint within orb</li>}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
+        <Card title="Midpoints · planets & cusps" right={<span className="text-xs text-muted-foreground">orb {settings.mpOrb}° · {settings.midpointAspects.map((key) => TREE_ASPECTS.find((item) => item.key === key)?.symbol).join(" ")}</span>}>
+          {midpointRows.length === 0 ? <p className="text-xs text-muted-foreground">No planet or cusp falls on a midpoint within {settings.mpOrb}°.</p> : (
+            <div className="max-h-[480px] overflow-auto">
+              <table className="w-full min-w-[420px] text-left text-xs">
+                <thead className="sticky top-0 bg-card text-[10px] uppercase text-muted-foreground"><tr><th className="py-1">Midpoint</th><th>Position</th><th>Planets / cusps on it</th></tr></thead>
+                <tbody className="divide-y divide-border">{midpointRows.map((row) => (
+                  <tr key={row.pair.join("/")}>
+                    <td className="py-1 font-medium">{row.pair[0]}/{row.pair[1]}</td>
+                    <td className="font-mono">{SIGNS[Math.floor(row.midpoint / 30)].slice(0, 3)} {dms(row.midpoint % 30)}</td>
+                    <td>{row.contacts.length ? row.contacts.map((c) => `${c.symbol} ${c.name} (${c.orb.toFixed(2)}°)`).join(", ") : <span className="text-muted-foreground">—</span>}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
         </Card>
       )}
+      {has("elements") && <ElementModalityGrid bodies={[...data.planets.filter((p) => ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"].includes(p.name)).map((p) => ({ name: p.name, longitude: p.longitude })), ...(data.planets.find((p) => p.name === "Rahu") ? [{ name: "True Node", longitude: data.planets.find((p) => p.name === "Rahu")!.longitude }] : []), { name: "ASC", longitude: data.ascendant.longitude }, { name: "MC", longitude: data.mc.longitude }]} tropicalShift={data.ayanamsa.degrees} chartSidereal={data.input.zodiacMode !== "tropical"} />}
 
       {has("dignities") && <EssentialDignitiesCard data={data} />}
       {has("returns") && settings.returns.map((key) => (

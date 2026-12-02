@@ -5,6 +5,8 @@ const NEXT_DEPTH: Partial<Record<DashaPeriodNode["name"], DashaPeriodNode["name"
   "Maha Dasha": "Antar Dasha",
   "Antar Dasha": "Pratyantar Dasha",
   "Pratyantar Dasha": "Sookshma Dasha",
+  "Sookshma Dasha": "Prana Dasha",
+  "Prana Dasha": "Deha Dasha",
 };
 
 const SEQUENCES = {

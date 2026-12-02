@@ -6,7 +6,7 @@ import { createDashaSubperiods } from "@/lib/astrology/timing/period-expansion";
 import { DASHA_LORDS } from "@/lib/astrology/timing/sequences";
 
 const TRACKS: Record<DashaSystem, string[]> = {
-  vimshottari: ["Maha", "Antar", "Pratyantar", "Sookshma"],
+  vimshottari: ["Maha", "Antar", "Pratyantar", "Sookshma", "Prana", "Deha"],
   ashtottari: ["Maha", "Antar", "Pratyantar"],
   yogini: ["Maha", "Antar", "Pratyantar"],
   chara: ["Maha", "Antar"],

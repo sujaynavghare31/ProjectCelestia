@@ -20,6 +20,7 @@ export type ChartRendererProps = {
   houseCusps?: EphemerisResponse["houseCusps"];
   language?: CelestialLanguage;
   showTransitLabels?: boolean;
+  overlayTag?: string;
   preferences?: ViewPreferences;
 };
 

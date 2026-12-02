@@ -531,8 +531,10 @@ export default function KpTab({ profile, language, viewPreferences, ChartRendere
   const [questionKey, setQuestionKey] = useState<HoraryQuestionKey | "">("");
   const [questionGroup, setQuestionGroup] = useState("");
   const [question, setQuestion] = useState("");
-  const [momentDate, setMomentDate] = useState(profile.date);
-  const [momentTime, setMomentTime] = useState(profile.time);
+  const [momentDate, setMomentDate] = useState(() => localNow(profile.timezone).date);
+  const [momentTime, setMomentTime] = useState(() => localNow(profile.timezone).time);
+  const [customMoment, setCustomMoment] = useState(false);
+  const useNowMoment = () => { const now = localNow(profile.timezone); setMomentDate(now.date); setMomentTime(now.time); setCustomMoment(false); };
   const [show249, setShow249] = useState(false);
   const [kp249, setKp249] = useState<Array<{ number: number; startText: string; endText: string; signLord: string; starLord: string; subLord: string }> | null>(null);
 
@@ -932,8 +934,13 @@ export default function KpTab({ profile, language, viewPreferences, ChartRendere
             <input value={question} onChange={(event) => handleQuestionChange(event.target.value)} placeholder="Will I win the case?" className="mt-1 h-10 w-full rounded-lg border border-stone-200 bg-[#FDFBF7] px-3 text-sm outline-none focus:border-[#C05A3A]" />
           </label>
           <div className="flex items-end"><button type="button" onMouseEnter={() => void open249()} onClick={() => void open249()} className="h-10 w-full rounded-lg border border-[#C05A3A]/30 text-xs font-semibold text-[#C05A3A]">Open KP 249 table</button></div>
-          <label className="text-xs font-semibold text-stone-700">Judgment date<input type="date" value={momentDate} onChange={(event) => setMomentDate(event.target.value)} className="mt-1 h-10 rounded-lg border border-stone-200 bg-[#FDFBF7] px-3 text-sm" /></label>
-          <label className="text-xs font-semibold text-stone-700">Judgment time<input type="time" step={1} value={momentTime} onChange={(event) => setMomentTime(event.target.value)} className="mt-1 h-10 rounded-lg border border-stone-200 bg-[#FDFBF7] px-3 text-sm" /></label>
+          <label className="text-xs font-semibold text-stone-700">Judgment date<input id="kp-horary-date" type="date" value={momentDate} onChange={(event) => { setMomentDate(event.target.value); setCustomMoment(true); }} className="mt-1 h-10 rounded-lg border border-stone-200 bg-[#FDFBF7] px-3 text-sm" /></label>
+          <label className="text-xs font-semibold text-stone-700">Judgment time<input type="time" step={1} value={momentTime} onChange={(event) => { setMomentTime(event.target.value); setCustomMoment(true); }} className="mt-1 h-10 rounded-lg border border-stone-200 bg-[#FDFBF7] px-3 text-sm" /></label>
+          <div className="flex items-end gap-2">
+            <span className={`mb-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${customMoment ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>{customMoment ? "Custom" : "Current time"}</span>
+            <button type="button" onClick={useNowMoment} className="h-10 rounded-lg border border-[#C05A3A]/30 px-3 text-xs font-semibold text-[#C05A3A]">Use now</button>
+            <button type="button" onClick={() => { setCustomMoment(true); document.getElementById("kp-horary-date")?.focus(); }} className="h-10 rounded-lg border border-stone-200 px-3 text-xs font-semibold text-stone-700">Custom</button>
+          </div>
         </div>
       )}
 

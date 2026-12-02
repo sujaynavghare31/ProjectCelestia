@@ -28,6 +28,9 @@ An interactive Vedic + modern astrology portal: Kundali, KP, Jaimini, dashas, Ta
 - **Returns:** solar return, Tajik (Varshaphal) with balas, sahams and annual dashas, Tithi Pravesh.
 - **Panchang & Muhurat:** daily panchang plus a muhurat finder (26 activities, Indian rules or electional rules).
 - **Jamakkol:** degrees in every box, MC, all six upagrahas, its own Mean/True node switch and an optional D9 chart (South and/or North Indian style), Vedic exaltation marks.
+- **Vedic Horary (Prashna)** (Kundali tab after Vargas, `/vedic-horary`): Lagna from a number 1–108 or rising Lagna, prashna factors and verdict, Vimshottari from the question Moon over 1–3 years, bhava cusps chart.
+- **Prediction → Longevity:** Jaimini category plus a Hyleg check (Dirgha ayu when Sun/Moon is hyleg with supports). **Prediction → Nadi:** C.S. Patel navamsa eventful-years timeline (on demand).
+- **Progression (Solar Arc)** (Kundali tab): 1° per year directions for D1 and selected vargas (D30 normal and cyclic), with directed-to-natal contacts. **Drishti & Aspects** starts with a triplicity / quadruplicity grid. **Prediction → Quadrant–Hemisphere** gives a hemisphere and quadrant judgement.
 - **More:** Numerology (with asset alignment), Match making.
 - **Help & FAQ** (`/help`): step-by-step tutorials for every module and common questions.
 
