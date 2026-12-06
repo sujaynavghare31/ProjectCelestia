@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, RefreshCw, Sparkles } from "lucide-react";
 import EphemerisLoader from "@/components/dashboard-tabs/ephemeris-loader";
 import { fetchEphemeris as requestEphemeris } from "@/lib/astrology/ephemeris-client";
+import { useVisibilityInterval } from "@/lib/hooks/use-visibility-interval";
 import type { BirthProfile } from "@/lib/kundali-store";
 import type { CelestialLanguage, EphemerisResponse, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
 import type { ChartStyle } from "@/lib/kundali-types";
@@ -813,26 +814,13 @@ export default function KpTab({ profile, language, viewPreferences, ChartRendere
     };
   }, [mode, horaryChart, horaryModel, questionKey, momentDate, momentTime, profile]);
 
-  useEffect(() => {
-    if (!active || !liveMode || mode !== "natal" || !data) return;
-
-    let timer: number | null = null;
-    const syncTimer = () => {
-      if (document.visibilityState === "visible") {
-        if (timer === null) timer = window.setInterval(() => void refreshCurrent(), 60_000);
-      } else if (timer !== null) {
-        window.clearInterval(timer);
-        timer = null;
-      }
-    };
-
-    syncTimer();
-    document.addEventListener("visibilitychange", syncTimer);
-    return () => {
-      document.removeEventListener("visibilitychange", syncTimer);
-      if (timer !== null) window.clearInterval(timer);
-    };
-  }, [active, liveMode, mode, data, refreshCurrent]);
+  useVisibilityInterval(
+    () => {
+      void refreshCurrent();
+    },
+    60_000,
+    active && liveMode && mode === "natal" && data !== null,
+  );
 
   const activeChart = mode === "horary" ? horaryChart : chart;
   const activeModel = mode === "horary" ? horaryModel : chartModel;

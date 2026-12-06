@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { calculateOuterJamaGrahas, FIXED_OUTER_SIGN_INDEXES, jamakkol, outerRingSignIndex, outerRingSignIndexes, PLANET_COLORS } from "./jamakkol";
+import { calculateOuterJamaGrahas, FIXED_OUTER_SIGN_INDEXES, jamakkol, outerRingSignIndex, outerRingSignIndexes, OUTER_SLOTS, PLANET_COLORS } from "./jamakkol";
 import { renderJamakkolChart } from "./chartSvg";
 
 describe("Jamakkol outer grahas", () => {
+  it("points right-edge arrows upward after the SVG's clockwise 90-degree rotation", () => {
+    expect(OUTER_SLOTS[3].arrow).toBe("←");
+    expect(OUTER_SLOTS[5].arrow).toBe("←");
+  });
+
   it("keeps all fixed signs empty on the outer ring", () => {
     for (let signIndex = 0; signIndex < 12; signIndex++) {
       const displaySignIndex = outerRingSignIndex(signIndex);
@@ -43,8 +48,8 @@ describe("Jamakkol outer grahas", () => {
     for (const label of [
       "← J.MO 35° 23′",
       "← J.SA 80° 23′",
-      "J.VE 125° 23′ →",
-      "J.ME 170° 23′ (Ex) →",
+      "J.VE 125° 23′ ←",
+      "J.ME 170° 23′ (Ex) ←",
       "J.JU 215° 23′ →",
       "J.MA 260° 23′ →",
       "← J.SU 305° 23′",
@@ -100,8 +105,8 @@ describe("Jamakkol outer grahas", () => {
     for (const label of [
       "← J.SN 16° 11′",
       "← J.MO 61° 11′",
-      "J.SA 106° 11′ →",
-      "J.VE 151° 11′ →",
+      "J.SA 106° 11′ ←",
+      "J.VE 151° 11′ ←",
       "J.ME 196° 11′ →",
       "J.JU 241° 11′ →",
       "← J.MA 286° 11′",
@@ -157,8 +162,8 @@ describe("Jamakkol outer grahas", () => {
     for (const label of [
       "← J.SN 4° 17′",
       "← J.MO 49° 17′",
-      "J.SA 94° 17′ →",
-      "J.VE 139° 17′ →",
+      "J.SA 94° 17′ ←",
+      "J.VE 139° 17′ ←",
       "J.ME 184° 17′ →",
       "J.JU 229° 17′ →",
       "← J.MA 274° 17′",

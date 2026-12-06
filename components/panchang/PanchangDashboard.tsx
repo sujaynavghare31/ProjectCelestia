@@ -20,6 +20,7 @@ import { isWithinPanchangTimeline } from "@/lib/astrology/panchang/timeline-util
 import { PanchangTimeline } from "./PanchangTimeline";
 import { PanchangInsights } from "./PanchangInsights";
 import EphemerisLoader from "@/components/dashboard-tabs/ephemeris-loader";
+import { useVisibilityInterval } from "@/lib/hooks/use-visibility-interval";
 
 interface PanchangLocation {
   label: string;
@@ -130,12 +131,7 @@ function TimingTable({
 
 function ActivePanchangSummary({ data }: { data: PanchangDay }) {
   const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    const update = () => setNow(new Date());
-    update();
-    const interval = window.setInterval(update, 60_000);
-    return () => window.clearInterval(interval);
-  }, []);
+  useVisibilityInterval(() => setNow(new Date()), 60_000);
 
   const start = Date.parse(data.timeline.start);
   const nowTime = now?.getTime() ?? 0;

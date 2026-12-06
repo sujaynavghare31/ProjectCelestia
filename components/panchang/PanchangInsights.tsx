@@ -1,9 +1,10 @@
 "use client";
 
-import { memo, useEffect, useState } from "react";
+import { memo, useState } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import type { PanchangDay, PanchangHoraSlot, PanchangQuality, PanchangSlot } from "@/lib/astrology/panchang/PanchangEngine";
 import { isWithinPanchangTimeline } from "@/lib/astrology/panchang/timeline-utils";
+import { useVisibilityInterval } from "@/lib/hooks/use-visibility-interval";
 
 const qualityStyles: Record<PanchangQuality, string> = {
   auspicious: "bg-emerald-50 text-emerald-900 dark:bg-emerald-900/25 dark:text-emerald-100",
@@ -108,12 +109,7 @@ function HoraGroup({
 function PanchangInsightsView({ data }: { data: PanchangDay }) {
   const [now, setNow] = useState<Date | null>(null);
   const nakshatraHeaders = data.tarabalam.grid[0]?.janmaNakshatras ?? [];
-  useEffect(() => {
-    const update = () => setNow(new Date());
-    update();
-    const interval = window.setInterval(update, 30_000);
-    return () => window.clearInterval(interval);
-  }, []);
+  useVisibilityInterval(() => setNow(new Date()), 30_000);
   const activeTime = now && isWithinPanchangTimeline(now.getTime(), data.timeline.start, data.timeline.end)
     ? now.getTime()
     : null;

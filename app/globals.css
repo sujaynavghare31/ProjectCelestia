@@ -86,7 +86,7 @@
     --chart-line: hsl(var(--chart-grid));
     --chart-muted: hsl(var(--muted-foreground));
     --chart-body: hsl(var(--foreground));
-    --chart-transit: hsl(var(--champagne-gold));
+    --chart-transit: #6E3513;
     --gold: hsl(var(--champagne-gold));
     --cyan: hsl(var(--champagne-gold));
     --body-glow: rgb(53 102 172 / 0.14);
@@ -128,7 +128,7 @@
     --chart-line: hsl(var(--chart-grid));
     --chart-muted: hsl(var(--muted-foreground));
     --chart-body: hsl(var(--foreground));
-    --chart-transit: hsl(var(--champagne-gold));
+    --chart-transit: #E0A06E;
     --gold: hsl(var(--champagne-gold));
     --cyan: hsl(var(--champagne-gold));
     --body-glow: rgb(217 128 96 / 0.24);

@@ -57,8 +57,8 @@ const isFixed = (sign: number) => (FIXED_OUTER_SIGN_INDEXES as readonly number[]
 export const OUTER_SLOTS: Record<number, { side: "top" | "right" | "bottom" | "left"; gx: number; gy: number; rotate: number; arrow: "←" | "→"; arrowBefore: boolean }> = {
   0: { side: "top", gx: 1, gy: 0, rotate: 0, arrow: "←", arrowBefore: true },
   2: { side: "top", gx: 3, gy: 0, rotate: 0, arrow: "←", arrowBefore: true },
-  3: { side: "right", gx: 3, gy: 1, rotate: 90, arrow: "→", arrowBefore: false },
-  5: { side: "right", gx: 3, gy: 3, rotate: 90, arrow: "→", arrowBefore: false },
+  3: { side: "right", gx: 3, gy: 1, rotate: 90, arrow: "←", arrowBefore: false },
+  5: { side: "right", gx: 3, gy: 3, rotate: 90, arrow: "←", arrowBefore: false },
   6: { side: "bottom", gx: 2, gy: 3, rotate: 0, arrow: "→", arrowBefore: false },
   8: { side: "bottom", gx: 0, gy: 3, rotate: 0, arrow: "→", arrowBefore: false },
   9: { side: "left", gx: 0, gy: 2, rotate: -90, arrow: "←", arrowBefore: true },

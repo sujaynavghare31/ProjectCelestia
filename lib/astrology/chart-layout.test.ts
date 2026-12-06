@@ -9,10 +9,10 @@ describe("chart house body layout", () => {
     });
   });
 
-  it("preserves every body when a house still needs overflow", () => {
+  it("keeps every body inside its house without creating an overflow group", () => {
     expect(splitHouseBodies(["Ascendant", "Sun", "Moon", "Mars", "Venus", "Jupiter"])).toEqual({
-      inline: ["Ascendant", "Sun", "Moon", "Mars", "Venus"],
-      overflow: ["Jupiter"],
+      inline: ["Ascendant", "Sun", "Moon", "Mars", "Venus", "Jupiter"],
+      overflow: [],
     });
   });
 

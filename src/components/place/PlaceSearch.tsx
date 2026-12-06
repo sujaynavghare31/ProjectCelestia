@@ -26,7 +26,7 @@ function toPlace(result: GeocodePlace, source: Place["source"]): Suggestion {
 }
 
 function inputClassName(compact: boolean) {
-  return `h-11 w-full min-w-0 rounded-lg border border-input bg-card pl-9 pr-[5.5rem] text-sm text-card-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60 ${compact ? "xl:h-9" : ""}`;
+  return `h-11 w-full min-w-0 truncate rounded-lg border border-input bg-card pl-9 pr-2 text-sm text-card-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60 ${compact ? "xl:h-9" : ""}`;
 }
 
 export default function PlaceSearch({
@@ -285,44 +285,46 @@ export default function PlaceSearch({
   return (
     <div ref={containerRef} className="relative min-w-0">
       <label htmlFor={inputId} className="mb-1.5 block text-xs font-medium text-foreground">{label}</label>
-      <div className="relative">
-        <MapPin aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          id={inputId}
-          type="text"
-          role="combobox"
-          aria-autocomplete="list"
-          aria-expanded={open && suggestions.length > 0}
-          aria-controls={open && suggestions.length > 0 ? listboxId : undefined}
-          aria-activedescendant={activeIndex >= 0 ? `${listboxId}-option-${activeIndex}` : undefined}
-          aria-describedby={statusId}
-          autoComplete="off"
-          maxLength={160}
-          value={query}
-          disabled={disabled}
-          placeholder="Search any city or town…"
-          className={inputClassName(compact)}
-          onFocus={() => {
-            editingRef.current = true;
-            setOpen(true);
-            setError("");
-          }}
-          onBlur={handleBlur}
-          onChange={(event) => {
-            const nextQuery = event.target.value;
-            editingRef.current = true;
-            setQuery(nextQuery);
-            setOpen(true);
-            setError("");
-            setNotice("");
-            setActive(-1);
-            onInvalidDraftChange?.(true);
-          }}
-          onKeyDown={handleKeyDown}
-        />
+      <div className="flex min-w-0 items-center gap-1.5">
+        <div className="relative min-w-0 flex-1">
+          <MapPin aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            id={inputId}
+            type="text"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={open && suggestions.length > 0}
+            aria-controls={open && suggestions.length > 0 ? listboxId : undefined}
+            aria-activedescendant={activeIndex >= 0 ? `${listboxId}-option-${activeIndex}` : undefined}
+            aria-describedby={statusId}
+            autoComplete="off"
+            maxLength={160}
+            value={query}
+            disabled={disabled}
+            placeholder="Search any city or town…"
+            className={inputClassName(compact)}
+            onFocus={() => {
+              editingRef.current = true;
+              setOpen(true);
+              setError("");
+            }}
+            onBlur={handleBlur}
+            onChange={(event) => {
+              const nextQuery = event.target.value;
+              editingRef.current = true;
+              setQuery(nextQuery);
+              setOpen(true);
+              setError("");
+              setNotice("");
+              setActive(-1);
+              onInvalidDraftChange?.(true);
+            }}
+            onKeyDown={handleKeyDown}
+          />
+        </div>
         {loading
-          ? <LoaderCircle aria-hidden="true" className="absolute right-[5.25rem] top-1/2 size-4 -translate-y-1/2 animate-spin text-primary" />
-          : <Search aria-hidden="true" className="absolute right-[5.25rem] top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />}
+          ? <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin text-primary" />
+          : !query && <Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
         {query && (
           <button
             type="button"
@@ -337,7 +339,7 @@ export default function PlaceSearch({
               setNotice("");
               onInvalidDraftChange?.(true);
             }}
-            className="absolute right-10 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="grid size-8 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             <X aria-hidden="true" className="size-3.5" />
           </button>
@@ -348,7 +350,7 @@ export default function PlaceSearch({
           title="Enter coordinates"
           onMouseDown={(event) => event.preventDefault()}
           onClick={openCoordinates}
-          className={`absolute right-0 top-1/2 grid h-11 w-10 -translate-y-1/2 place-items-center rounded-r-lg text-[10px] font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${compact ? "xl:h-9" : ""}`}
+          className={`grid h-11 w-10 shrink-0 place-items-center rounded-lg text-[10px] font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${compact ? "xl:h-9" : ""}`}
         >
           Coords
         </button>

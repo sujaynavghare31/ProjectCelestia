@@ -276,12 +276,18 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
   const remember = (key: string, value: string) => { try { window.localStorage.setItem(key, value); } catch { /* ignore */ } };
   const [momentMode, setMomentMode] = useState<"chart" | "now" | "custom">("chart");
   const [customMoment, setCustomMoment] = useState<{ date: string; time: string }>({ date: profile.date, time: profile.time });
+  const [appliedCustomMoment, setAppliedCustomMoment] = useState<{ date: string; time: string }>({ date: profile.date, time: profile.time });
   const nowInZone = () => {
     const parts = new Intl.DateTimeFormat("en-CA", { timeZone: profile.timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
     const read = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
     return { date: `${read("year")}-${read("month")}-${read("day")}`, time: `${read("hour")}:${read("minute")}:${read("second")}` };
   };
-  const useNow = () => { setCustomMoment(nowInZone()); setMomentMode("now"); };
+  const useNow = () => {
+    const now = nowInZone();
+    setCustomMoment(now);
+    setAppliedCustomMoment(now);
+    setMomentMode("now");
+  };
   const chartDateTime = chartMode === "birth"
     ? { date: profile.date, time: profile.time }
     : transitMode === "specific"
@@ -289,7 +295,13 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
       : data
         ? { date: data.input.date, time: data.input.time }
         : { date: profile.date, time: profile.time };
-  const jamaDateTime = momentMode === "chart" || !customMoment.date || !customMoment.time ? chartDateTime : customMoment;
+  const jamaDateTime = momentMode === "chart" ? chartDateTime : appliedCustomMoment;
+  const customMomentPending = customMoment.date !== appliedCustomMoment.date || customMoment.time !== appliedCustomMoment.time;
+  const applyCustomMoment = () => {
+    if (!customMoment.date || !customMoment.time) return;
+    setAppliedCustomMoment(customMoment);
+    setMomentMode("custom");
+  };
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -446,13 +458,14 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
         <span className="mb-1.5 font-semibold">Moment</span>
         <span className={`mb-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ${momentMode === "custom" ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" : momentMode === "now" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" : "bg-muted text-muted-foreground"}`}>{momentMode === "custom" ? "Custom date & time" : momentMode === "now" ? "Current time" : "Chart time"}</span>
         <button type="button" onClick={useNow} className="h-8 rounded-md border border-primary/40 px-3 font-semibold text-primary hover:bg-primary/10">Use now</button>
-        <button type="button" onClick={() => { if (momentMode === "chart") setCustomMoment(jamaDateTime); setMomentMode("custom"); }} className="h-8 rounded-md border border-input px-3 font-semibold">Custom</button>
-        {momentMode !== "chart" && <button type="button" onClick={() => setMomentMode("chart")} className="h-8 rounded-md border border-input px-3">Back to chart time</button>}
+        <button type="button" onClick={() => { setCustomMoment(jamaDateTime); setAppliedCustomMoment(jamaDateTime); setMomentMode("custom"); }} className="h-8 rounded-md border border-input px-3 font-semibold">Custom</button>
+        {momentMode !== "chart" && <button type="button" onClick={() => { setCustomMoment(chartDateTime); setAppliedCustomMoment(chartDateTime); setMomentMode("chart"); }} className="h-8 rounded-md border border-input px-3">Back to chart time</button>}
         <button type="button" onClick={() => setPlaceOpen((v) => !v)} className={`h-8 rounded-md border px-3 font-semibold ${customPlace ? "border-amber-400 text-amber-800 dark:text-amber-200" : "border-input"}`}>{customPlace ? `Place: ${customPlace.name}` : "Custom place"}</button>
         {customPlace && <button type="button" onClick={() => { setCustomPlace(null); setPlaceOpen(false); }} className="h-8 rounded-md border border-input px-3">Chart place</button>}
         {momentMode === "custom" && <>
-          <input aria-label="Jamakkol date" type="date" value={customMoment.date} onChange={(event) => setCustomMoment((m) => ({ ...m, date: event.target.value }))} className="h-8 rounded-md border border-input bg-card px-2" />
-          <input aria-label="Jamakkol time" type="time" step={1} value={customMoment.time.length === 5 ? `${customMoment.time}:00` : customMoment.time} onChange={(event) => setCustomMoment((m) => ({ ...m, time: event.target.value }))} className="h-8 rounded-md border border-input bg-card px-2" />
+          <input aria-label="Jamakkol date" type="date" value={customMoment.date} onChange={(event) => setCustomMoment((m) => ({ ...m, date: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); applyCustomMoment(); } }} className="h-8 rounded-md border border-input bg-card px-2" />
+          <input aria-label="Jamakkol time" type="time" step={1} value={customMoment.time.length === 5 ? `${customMoment.time}:00` : customMoment.time} onChange={(event) => setCustomMoment((m) => ({ ...m, time: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); applyCustomMoment(); } }} className="h-8 rounded-md border border-input bg-card px-2" />
+          <button type="button" onClick={applyCustomMoment} disabled={!customMomentPending || !customMoment.date || !customMoment.time} className={`h-8 rounded-md px-3 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${customMomentPending ? "bg-[#C05A3A] text-white hover:bg-[#A94B30]" : "border border-input text-muted-foreground"}`}>Apply moment</button>
         </>}
       </section>
       {placeOpen && (

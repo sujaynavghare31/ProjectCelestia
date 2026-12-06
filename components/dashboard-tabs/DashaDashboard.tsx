@@ -13,6 +13,7 @@ import { hasTimingBoundaryOverlap } from "@/lib/astrology/timing/boundaries";
 import type { DashaSeed, TimingInput } from "@/lib/astrology/timing/types";
 import { createDashaSubperiods } from "@/lib/astrology/timing/period-expansion";
 import { readSavedAstrologyConfig } from "@/lib/astrology/config-storage";
+import { useVisibilityInterval } from "@/lib/hooks/use-visibility-interval";
 import DashaControlBar, { type DashaLagnaMode } from "./DashaControlBar";
 import CascadingDashaTimeline from "./CascadingDashaTimeline";
 import DashaLagnaChart from "./DashaLagnaChart";
@@ -88,6 +89,7 @@ function formatSeed(seed: DashaSeed) {
 }
 
 export default function DashaDashboard({
+  active,
   data,
   system,
   onSystemChange,
@@ -96,6 +98,7 @@ export default function DashaDashboard({
   lagnaMode,
   onLagnaModeChange,
 }: {
+  active: boolean;
   data: EphemerisResponse | null;
   system: DashaSystem;
   onSystemChange: (value: DashaSystem) => void;
@@ -106,10 +109,7 @@ export default function DashaDashboard({
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [selectedMobilePath, setSelectedMobilePath] = useState<DashaPeriodNode[] | null>(null);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  useVisibilityInterval(() => setNow(Date.now()), 60_000, active);
   useEffect(() => {
     setSelectedMobilePath(null);
   }, [data, seed, system]);

@@ -5,6 +5,7 @@ import type { CelestialLanguage, ChartStyle, EphemerisResponse, PlanetPosition, 
 import { useUpagrahas } from "@/src/lib/jaimini/useUpagrahas";
 import { isDayChart, sahams } from "@/src/lib/returns/tajik";
 import { fetchEphemeris } from "@/lib/astrology/ephemeris-client";
+import { calculateBhriguBindu } from "@/lib/astrology/timing/bhrigu-bindu";
 import { nakshatraName, planetName, signName } from "@/lib/astrology/localization";
 
 const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
@@ -105,6 +106,7 @@ export function SphutaTab({ data, Chart, language, preferences }: { data: Epheme
     out.push({ key: "Av", name: "Avayoga sphuta", formula: "Yogi + 186°40′", longitude: norm(yogi + 186 + 2 / 3), note: "Avayogi — its nakshatra lord brings losses." });
     out.push({ key: "Ts", name: "Tithi sphuta", formula: "Moon − Sun", longitude: norm(L("Moon") - L("Sun")), note: "" });
     out.push({ key: "Rt", name: "Rahu tithi sphuta", formula: "Rahu − Sun", longitude: norm(L("Rahu") - L("Sun")), note: "" });
+    out.push({ key: "BP", name: "Bhrigu Bindu (BP)", formula: "(Rahu + Moon) / 2 (forward arc)", longitude: calculateBhriguBindu(L("Moon"), L("Rahu")), note: "Sensitive karmic midpoint between Rahu and Moon; major life events often trigger when benefics or malefics transit over it." });
     if (gulika !== undefined) {
       const tri = norm(asc + L("Moon") + gulika);
       const chatur = norm(tri + L("Sun"));
