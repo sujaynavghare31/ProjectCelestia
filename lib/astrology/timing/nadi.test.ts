@@ -83,6 +83,7 @@ describe("Nadi progression", () => {
   it("calculates Bhrigu Bindu midpoints in both zodiac wrap directions", () => {
     expect(calculateBhriguBindu(100, 20)).toBe(60);
     expect(calculateBhriguBindu(10, 300)).toBe(335);
+    expect(calculateBhriguBindu(10, 350)).toBe(0);
   });
 
   it("assembles annual BCP rows and running dasha periods without transit modules", async () => {

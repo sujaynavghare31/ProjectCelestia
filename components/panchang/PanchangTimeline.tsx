@@ -6,6 +6,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { motion, useReducedMotion } from "framer-motion";
 import type { PanchangDay, PanchangSegment } from "@/lib/astrology/panchang/PanchangEngine";
 import { isWithinPanchangTimeline } from "@/lib/astrology/panchang/timeline-utils";
+import { useVisibilityInterval } from "@/lib/hooks/use-visibility-interval";
 
 // AI WARNING: Panchang graph color coding is user-locked. Do not edit these shared desktop/mobile palettes without explicit user approval.
 // These user-approved pastels match portal_theme.docx; chart structure and the global theme remain unchanged.
@@ -234,12 +235,7 @@ function MobilePanchangTimeline({
 export function PanchangTimeline({ data }: { data: PanchangDay }) {
   const [now, setNow] = useState<Date | null>(null);
   const reduceMotion = useReducedMotion();
-  useEffect(() => {
-    const updateNow = () => setNow(new Date());
-    updateNow();
-    const interval = window.setInterval(updateNow, 30_000);
-    return () => window.clearInterval(interval);
-  }, []);
+  useVisibilityInterval(() => setNow(new Date()), 30_000);
 
   const start = Date.parse(data.timeline.start);
   const end = Date.parse(data.timeline.end);

@@ -7,12 +7,11 @@ import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, useT
 import { useOptionalAuth } from "@/lib/auth-client";
 import { POINT_CATALOG } from "@/src/lib/points/catalog";
 import { useAvailablePointKeys, usePointPositions } from "@/src/lib/points/client";
-import { OTHER_VARGA_KEYS, vargaDefinition, vargaShortLabel, vargaSignOf, type VargaKey } from "@/src/lib/vargas/engine";
+import { OTHER_VARGA_KEYS, vargaDefinition, vargaPosition, vargaShortLabel, vargaSignOf, type VargaKey } from "@/src/lib/vargas/engine";
 import {
   Activity,
   AlertCircle,
   ArrowDownUp,
-  ArrowRight,
   ChevronDown,
   Clock3,
   Compass,
@@ -436,6 +435,10 @@ function getVargaSign(position: PlanetPosition, varga: VargaKey | number) {
   return vargaSignOf(position.longitude, varga);
 }
 
+function getVargaDegree(position: PlanetPosition, varga: VargaKey | number) {
+  return vargaPosition(position.longitude, varga).degree;
+}
+
 function getSignHouse(sign: number, ascendantSign: number) {
   return normalizeSign(sign - ascendantSign) + 1;
 }
@@ -466,78 +469,8 @@ function arudhaPadaLabels(padas: ArudhaPada[], signIndex: number) {
   return padas.filter((pada) => pada.signIndex === signIndex);
 }
 
-type HouseOverflowGroup = {
-  house: number;
-  sign: number;
-  bodies: Array<PlanetPosition & { isTransit?: boolean }>;
-};
-
-function ChartOverflowFrame({
-  children,
-  overflow,
-  language,
-  usePlanetIcons,
-  onBodyEnter,
-  onBodyLeave,
-  arudhaPadas,
-}: {
-  children: React.ReactNode;
-  overflow: HouseOverflowGroup[];
-  language: CelestialLanguage;
-  usePlanetIcons: boolean;
-  onBodyEnter: (body: PlanetPosition) => void;
-  onBodyLeave: () => void;
-  arudhaPadas: ArudhaPada[];
-}) {
-  return (
-    <div className="relative flex w-full flex-col">
-      <div className="relative aspect-square w-full overflow-hidden rounded-xl">
-        {children}
-      </div>
-      {overflow.length > 0 && (
-        <div role="group" aria-label="Bodies outside crowded houses" className="shrink-0 border-t border-border/70 bg-muted/10 px-1.5 py-1.5">
-          <p className="mb-1 text-[9px] font-medium text-muted-foreground">Outside crowded houses</p>
-          <div className="grid grid-cols-3 gap-1">
-            {overflow.map(({ house, sign, bodies }) => (
-              <div key={house} className="flex min-w-0 flex-wrap items-center gap-x-1 rounded bg-background/70 px-1 py-0.5 text-[9px]">
-                <span className="shrink-0 font-semibold text-muted-foreground">H{house}</span>
-                <ArrowRight aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
-                {bodies.map((body) => {
-                  const name = planetChartDisplayName(
-                    body.name,
-                    language,
-                    usePlanetIcons,
-                    PLANET_GLYPHS[body.name] ?? body.symbol,
-                    body.name,
-                  );
-                  return (
-                    <span
-                      key={`${body.id}-${body.isTransit ? "transit" : "natal"}`}
-                      title={`${body.name} · ${formatPlanetDegree(body.degree)}`}
-                      aria-label={`${body.name} outside house ${house}`}
-                      tabIndex={0}
-                      onMouseEnter={() => onBodyEnter(body)}
-                      onMouseLeave={onBodyLeave}
-                      onFocus={() => onBodyEnter(body)}
-                      onBlur={onBodyLeave}
-                      className="shrink-0 whitespace-nowrap font-semibold text-foreground outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-primary/50"
-                    >
-                      {body.isTransit ? `${(body as { tag?: string }).tag ?? "T"} ` : ""}{name}
-                    </span>
-                  );
-                })}
-                {arudhaPadas.length > 0 && (
-                  <span className="ml-1 whitespace-nowrap font-semibold text-[#C05A3A] dark:text-amber-300">
-                    {arudhaPadaLabels(arudhaPadas, sign).map((pada) => `${pada.label === "AL" || pada.label === "UL" ? `${pada.label}` : pada.label}`).join(" · ")}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+function ChartOverflowFrame({ children }: { children: React.ReactNode }) {
+  return <div className="relative aspect-square w-full overflow-hidden rounded-xl">{children}</div>;
 }
 
 const DEFAULT_CHART_PREFERENCES: ViewPreferences = {
@@ -601,7 +534,6 @@ function SvgChartComponent({
     arudhaPadas,
     houses,
     houseBodyGroups,
-    overflowGroups,
     placidusCusps,
     vargottamaIds,
   } = useMemo(() => {
@@ -678,16 +610,9 @@ function SvgChartComponent({
     });
     const houseBodyGroups = houses.map((house) => {
       const bodies = [...house.bodies, ...transitBodies.filter((body) => body.chartHouse === house.house)];
-      if (bhavaPlacement && houseCusps.length === 12) {
-        const start = houseCusps.find((cusp) => cusp.house === house.house)!.longitude;
-        const distanceFromCusp = (body: PlanetPosition) => normalizeDegrees(body.longitude - start);
-        bodies.sort((a, b) => distanceFromCusp(a) - distanceFromCusp(b));
-      }
+      bodies.sort((a, b) => getVargaDegree(a, varga) - getVargaDegree(b, varga));
       return { house: house.house, ...splitHouseBodies(bodies) };
     });
-    const overflowGroups: HouseOverflowGroup[] = houseBodyGroups.flatMap(({ house, overflow }) => (
-      overflow.length > 0 ? [{ house, sign: houses[house - 1].sign, bodies: overflow }] : []
-    ));
     const placidusCusps = isRashiVarga && houseCusps.length === 12
       ? houseCusps
       : Array.from({ length: 12 }, (_, index) => {
@@ -714,7 +639,6 @@ function SvgChartComponent({
       arudhaPadas,
       houses,
       houseBodyGroups,
-      overflowGroups,
       placidusCusps,
       vargottamaIds,
     };
@@ -761,7 +685,7 @@ function SvgChartComponent({
       { house: 12, polygon: "123,237 123,123 180,180", x: 142, y: 180 },
     ];
     return (
-      <ChartOverflowFrame overflow={overflowGroups} language={language} usePlanetIcons={preferences.usePlanetIcons} onBodyEnter={onBodyEnter} onBodyLeave={() => setHoveredPlanet(null)} arudhaPadas={arudhaPadas}>
+      <ChartOverflowFrame>
       <svg viewBox="0 0 360 360" className="absolute inset-0 h-full w-full object-contain rounded-xl" role="img" aria-label={`${vargaShortLabel(varga)} East Indian chart`}>
         <rect x="10" y="10" width="340" height="340" rx="8" fill="hsl(var(--card))" stroke="hsl(var(--chart-grid))" strokeWidth="1.5" />
         {eastCells.map(({ house: houseNumber, polygon, x, y }) => {
@@ -788,14 +712,22 @@ function SvgChartComponent({
               ))}
               {contents.map((body, bodyIndex) => {
                 const name = chartPlanetDisplay(body, language, preferences.usePlanetIcons);
-                const bodyBaseline = y + bodyIndex * 11 + 4;
-                const labelWidth = name.length * 4.2 + (body.isTransit ? 8 : 0) + (body.motion === "R" ? 5 : 0) + 4;
+                const crowded = contents.length >= 5;
+                const row = crowded ? Math.floor(bodyIndex / 2) : bodyIndex;
+                const column = crowded ? bodyIndex % 2 : 0;
+                const narrowHouse = houseNumber >= 9 && houseNumber <= 12;
+                const columnOffset = narrowHouse ? 12 : 25;
+                const maxLabelWidth = narrowHouse ? 24 : 46;
+                const bodyX = x + (crowded ? column === 0 ? -columnOffset : columnOffset : 0);
+                const bodyBaseline = y + row * (crowded ? 7 : 11) + 4;
+                const estimatedLabelWidth = name.length * (crowded ? 3 : 4.2) + (body.isTransit ? 8 : 0) + (body.motion === "R" ? 5 : 0) + 4;
+                const labelWidth = Math.min(estimatedLabelWidth, crowded ? maxLabelWidth : estimatedLabelWidth);
                 const vargottama = isVargottama(body);
                 return (
                   <g key={body.id} opacity={isHighlighted(body, vargottama) ? 1 : 0.4} filter={isHighlighted(body, vargottama) && hoveredPlanet !== null ? "drop-shadow(0 0 6px hsl(var(--foreground)))" : undefined} onMouseEnter={() => onBodyEnter(body)} onMouseLeave={() => setHoveredPlanet(null)}>
-                    {body.motion === "R" && <title>Retrograde Motion</title>}
-                    {vargottama && <rect x={x - labelWidth / 2} y={bodyBaseline - 9} width={labelWidth} height="11" rx="4" fill="none" stroke="#C05A3A" strokeWidth="1" />}
-                    <text x={x} y={bodyBaseline} fill="hsl(var(--foreground))" fontSize={bhavaPlacement ? (houseNumber >= 9 && houseNumber <= 12 ? "6" : "7") : houseNumber >= 9 && houseNumber <= 12 ? "7" : "8"} fontWeight="600" textAnchor="middle" textLength={name.length > 10 ? "48" : undefined} lengthAdjust={name.length > 10 ? "spacingAndGlyphs" : undefined}>
+                    <title>{`${body.name} · ${formatPlanetDegree(getVargaDegree(body, varga))}${body.motion === "R" ? " · Retrograde" : ""}`}</title>
+                    {vargottama && <rect x={bodyX - labelWidth / 2} y={bodyBaseline - 9} width={labelWidth} height="11" rx="4" fill="none" stroke="#C05A3A" strokeWidth="1" />}
+                    <text x={bodyX} y={bodyBaseline} fill={body.isTransit ? "var(--chart-transit)" : "hsl(var(--foreground))"} fontSize={crowded ? "5.5" : bhavaPlacement ? (houseNumber >= 9 && houseNumber <= 12 ? "6" : "7") : houseNumber >= 9 && houseNumber <= 12 ? "7" : "8"} fontWeight="600" textAnchor="middle" textLength={estimatedLabelWidth > maxLabelWidth && crowded ? maxLabelWidth : name.length > 10 ? "48" : undefined} lengthAdjust={estimatedLabelWidth > maxLabelWidth && crowded || name.length > 10 ? "spacingAndGlyphs" : undefined}>
                       {body.isTransit ? `${(body as { tag?: string }).tag ?? "T"} ` : ""}{name}{body.motion === "R" && <tspan fill="hsl(var(--foreground))" fontSize="8" fontWeight="800" dy="-3">ᴿ</tspan>}
                     </text>
                   </g>
@@ -819,7 +751,7 @@ function SvgChartComponent({
   if (style === "south") {
     const signOrder = [11, 0, 1, 2, 10, -1, -1, 3, 9, -1, -1, 4, 8, 7, 6, 5];
     return (
-      <ChartOverflowFrame overflow={overflowGroups} language={language} usePlanetIcons={preferences.usePlanetIcons} onBodyEnter={onBodyEnter} onBodyLeave={() => setHoveredPlanet(null)} arudhaPadas={arudhaPadas}>
+      <ChartOverflowFrame>
       <div className="absolute inset-0 grid h-full w-full grid-cols-4 grid-rows-4 overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
         {signOrder.map((sign, index) => {
           if (sign < 0) return <div key={`empty-${index}`} className="border border-border bg-muted dark:bg-muted/60" />;
@@ -827,7 +759,7 @@ function SvgChartComponent({
           const bodies = [
             ...birthBodies.filter((body) => body.chartSign === sign),
             ...transitBodies.filter((body) => body.chartSign === sign),
-          ];
+          ].sort((a, b) => getVargaDegree(a, varga) - getVargaDegree(b, varga));
           return (
             <div key={sign} className={`flex min-w-0 flex-col items-center justify-center gap-1 border border-slate-200 p-1 text-center dark:border-slate-700 ${signHtmlFillClass(sign)} ${signHouse === 1 ? "ring-2 ring-inset ring-amber-400/70" : ""}`}>
               <span className="text-xs text-foreground">{chartSignDisplay(sign, language, preferences)}{preferences.showHouseLabels ? ` · H${signHouse}` : ""}</span>
@@ -840,14 +772,14 @@ function SvgChartComponent({
                   ))}
                 </span>
               )}
-              <span className={`flex flex-wrap justify-center gap-1 ${bhavaPlacement ? "text-[9.5px] leading-3" : "text-[11px] leading-4"}`}>
+              <span className={`${bodies.length >= 5 ? "grid w-full grid-cols-2 justify-items-center gap-x-0.5 gap-y-0 text-[7px] leading-[9px]" : `flex flex-wrap justify-center gap-1 ${bhavaPlacement ? "text-[9.5px] leading-3" : "text-[11px] leading-4"}`}`}>
                 {bodies.map((body) => {
                   const name = chartPlanetDisplay(body, language, preferences.usePlanetIcons);
                   const vargottama = isVargottama(body);
                   const superscript = ["", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹", "¹⁰", "¹¹", "¹²"][body.chartHouse] ?? "";
                   const bodyLabel = `${name}${bhavaPlacement ? superscript : ""}`;
                   return (
-                    <span key={body.id} title={`${body.name}${body.name === "Ascendant" && bhavaPlacement && body.chartHouse !== 1 ? " · Ascendant falls before cusp 1 in this house system" : ""}`} className={`inline-flex items-center gap-0.5 whitespace-nowrap font-semibold text-foreground ${vargottama ? "rounded-full border border-[#C05A3A] px-1" : ""}`}>
+                    <span key={body.id} title={`${body.name} · ${formatPlanetDegree(getVargaDegree(body, varga))}${body.name === "Ascendant" && bhavaPlacement && body.chartHouse !== 1 ? " · Ascendant falls before cusp 1 in this house system" : ""}`} style={{ color: body.isTransit ? "var(--chart-transit)" : undefined }} className={`inline-flex items-center gap-0.5 whitespace-nowrap font-semibold ${vargottama ? "rounded-full border border-[#C05A3A] px-1" : ""}`}>
                       {body.isTransit ? `${(body as { tag?: string }).tag ?? "T"} ` : ""}{bodyLabel}{body.motion === "R" && <span className="font-bold text-foreground">R</span>}
                     </span>
                   );
@@ -873,7 +805,7 @@ function SvgChartComponent({
     7: [180, 282], 8: [262, 318], 9: [318, 270], 10: [265, 180], 11: [318, 90], 12: [272, 42],
   };
   return (
-    <ChartOverflowFrame overflow={overflowGroups} language={language} usePlanetIcons={preferences.usePlanetIcons} onBodyEnter={onBodyEnter} onBodyLeave={() => setHoveredPlanet(null)} arudhaPadas={arudhaPadas}>
+    <ChartOverflowFrame>
     <svg viewBox="0 0 360 360" className="absolute inset-0 h-full w-full object-contain rounded-xl" role="img" aria-label={`${vargaShortLabel(varga)} North Indian diamond chart`}>
       <rect x="10" y="10" width="340" height="340" rx="8" fill="hsl(var(--card))" stroke="hsl(var(--chart-grid))" strokeWidth="1" />
       {houses.map((house) => {
@@ -898,9 +830,13 @@ function SvgChartComponent({
         const [x, y] = centers[house.house];
         const isAscHouse = house.house === 1;
         const inlineBodies = houseBodyGroups[house.house - 1].inline;
+        const crowdedBodies = inlineBodies.length >= 5;
         const compactBottomBodies = y >= 300 && inlineBodies.length >= 3;
         // Bhava (cusp) charts carry cusp labels on the house lines, so planet text is ~1.5pt smaller to stay readable.
-        const bodyLineHeight = bhavaPlacement ? (y >= 270 ? 9 : 11) : y >= 270 ? 10 : 13;
+        const bodyRows = crowdedBodies ? Math.ceil(inlineBodies.length / 2) : inlineBodies.length;
+        const bodyLineHeight = crowdedBodies
+          ? Math.min(8, (y >= 300 ? 36 : 52) / bodyRows)
+          : bhavaPlacement ? (y >= 270 ? 9 : 11) : y >= 270 ? 10 : 13;
         const bodyStartY = compactBottomBodies ? y - 3 : y + 10;
         return (
           <g key={house.house}>
@@ -918,21 +854,23 @@ function SvgChartComponent({
               </text>
             ))}
             {inlineBodies.map((body, index) => {
-              const row = Math.floor(index / 1);
-              const bodyColor = "hsl(var(--foreground))";
+              const row = crowdedBodies ? Math.floor(index / 2) : index;
+              const column = crowdedBodies ? index % 2 : 0;
+              const bodyColor = body.isTransit ? "var(--chart-transit)" : "hsl(var(--foreground))";
               const name = `${chartPlanetDisplay(body, language, preferences.usePlanetIcons)}${bhavaPlacement && body.name !== "Ascendant" && body.sign !== house.sign ? ` ${SIGNS[body.sign].slice(0, 2)}` : ""}`;
               const bodyY = bodyStartY + row * bodyLineHeight;
               const vargottama = isVargottama(body);
-              const bodyFontSize = bhavaPlacement ? (compactBottomBodies ? 6.5 : 8.5) : (compactBottomBodies ? 8 : 10);
+              const bodyFontSize = crowdedBodies ? Math.max(5, Math.min(6.5, bodyLineHeight * 0.8)) : bhavaPlacement ? (compactBottomBodies ? 6.5 : 8.5) : (compactBottomBodies ? 8 : 10);
               const estimatedLabelWidth = name.length * (bodyFontSize / 2) + (body.isTransit ? 8 : 0) + (body.motion === "R" ? 5 : 0) + 4;
               const availableLabelWidth = Math.max(0, 2 * Math.min(x - 13, 347 - x));
-              const labelWidth = Math.min(estimatedLabelWidth, availableLabelWidth);
+              const labelWidth = Math.min(estimatedLabelWidth, crowdedBodies ? availableLabelWidth / 2 : availableLabelWidth);
+              const bodyX = x + (crowdedBodies ? (column === 0 ? -availableLabelWidth / 4 : availableLabelWidth / 4) : 0);
               return (
                 <g key={body.id} opacity={isHighlighted(body, vargottama) ? 1 : 0.4} filter={isHighlighted(body, vargottama) && hoveredPlanet !== null ? "drop-shadow(0 0 6px hsl(var(--foreground)))" : undefined} onMouseEnter={() => onBodyEnter(body)} onMouseLeave={() => setHoveredPlanet(null)}>
-                  <title>{`${body.name} · ${formatPlanetDegree(body.degree)}${body.motion === "R" ? " · Retrograde" : ""}${vargottama ? " · Vargottama" : ""}${body.name === "Ascendant" && bhavaPlacement && body.chartHouse !== 1 ? " · Ascendant falls before cusp 1 in this house system" : ""}`}</title>
-                  {vargottama && <rect x={x - labelWidth / 2} y={bodyY - 9} width={labelWidth} height="12" rx="4" fill="none" stroke="#C05A3A" strokeWidth="1" />}
+                  <title>{`${body.name} · ${formatPlanetDegree(getVargaDegree(body, varga))}${body.motion === "R" ? " · Retrograde" : ""}${vargottama ? " · Vargottama" : ""}${body.name === "Ascendant" && bhavaPlacement && body.chartHouse !== 1 ? " · Ascendant falls before cusp 1 in this house system" : ""}`}</title>
+                  {vargottama && <rect x={bodyX - labelWidth / 2} y={bodyY - 9} width={labelWidth} height="12" rx="4" fill="none" stroke="#C05A3A" strokeWidth="1" />}
                   <text
-                    x={x}
+                    x={bodyX}
                     y={bodyY}
                     fill={bodyColor}
                     fontSize={bodyFontSize}
@@ -956,7 +894,7 @@ function SvgChartComponent({
             {arudhaPadas.length > 0 && (
               <text
                 x={x}
-                y={y >= 300 ? 342 : y + 10 + inlineBodies.length * bodyLineHeight + 8}
+                y={y >= 300 ? 342 : y + 10 + bodyRows * bodyLineHeight + 8}
                 fill="#C05A3A"
                 className="dark:fill-amber-300"
                 fontSize="9"
@@ -1231,21 +1169,21 @@ type StrengthSubtab = (typeof STRENGTH_SUBTABS)[number][0];
 
 const DASHBOARD_TABS: Array<{ id: DashboardTab; label: string }> = [
   { id: "core", label: "Core Dashboard" },
-  { id: "yuddha", label: "Graha Yuddha" },
-  { id: "sphuta", label: "Sphutas" },
-  { id: "sbc", label: "Sarvatobhadra" },
+  { id: "dasha", label: "Dasha Systems" },
   { id: "vargas", label: "Vargas" },
-  { id: "vedic-horary", label: "Vedic Horary (Prashna)" },
-  { id: "nadi", label: "Nadi & BTR" },
+  { id: "ashtakavarga", label: "Ashtakavarga & Strength" },
+  { id: "transit-calendar", label: "Transit Calendar" },
+  { id: "aspects", label: "Drishti & Aspects" },
+  { id: "medical", label: "Prediction" },
   { id: "kp", label: "KP Astrology" },
   { id: "jaimini", label: "Jaimini" },
-  { id: "dasha", label: "Dasha Systems" },
-  { id: "aspects", label: "Drishti & Aspects" },
+  { id: "nadi", label: "Nadi & BTR" },
+  { id: "vedic-horary", label: "Vedic Horary (Prashna)" },
+  { id: "sphuta", label: "Sphutas" },
+  { id: "sbc", label: "Sarvatobhadra" },
+  { id: "yuddha", label: "Graha Yuddha" },
   { id: "midpoints", label: "Midpoints" },
-  { id: "ashtakavarga", label: "Ashtakavarga & Strength" },
   { id: "solar-arc", label: "Progression (Solar Arc)" },
-  { id: "medical", label: "Prediction" },
-  { id: "transit-calendar", label: "Transit Calendar" },
 ];
 const midpointReportCache = new Map<string, ReturnType<typeof createMidpointReport>>();
 
@@ -2334,7 +2272,7 @@ export function KundaliDashboard({
             </div>
           )}
           <form onSubmit={submitBirthChart} className={`${profileCollapsed ? "hidden md:block" : ""} min-w-0 space-y-2`}>
-            <div className="grid min-w-0 grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(100px,.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(190px,1.7fr)_minmax(130px,1.2fr)_minmax(330px,2.6fr)]">
+            <div className="grid min-w-0 grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(100px,.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(190px,1.4fr)_minmax(200px,1.6fr)_minmax(330px,2.6fr)]">
               <KundaliDashboardProfileFields
                 profileName={profile.name}
                 profileNotes={profile.notes}
@@ -2506,6 +2444,7 @@ export function KundaliDashboard({
         <RetainedTab active={dashboardTab === "vedic-horary"} retained={visitedTabs.has("vedic-horary")}>
           {visitedTabs.has("vedic-horary") && (
             <VedicHoraryTab
+              active={dashboardTab === "vedic-horary"}
               profile={submittedProfile ?? profile}
               chartStyle={chartStyle}
               viewPreferences={viewPreferences}
@@ -2539,6 +2478,7 @@ export function KundaliDashboard({
         <RetainedTab active={dashboardTab === "dasha"} retained={visitedTabs.has("dasha")}>
           {visitedTabs.has("dasha") && (
             <DashaTab
+              active={dashboardTab === "dasha"}
               data={data}
               system={dashaSystem}
               onSystemChange={setDashaSystem}
@@ -2676,7 +2616,8 @@ export function KundaliDashboard({
                 </div>
               </div>
               <div className="mx-2 mt-3 flex flex-none flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 pb-3 text-[11px] text-slate-600 dark:text-slate-400 sm:text-xs">
-                <span className="flex items-center gap-1.5"><span className={`size-2 rounded-full ${chartMode === "transit" ? "bg-cyan-600 dark:bg-cyan-400" : "bg-amber-600 dark:bg-amber-400"}`} /> {chartMode === "transit" ? `Transit · ${currentTransitLabel}` : "Birth chart"}</span>
+                <span className="flex items-center gap-1.5"><span className={`size-2 rounded-full ${chartMode === "transit" ? "bg-[#6E3513] dark:bg-[#E0A06E]" : "bg-amber-600 dark:bg-amber-400"}`} /> {chartMode === "transit" ? `Transit · ${currentTransitLabel}` : "Birth chart"}</span>
+                {overlayTransits && <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#6E3513] dark:bg-[#E0A06E]" /> T = Transit</span>}
                 <button type="button" className="flex items-center gap-1.5 rounded px-1 transition hover:bg-[hsl(var(--input))]/50" onMouseEnter={() => setHoveredPlanet("Vargottama")} onMouseLeave={() => setHoveredPlanet(null)} onFocus={() => setHoveredPlanet("Vargottama")} onBlur={() => setHoveredPlanet(null)}><span className="inline-block size-3 rounded-full border border-[#C05A3A]" /> Vargottama</button>
                 <span title="Retrograde Motion"><span className="font-bold text-rose-700 dark:text-rose-300">R</span> = retrograde</span>
                 <span className="col-span-2 min-w-0 break-words text-right sm:col-span-1" title={chartStyle === "placidus" ? `${referenceLabel} at 9 o’clock` : referenceLabel}>{chartStyle === "placidus" ? `${referenceLabel} at 9 o’clock` : referenceLabel}</span>
@@ -2997,7 +2938,7 @@ export function KundaliDashboard({
                 ? <div className="relative mx-auto aspect-square w-full max-w-[min(88vh,1000px)] [&>div]:!max-w-none [&>svg]:!max-w-none"><SvgChart expandable={false} style={chartStyle} ascendant={primaryChartAscendant} planets={primaryChartData.planets} points={primaryChartData.points} houseCusps={primaryChartCusps} varga={1} referenceHouse={primaryReferenceHouseNumber} overlay={chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={chartMode === "transit" && overlayTransits} language={primaryChartLanguage} preferences={primaryChartPreferences} /></div>
                 : <div role={primaryChartError ? "alert" : "status"} className="grid min-h-[50vh] place-items-center px-6 text-center text-sm text-slate-600">{primaryChartError ?? (primaryChartLoading ? "Calculating chart…" : "Chart is unavailable.")}</div>}
             </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600"><span>{chartStyle === "bhava" ? `Bhava Cusps · ${CUSP_SYSTEM_LABELS[cuspSystem]}` : chartStyle === "placidus" ? "Placidus · Ascendant at 9 o’clock · MC above IC" : `${chartStyle} · D1 Rasi`}</span><span>{chartMode === "transit" ? "Current transit placements" : overlayTransits ? "Cyan placements are current transits" : "Birth chart placements"}</span></div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600"><span>{chartStyle === "bhava" ? `Bhava Cusps · ${CUSP_SYSTEM_LABELS[cuspSystem]}` : chartStyle === "placidus" ? "Placidus · Ascendant at 9 o’clock · MC above IC" : `${chartStyle} · D1 Rasi`}</span><span>{chartMode === "transit" ? "Current transit placements" : overlayTransits ? "Brown placements are current transits" : "Birth chart placements"}</span></div>
           </section>
         </div>
       )}

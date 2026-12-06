@@ -470,7 +470,7 @@ function PlacidusWheel({
               strokeOpacity="0.65"
               strokeWidth="0.5"
             />
-            <circle cx={degreePoint.x} cy={degreePoint.y} r="3" fill={body.transit ? "#0891B2" : "#0F172A"} fillOpacity="1" stroke="#FFFFFF" strokeWidth="1" />
+            <circle cx={degreePoint.x} cy={degreePoint.y} r="3" fill={body.transit ? "var(--chart-transit)" : "#0F172A"} fillOpacity="1" stroke="#FFFFFF" strokeWidth="1" />
             {vargottama && <circle cx={point.x} cy={point.y} r="13" fill="none" stroke="#C05A3A" strokeWidth="1.5" />}
             <circle
               cx={point.x}
@@ -484,8 +484,8 @@ function PlacidusWheel({
             <text
               x={point.x}
               y={point.y + 3.2}
-              fill={body.transit ? "hsl(var(--muted-foreground))" : "hsl(var(--foreground))"}
-              fillOpacity={body.transit ? 0.8 : 1}
+              fill={body.transit ? "var(--chart-transit)" : "hsl(var(--foreground))"}
+              fillOpacity={1}
               fontSize={glyphSize}
               fontWeight="700"
               textAnchor="middle"
@@ -495,8 +495,8 @@ function PlacidusWheel({
             <text
               x={point.x}
               y={point.y + 25}
-              fill="#0F172A"
-              className="dark:fill-slate-100"
+              fill={body.transit ? "var(--chart-transit)" : "#0F172A"}
+              className={body.transit ? undefined : "dark:fill-slate-100"}
               fontSize="11"
               fontWeight="800"
               textAnchor="middle"

@@ -1,7 +1,7 @@
 import type { EphemerisRequest, EphemerisResponse } from "@/lib/kundali-types";
 
-const RESPONSE_CACHE_TTL_MS = 5_000;
-const RESPONSE_CACHE_LIMIT = 32;
+const RESPONSE_CACHE_TTL_MS = 600_000;
+const RESPONSE_CACHE_LIMIT = 96;
 const inFlightRequests = new Map<string, Promise<EphemerisResponse>>();
 const responseCache = new Map<string, { expiresAt: number; value: EphemerisResponse }>();
 

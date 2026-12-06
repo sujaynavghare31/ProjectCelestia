@@ -14,19 +14,16 @@ const SymbolsFontStyles = dynamic(() => import("@/components/ui/SymbolsFontStyle
 });
 
 export function Providers({ children }: Readonly<{ children: React.ReactNode }>) {
-  const language = useKundaliStore((state) => state.language);
-  const chartStyle = useKundaliStore((state) => state.chartStyle);
-  const viewPreferences = useKundaliStore((state) => state.viewPreferences);
-  const useDevanagari = language === "hi" || language === "mr";
-  const useSymbols = chartStyle === "placidus"
-    || viewPreferences.usePlanetIcons
-    || viewPreferences.useSignIcons
-    || viewPreferences.cuspLabelSignStyle === "glyph";
+  const needsDevanagariFont = useKundaliStore((state) => state.language === "hi" || state.language === "mr");
+  const needsSymbolsFont = useKundaliStore((state) => state.chartStyle === "placidus"
+    || state.viewPreferences.usePlanetIcons
+    || state.viewPreferences.useSignIcons
+    || state.viewPreferences.cuspLabelSignStyle === "glyph");
 
   const optionalFonts = (
     <>
-      {useDevanagari && <DevanagariFontStyles />}
-      {useSymbols && <SymbolsFontStyles />}
+      {needsDevanagariFont && <DevanagariFontStyles />}
+      {needsSymbolsFont && <SymbolsFontStyles />}
     </>
   );
 

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { Check, ChevronDown, Circle, Clock3, MapPin, X } from "lucide-react";
 import PlaceSearch from "@/src/components/place/PlaceSearch";
 import { fetchEphemeris } from "@/lib/astrology/ephemeris-client";
+import { useVisibilityInterval } from "@/lib/hooks/use-visibility-interval";
 import { signName } from "@/lib/astrology/localization";
 import { useKundaliStore, type BirthProfile } from "@/lib/kundali-store";
 import type { ChartStyle, EphemerisResponse, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
@@ -47,6 +48,7 @@ type ChartRendererProps = {
 };
 
 type Props = {
+  active: boolean;
   profile: BirthProfile;
   chartStyle: ChartStyle;
   viewPreferences: ViewPreferences;
@@ -303,7 +305,7 @@ function DashaTree({
   );
 }
 
-export default function VedicHoraryTab({ profile, chartStyle, viewPreferences, ChartRenderer }: Props) {
+export default function VedicHoraryTab({ active, profile, chartStyle, viewPreferences, ChartRenderer }: Props) {
   const ayanamsa = useKundaliStore((state) => state.ayanamsa);
   const customAyanamsaDegrees = useKundaliStore((state) => state.customAyanamsaDegrees);
   const nodeType = useKundaliStore((state) => state.nodeType);
@@ -488,10 +490,7 @@ export default function VedicHoraryTab({ profile, chartStyle, viewPreferences, C
   ]);
 
   const [expandedTimestamp, setExpandedTimestamp] = useState(Date.now);
-  useEffect(() => {
-    const timer = window.setInterval(() => setExpandedTimestamp(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  useVisibilityInterval(() => setExpandedTimestamp(Date.now()), 60_000, active);
 
   const handleNow = () => {
     const current = localMomentInZone(place.timezone);
