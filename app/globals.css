@@ -86,7 +86,9 @@
     --chart-line: hsl(var(--chart-grid));
     --chart-muted: hsl(var(--muted-foreground));
     --chart-body: hsl(var(--foreground));
-    --chart-transit: #6E3513;
+    --chart-transit: #6D28D9;
+    --chart-transit-arrow: #8B5CF6;
+    --chart-transit-arrow-opacity: 0.8;
     --gold: hsl(var(--champagne-gold));
     --cyan: hsl(var(--champagne-gold));
     --body-glow: rgb(53 102 172 / 0.14);
@@ -128,7 +130,9 @@
     --chart-line: hsl(var(--chart-grid));
     --chart-muted: hsl(var(--muted-foreground));
     --chart-body: hsl(var(--foreground));
-    --chart-transit: #E0A06E;
+    --chart-transit: #C4B5FD;
+    --chart-transit-arrow: #A78BFA;
+    --chart-transit-arrow-opacity: 0.85;
     --gold: hsl(var(--champagne-gold));
     --cyan: hsl(var(--champagne-gold));
     --body-glow: rgb(217 128 96 / 0.24);

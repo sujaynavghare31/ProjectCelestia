@@ -466,8 +466,8 @@ function PlacidusWheel({
               y1={point.y}
               x2={degreePoint.x}
               y2={degreePoint.y}
-              stroke="hsl(var(--muted-foreground))"
-              strokeOpacity="0.65"
+              stroke={body.transit ? "var(--chart-transit-arrow)" : "hsl(var(--muted-foreground))"}
+              strokeOpacity={body.transit ? "var(--chart-transit-arrow-opacity)" : "0.65"}
               strokeWidth="0.5"
             />
             <circle cx={degreePoint.x} cy={degreePoint.y} r="3" fill={body.transit ? "var(--chart-transit)" : "#0F172A"} fillOpacity="1" stroke="#FFFFFF" strokeWidth="1" />
@@ -477,7 +477,7 @@ function PlacidusWheel({
               cy={point.y}
               r="15"
               className="fill-white dark:fill-slate-800"
-              stroke={body.transit ? "hsl(var(--chart-1))" : "hsl(var(--chart-grid))"}
+              stroke={body.transit ? "var(--chart-transit-arrow)" : "hsl(var(--chart-grid))"}
               strokeWidth={body.transit ? "1.5" : "1"}
               filter="url(#planet-shadow)"
             />
@@ -487,7 +487,7 @@ function PlacidusWheel({
               fill={body.transit ? "var(--chart-transit)" : "hsl(var(--foreground))"}
               fillOpacity={1}
               fontSize={glyphSize}
-              fontWeight="700"
+              fontWeight={body.transit ? "600" : "700"}
               textAnchor="middle"
             >
               {body.transit ? `${body.tag ?? "T"} ` : ""}{glyph}{retrograde ? <tspan fontSize="6" dy="-6">R</tspan> : null}
@@ -498,7 +498,7 @@ function PlacidusWheel({
               fill={body.transit ? "var(--chart-transit)" : "#0F172A"}
               className={body.transit ? undefined : "dark:fill-slate-100"}
               fontSize="11"
-              fontWeight="800"
+              fontWeight={body.transit ? "600" : "800"}
               textAnchor="middle"
               stroke="hsl(var(--card))"
               strokeWidth="3"
