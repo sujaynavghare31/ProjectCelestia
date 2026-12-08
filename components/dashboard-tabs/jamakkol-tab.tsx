@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useKundaliStore, type BirthProfile } from "@/lib/kundali-store";
+import { AstroDateSelect, AstroTimeSelect } from "@/components/ui/astro-date-time-select";
 import type { EphemerisResponse } from "@/lib/kundali-types";
 import { fetchEphemeris } from "@/lib/astrology/ephemeris-client";
 import PlaceSearch from "@/src/components/place/PlaceSearch";
@@ -463,8 +464,8 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
         <button type="button" onClick={() => setPlaceOpen((v) => !v)} className={`h-8 rounded-md border px-3 font-semibold ${customPlace ? "border-amber-400 text-amber-800 dark:text-amber-200" : "border-input"}`}>{customPlace ? `Place: ${customPlace.name}` : "Custom place"}</button>
         {customPlace && <button type="button" onClick={() => { setCustomPlace(null); setPlaceOpen(false); }} className="h-8 rounded-md border border-input px-3">Chart place</button>}
         {momentMode === "custom" && <>
-          <input aria-label="Jamakkol date" type="date" value={customMoment.date} onChange={(event) => setCustomMoment((m) => ({ ...m, date: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); applyCustomMoment(); } }} className="h-8 rounded-md border border-input bg-card px-2" />
-          <input aria-label="Jamakkol time" type="time" step={1} value={customMoment.time.length === 5 ? `${customMoment.time}:00` : customMoment.time} onChange={(event) => setCustomMoment((m) => ({ ...m, time: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); applyCustomMoment(); } }} className="h-8 rounded-md border border-input bg-card px-2" />
+          <AstroDateSelect id="jamakkol-date" value={customMoment.date} onChange={(date) => setCustomMoment((moment) => ({ ...moment, date }))} />
+          <AstroTimeSelect id="jamakkol-time" value={customMoment.time} onChange={(time) => setCustomMoment((moment) => ({ ...moment, time }))} />
           <button type="button" onClick={applyCustomMoment} disabled={!customMomentPending || !customMoment.date || !customMoment.time} className={`h-8 rounded-md px-3 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${customMomentPending ? "bg-[#C05A3A] text-white hover:bg-[#A94B30]" : "border border-input text-muted-foreground"}`}>Apply moment</button>
         </>}
       </section>

@@ -1,7 +1,44 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { getBirthDateTimeDefaults, getCurrentBirthDateTime, useKundaliStore } from "./kundali-store";
 
+const initialStoreState = useKundaliStore.getState();
+
+afterEach(() => {
+  useKundaliStore.setState(initialStoreState, true);
+});
+
 describe("chart settings store", () => {
+  it("defaults to Vedic Nirayana, Lahiri, and Equal houses", () => {
+    expect(useKundaliStore.getState()).toMatchObject({
+      zodiacMode: "sidereal",
+      ayanamsa: "lahiri",
+      houseSystem: "equal",
+    });
+  });
+
+  it("switches house defaults with zodiac mode", () => {
+    const state = useKundaliStore.getState();
+
+    state.setZodiacMode("tropical");
+    expect(useKundaliStore.getState()).toMatchObject({ zodiacMode: "tropical", houseSystem: "placidus" });
+
+    useKundaliStore.getState().setZodiacMode("sidereal");
+    expect(useKundaliStore.getState()).toMatchObject({ zodiacMode: "sidereal", houseSystem: "equal" });
+  });
+
+  it("remembers manual house-system choices independently in each zodiac mode", () => {
+    useKundaliStore.getState().setHouseSystem("placidus");
+    useKundaliStore.getState().setZodiacMode("tropical");
+    expect(useKundaliStore.getState().houseSystem).toBe("placidus");
+
+    useKundaliStore.getState().setHouseSystem("carter");
+    useKundaliStore.getState().setZodiacMode("sidereal");
+    expect(useKundaliStore.getState().houseSystem).toBe("placidus");
+
+    useKundaliStore.getState().setZodiacMode("tropical");
+    expect(useKundaliStore.getState().houseSystem).toBe("carter");
+  });
+
   it("shows the Part of Fortune by default", () => {
     expect(useKundaliStore.getState().viewPreferences.showFortune).toBe(true);
   });

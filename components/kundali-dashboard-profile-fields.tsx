@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useState } from "react";
 import { FileText, X } from "lucide-react";
 
-const CONTROL_CLASS = "h-9 rounded-lg border border-input bg-card px-2.5 text-xs text-card-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/40";
+const CONTROL_CLASS = "h-10 box-border rounded-xl border border-input bg-card px-2.5 text-xs text-card-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/40";
 
 function KundaliDashboardProfileFieldsComponent({
   profileName,
@@ -40,7 +40,7 @@ function KundaliDashboardProfileFieldsComponent({
           }
         }}
         placeholder="Enter Jataka's name"
-        className={`${CONTROL_CLASS} mt-1 h-11 w-full text-base placeholder:text-slate-600 dark:placeholder:text-slate-400 md:text-sm xl:h-9`}
+        className={`${CONTROL_CLASS} mt-1 w-full text-base placeholder:text-slate-600 dark:placeholder:text-slate-400 md:text-sm`}
       />
     </label>
   );
@@ -93,7 +93,7 @@ export function ChartNotesButton({
         aria-label="Chart notes"
         aria-expanded={notesExpanded}
         aria-controls={notesExpanded ? "chart-notes-editor" : undefined}
-        className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40"
+        className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-card px-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40"
       >
         <FileText aria-hidden="true" className="size-3.5" />
         Notes

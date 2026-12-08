@@ -21,9 +21,9 @@ export const SelectTrigger = forwardRef<ElementRef<typeof SelectPrimitive.Trigge
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
 
 export const SelectContent = forwardRef<ElementRef<typeof SelectPrimitive.Content>, ComponentPropsWithoutRef<typeof SelectPrimitive.Content>>(
-  ({ className, children, position = "popper", ...props }, ref) => (
+  ({ className, children, position = "popper", side = "bottom", sideOffset = 6, align = "start", ...props }, ref) => (
     <SelectPrimitive.Portal>
-      <SelectPrimitive.Content ref={ref} position={position} className={cn("relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md", className)} {...props}>
+      <SelectPrimitive.Content ref={ref} position={position} side={side} sideOffset={sideOffset} align={align} className={cn("relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md", className)} {...props}>
         <SelectPrimitive.ScrollUpButton className="flex h-6 cursor-default items-center justify-center bg-popover"><ChevronUp className="size-4" /></SelectPrimitive.ScrollUpButton>
         <SelectPrimitive.Viewport className={cn("p-1", position === "popper" && "w-full min-w-[var(--radix-select-trigger-width)]")}>{children}</SelectPrimitive.Viewport>
         <SelectPrimitive.ScrollDownButton className="flex h-6 cursor-default items-center justify-center bg-popover"><ChevronDown className="size-4" /></SelectPrimitive.ScrollDownButton>

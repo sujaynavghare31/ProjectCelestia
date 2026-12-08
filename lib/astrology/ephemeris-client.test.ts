@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchEphemeris } from "./ephemeris-client";
+import { createEphemerisUrl, fetchEphemeris } from "./ephemeris-client";
 import type { EphemerisRequest } from "@/lib/kundali-types";
 
 const request = (time: string, date = "2040-01-01"): EphemerisRequest => ({
@@ -23,6 +23,19 @@ afterEach(() => {
 });
 
 describe("browser ephemeris cache", () => {
+  it("defaults houses by zodiac mode and keeps KP requests Placidus", () => {
+    const getHouseSystem = (input: EphemerisRequest) =>
+      new URL(createEphemerisUrl(input), "http://localhost").searchParams.get("houseSystem");
+
+    expect(getHouseSystem(request("00:00:00"))).toBe("equal");
+    expect(getHouseSystem({ ...request("00:00:00"), zodiacMode: "tropical" })).toBe("placidus");
+    expect(getHouseSystem({
+      ...request("00:00:00"),
+      calculationMode: "kp",
+      houseSystem: "equal",
+    })).toBe("placidus");
+  });
+
   it("deduplicates in-flight requests and caches results for ten minutes", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2040-01-01T00:00:00Z"));

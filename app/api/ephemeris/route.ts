@@ -168,6 +168,11 @@ function validateRequest(value: unknown): EphemerisRequest {
   if (houseSystem !== undefined && houseSystem !== "placidus" && houseSystem !== "carter" && houseSystem !== "equal") {
     throw new Error("houseSystem must be 'placidus', 'carter', or 'equal'.");
   }
+  const normalizedHouseSystem: HouseSystem = kpMode
+    ? "placidus"
+    : houseSystem === undefined
+      ? normalizedZodiacMode === "tropical" ? "placidus" : "equal"
+      : houseSystem as HouseSystem;
   let validatedAvasthaConfig: EphemerisRequest["avasthaConfig"];
   if (avasthaConfig !== undefined) {
     const parsedConfig = avasthaConfigSchema.safeParse(avasthaConfig);
@@ -186,7 +191,7 @@ function validateRequest(value: unknown): EphemerisRequest {
     ...(validatedAvasthaConfig ? { avasthaConfig: validatedAvasthaConfig } : {}),
     ...(typeof nameFirstLetter === "string" ? { nameFirstLetter } : {}),
     ...(gender !== undefined ? { gender } : {}),
-    ...(houseSystem !== undefined ? { houseSystem: houseSystem as HouseSystem } : {}),
+    houseSystem: normalizedHouseSystem,
   };
 }
 

@@ -205,7 +205,7 @@ function localNow(timezone: string) {
 async function fetchEphemeris(profile: BirthProfile, date: string, time: string) {
   return requestEphemeris({
     date, time: secondsTime(time), lat: profile.lat, lng: profile.lng, timezone: profile.timezone,
-    ayanamsa: "lahiri", zodiacMode: "tropical", calculationMode: "standard", nodeType: "true",
+    ayanamsa: "lahiri", zodiacMode: "tropical", calculationMode: "standard", nodeType: "true", houseSystem: "placidus",
   });
 }
 

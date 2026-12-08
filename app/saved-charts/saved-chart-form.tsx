@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { Crosshair, LoaderCircle, MapPin } from "lucide-react";
+import { AstroDateSelect, AstroTimeSelect } from "@/components/ui/astro-date-time-select";
 import type { SavedChartActionResult, SavedProfile } from "@/lib/saved-profiles-cache";
 
 interface GeocodeResult {
@@ -35,6 +36,8 @@ export default function SavedChartForm({
   const [locationSearchComplete, setLocationSearchComplete] = useState(false);
   const [currentLocationLoading, setCurrentLocationLoading] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [birthDate, setBirthDate] = useState("");
+  const [birthTime, setBirthTime] = useState("");
 
   useEffect(() => {
     const query = city.trim();
@@ -163,11 +166,11 @@ export default function SavedChartForm({
       </label>
       <label className="text-sm font-medium">
         Date of birth
-        <input name="dob" type="date" required className={INPUT_CLASS} />
+        <AstroDateSelect id="saved-chart-dob" name="dob" value={birthDate} onChange={setBirthDate} required className="mt-2" />
       </label>
       <label className="text-sm font-medium">
         Time of birth
-        <input name="time" type="time" step={1} required className={INPUT_CLASS} />
+        <AstroTimeSelect id="saved-chart-time" name="time" value={birthTime} onChange={setBirthTime} required className="mt-2" />
       </label>
       <label className="text-sm font-medium">
         Gender

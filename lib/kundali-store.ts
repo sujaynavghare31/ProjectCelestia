@@ -20,6 +20,7 @@ interface KundaliState {
   profile: BirthProfile;
   chartStyle: ChartStyle;
   houseSystem: HouseSystem;
+  houseSystemByMode: Partial<Record<ZodiacMode, HouseSystem>>;
   carterZodiac: CarterZodiac;
   midpointPreferences: MidpointPreferences;
   varga: number;
@@ -124,6 +125,7 @@ export const useKundaliStore = create<KundaliState>((set) => ({
   },
   chartStyle: "diamond",
   houseSystem: "equal",
+  houseSystemByMode: {},
   carterZodiac: "nirayanaA",
   midpointPreferences: {
     mode: "hard45",
@@ -142,7 +144,7 @@ export const useKundaliStore = create<KundaliState>((set) => ({
   varga: 9,
   decimalDegrees: false,
   nodeType: "true",
-  ayanamsa: "true-citra",
+  ayanamsa: "lahiri",
   zodiacMode: "sidereal",
   customAyanamsaDegrees: 0,
   language: "initials",
@@ -170,20 +172,29 @@ export const useKundaliStore = create<KundaliState>((set) => ({
   setTime: (time) => set((state) => ({ profile: { ...state.profile, time } })),
   setLocation: (lat, lng) => set((state) => ({ profile: { ...state.profile, lat, lng } })),
   setChartStyle: (chartStyle) => set({ chartStyle }),
-  setHouseSystem: (houseSystem) => set({ houseSystem }),
+  setHouseSystem: (houseSystem) => set((state) => ({
+    houseSystem,
+    houseSystemByMode: { ...state.houseSystemByMode, [state.zodiacMode]: houseSystem },
+  })),
   setCarterZodiac: (carterZodiac) => set({ carterZodiac }),
   setMidpointPreferences: (midpointPreferences) => set({ midpointPreferences }),
   setVarga: (varga) => set({ varga }),
   setDecimalDegrees: (decimalDegrees) => set({ decimalDegrees }),
   setNodeType: (nodeType) => set({ nodeType }),
   setAyanamsa: (ayanamsa) => set({ ayanamsa }),
-  setZodiacMode: (zodiacMode) => set({ zodiacMode }),
+  setZodiacMode: (zodiacMode) => set((state) => ({
+    zodiacMode,
+    houseSystem: state.houseSystemByMode[zodiacMode] ?? (zodiacMode === "tropical" ? "placidus" : "equal"),
+  })),
   setCustomAyanamsaDegrees: (customAyanamsaDegrees) => set({ customAyanamsaDegrees }),
   setLanguage: (language) => set({ language }),
   setViewPreference: (key, value) => set((state) => ({
     viewPreferences: { ...state.viewPreferences, [key]: value },
   })),
-  setChartSettings: (settings) => set(settings),
+  setChartSettings: (settings) => set((state) => ({
+    ...settings,
+    houseSystemByMode: { ...state.houseSystemByMode, [settings.zodiacMode]: settings.houseSystem },
+  })),
   adjustTime: (seconds) => set((state) => {
     const shifted = shiftTime(state.profile.date, state.profile.time, seconds);
     return { profile: { ...state.profile, ...shifted } };

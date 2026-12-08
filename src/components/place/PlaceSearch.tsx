@@ -284,8 +284,8 @@ export default function PlaceSearch({
 
   return (
     <div ref={containerRef} className="relative min-w-0">
-      <label htmlFor={inputId} className="mb-1.5 block text-xs font-medium text-foreground">{label}</label>
-      <div className={`flex h-11 min-w-0 items-center rounded-lg border border-input bg-card transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30 ${compact ? "xl:h-9" : ""}`}>
+      <label htmlFor={inputId} className={`block text-xs font-medium text-foreground ${compact ? "mb-1" : "mb-1.5"}`}>{label}</label>
+      <div className={`flex min-w-0 items-center border border-input bg-card transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30 ${compact ? "h-10 rounded-xl" : "h-11 rounded-lg"}`}>
         <div className="relative flex h-full min-w-0 flex-1 items-center">
           <MapPin aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -423,7 +423,7 @@ export default function PlaceSearch({
         </div>
       )}
 
-      <p id={statusId} role={error ? "alert" : "status"} aria-live="polite" className={`mt-1 min-h-4 text-[10px] leading-4 ${error ? "text-rose-700 dark:text-rose-300" : "text-muted-foreground"}`}>
+      <p id={statusId} role={error ? "alert" : "status"} aria-live="polite" className={`mt-1 min-h-4 text-[10px] leading-4 ${compact ? "empty:hidden" : ""} ${error ? "text-rose-700 dark:text-rose-300" : "text-muted-foreground"}`}>
         {error || notice || (open && loading ? "Searching…" : "")}
       </p>
     </div>

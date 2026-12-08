@@ -2,6 +2,7 @@
 
 import { createPortal } from "react-dom";
 import TabErrorBoundary from "@/components/ui/tab-error-boundary";
+import { AstroDateSelect, AstroTimeSelect } from "@/components/ui/astro-date-time-select";
 import KundaliDashboardProfileFields, { ChartNotesButton } from "@/components/kundali-dashboard-profile-fields";
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useOptionalAuth } from "@/lib/auth-client";
@@ -379,38 +380,34 @@ function getPanchang(date: string, planets: PlanetPosition[], language: Celestia
   };
 }
 
-function PanchangStrip({ date, planets, houseSystem, language = "en" }: { date: string; planets: PlanetPosition[]; houseSystem: HouseSystem; language?: CelestialLanguage }) {
+function PanchangStrip({ date, planets, language = "en" }: { date: string; planets: PlanetPosition[]; language?: CelestialLanguage }) {
   const panchang = getPanchang(date, planets, language);
   const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00`) : null;
   const formattedDate = parsedDate && !Number.isNaN(parsedDate.getTime())
     ? parsedDate.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
     : formatBirthDate(date);
-  const houseSystemCaption = houseSystem === "carter" ? "Carter houses" : "Placidus houses";
+  const cells = [
+    { label: "Vara", value: panchang?.weekday ?? "—" },
+    { label: "Tithi", value: panchang?.tithi ?? "—" },
+    { label: "Nakshatra", value: panchang?.nakshatra ?? "—" },
+    { label: "Yoga", value: panchang?.yoga ?? "—" },
+    { label: "Karana", value: panchang?.karana ?? "—" },
+  ];
   return (
     <section
       aria-label="Birth Panchang"
-      className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 rounded-xl border border-stone-200/70 bg-card/80 px-4 py-2 text-xs text-foreground sm:text-sm"
+      className="grid w-full grid-cols-2 divide-y divide-stone-200/70 overflow-hidden rounded-xl border border-stone-200/75 bg-stone-50/90 text-foreground sm:grid-cols-3 sm:divide-y-0 lg:grid-cols-6 lg:divide-x dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900/60"
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Panchang</span>
-        {panchang ? (
-          <>
-            <span className="font-medium">{panchang.weekday}</span>
-            {[
-              { label: "Tithi", value: panchang.tithi },
-              { label: "Nakshatra", value: panchang.nakshatra },
-              { label: "Yoga", value: panchang.yoga },
-              { label: "Karana", value: panchang.karana },
-            ].map((item) => (
-              <span key={item.label} className="inline-flex items-center gap-2">
-                <span aria-hidden="true" className="text-stone-300 dark:text-stone-600">·</span>
-                <span><span className="text-muted-foreground">{item.label}:</span> {item.value}</span>
-              </span>
-            ))}
-          </>
-        ) : <span className="text-muted-foreground">Waiting for planetary positions…</span>}
+      <div className="flex min-w-0 flex-col justify-center gap-0.5 bg-[#FDF2EC]/70 px-3.5 py-2 dark:bg-[#C05A3A]/10">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Panchang</span>
+        <span className="text-[13px] font-semibold leading-4 text-stone-900 dark:text-stone-100">{formattedDate}</span>
       </div>
-      <p className="ml-auto whitespace-nowrap text-xs text-muted-foreground">{formattedDate} · {houseSystemCaption}</p>
+      {cells.map(({ label, value }) => (
+        <div key={label} className="flex min-w-0 flex-col justify-center gap-0.5 px-3.5 py-2">
+          <span className="text-[10px] font-medium uppercase tracking-wider text-stone-500 dark:text-stone-400">{label}</span>
+          <span className="text-[13px] font-semibold leading-4 text-stone-900 dark:text-stone-100">{value}</span>
+        </div>
+      ))}
     </section>
   );
 }
@@ -2225,6 +2222,7 @@ export function KundaliDashboard({
           ayanamsa: "krishnamurti",
           calculationMode: "kp",
           kp: true,
+          houseSystem: "placidus",
         });
         if (!controller.signal.aborted) setKpCuspResult({ key, data: payload, loading: false });
       } catch (caught) {
@@ -2468,15 +2466,15 @@ export function KundaliDashboard({
         </div>
       )}
       <div className="mx-auto w-full max-w-[1440px] space-y-4 2xl:max-w-[1600px]">
-        <section aria-label="Birth chart controls" className="shrink-0 rounded-xl border border-border bg-card p-3 text-card-foreground shadow-sm md:rounded-2xl md:border-stone-200/80 md:shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:p-2">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 xl:hidden">
+        <section aria-label="Birth chart controls" className="shrink-0 rounded-xl border border-border bg-card text-card-foreground shadow-sm md:rounded-2xl md:border-stone-200/80 md:shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-4 pt-3 xl:hidden">
             <div id="chart-profile" className="flex items-center gap-2 scroll-mt-4">
               <span className="grid size-7 place-items-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300"><Orbit className="size-4" /></span>
               <p className="text-xs font-semibold">Chart profile</p>
             </div>
           </div>
           {profileCollapsed && (
-            <div className="mb-2 flex min-h-11 items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-1.5 md:hidden">
+            <div className="mx-4 mb-2 flex min-h-11 items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-1.5 md:hidden">
               <p className="min-w-0 flex-1 break-words text-xs font-medium leading-5" title={`${activeBirthProfile.name} · ${formatBirthDate(activeBirthProfile.date)} · ${activeBirthProfile.time} · ${activeBirthProfile.city}`}>
                 {activeBirthProfile.name} · {formatBirthDate(activeBirthProfile.date)} · {activeBirthProfile.time} · {activeBirthProfile.city}
               </p>
@@ -2490,38 +2488,50 @@ export function KundaliDashboard({
               </button>
             </div>
           )}
-          <form onSubmit={submitBirthChart} className={`${profileCollapsed ? "hidden md:block" : ""} min-w-0 space-y-2`}>
-            <div className="grid min-w-0 grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-[minmax(160px,1.1fr)_minmax(100px,.7fr)_minmax(135px,.9fr)_minmax(120px,.8fr)_minmax(270px,1.7fr)_minmax(350px,2.4fr)]">
-              <KundaliDashboardProfileFields
-                profileName={profile.name}
-                onCommitName={commitProfileName}
-              />
-              <label className="flex min-w-0 flex-col text-xs font-medium text-slate-700 dark:text-slate-300">Gender
-                <span className="relative mt-1 block">
-                  <select aria-label="Gender" value={profile.sex} onChange={(event) => setProfile({ sex: event.target.value as BirthProfile["sex"] })} className={`${CONTROL_CLASS} h-11 w-full min-w-0 appearance-none px-2 pr-8 text-base md:text-sm xl:h-9`}>
-                    <option value="not-applicable">Not specified</option>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                  </select>
-                  <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <form onSubmit={submitBirthChart} className={`${profileCollapsed ? "hidden md:block" : ""} min-w-0`}>
+            <div className="flex min-w-0 flex-wrap items-end gap-2.5 px-4 py-3.5 xl:flex-nowrap">
+              <div className="min-w-[140px] flex-[1.1]">
+                <KundaliDashboardProfileFields
+                  profileName={profile.name}
+                  onCommitName={commitProfileName}
+                />
+              </div>
+              <label className="flex shrink-0 flex-col text-xs font-medium text-slate-700 dark:text-slate-300">Gender
+                <span role="group" aria-label="Gender" className="mt-1 inline-flex h-10 box-border items-center rounded-xl border border-stone-200/80 bg-stone-100 p-1 dark:border-stone-700 dark:bg-stone-800">
+                  {([
+                    { value: "male", label: "M", ariaLabel: "Male" },
+                    { value: "female", label: "F", ariaLabel: "Female" },
+                  ] as const).map(({ value, label, ariaLabel }) => {
+                    const active = profile.sex.toLowerCase() === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-label={ariaLabel}
+                        aria-pressed={active}
+                        title={ariaLabel}
+                        onClick={() => setProfile({ sex: value })}
+                        className={`h-full w-9 rounded-lg text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 ${active ? "bg-white text-stone-900 shadow-xs dark:bg-stone-900 dark:text-stone-100" : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100"}`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
                 </span>
               </label>
-              <div className="grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:contents">
-                <label className="flex min-w-0 flex-col text-xs font-medium text-slate-700 dark:text-slate-300">Birth date
-                  <input aria-label="Birth date" type="date" required value={profile.date} onChange={(event) => {
-                    setBtrOffsetSeconds(0);
-                    setProfile({ date: event.target.value });
-                  }} className={`${CONTROL_CLASS} mt-1 box-border h-11 w-full min-w-0 max-w-full px-2 text-base md:text-sm xl:h-9`} />
-                </label>
-                <label className="flex min-w-0 flex-col text-xs font-medium text-slate-700 dark:text-slate-300">Birth time
-                  <input aria-label="Time of birth" type="time" step={1} value={profile.time} onChange={(event) => {
-                    const time = event.target.value;
-                    setBtrOffsetSeconds(0);
-                    setProfile({ time: time ? (time.length === 5 ? `${time}:00` : time) : "" });
-                  }} required className={`${CONTROL_CLASS} mt-1 box-border h-11 w-full min-w-0 max-w-full px-2 text-base font-mono md:text-sm xl:h-9`} />
-                </label>
-              </div>
-              <div className="min-w-0">
+              <label className="flex shrink-0 flex-col text-xs font-medium text-slate-700 dark:text-slate-300">Birth date
+                <AstroDateSelect id="birth-date" value={profile.date} required className="mt-1" onChange={(date) => {
+                  setBtrOffsetSeconds(0);
+                  setProfile({ date });
+                }} />
+              </label>
+              <label className="flex shrink-0 flex-col text-xs font-medium text-slate-700 dark:text-slate-300">Birth time
+                <AstroTimeSelect id="birth-time" value={profile.time} required className="mt-1" onChange={(time) => {
+                  setBtrOffsetSeconds(0);
+                  setProfile({ time });
+                }} />
+              </label>
+              <div className="min-w-[210px] flex-[1.5]">
                 <PlaceSearch
                   label="Birth city"
                   value={profilePlace}
@@ -2530,19 +2540,17 @@ export function KundaliDashboard({
                   compact
                 />
               </div>
-              <div className="flex min-w-0 flex-col md:col-span-2 xl:col-span-1">
-                <span aria-hidden="true" className="hidden text-xs font-medium text-transparent select-none xl:block">Actions</span>
-                <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 xl:flex-nowrap">
-                  <ChartNotesButton profileNotes={profile.notes} onCommitNotes={commitProfileNotes} />
-                  <button type="submit" className={`inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500/40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 ${chartInputsChanged ? "ring-2 ring-amber-400/60 ring-offset-1 ring-offset-card" : ""}`}>
-                    {chartInputsChanged ? "Update chart" : "Calculate chart"}
-                    {chartInputsChanged && <><span className="sr-only">Chart inputs changed since calculation</span><span aria-hidden="true" className="size-1.5 rounded-full bg-amber-200" /></>}
-                  </button>
-                  <button type="button" onClick={openSaveDialog} disabled={savingProfile} className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-[#C05A3A] px-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#AA4C30] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 disabled:cursor-wait disabled:opacity-60">
-                    <Save aria-hidden="true" className="size-3.5 shrink-0" />
-                    {saveButtonLabel}
-                  </button>
-                </div>
+              <span aria-hidden="true" className="mx-0.5 hidden h-7 w-px self-center bg-stone-200 dark:bg-stone-700 xl:block" />
+              <div className="flex w-full min-w-0 items-center gap-1 xl:w-auto xl:shrink-0">
+                <ChartNotesButton profileNotes={profile.notes} onCommitNotes={commitProfileNotes} />
+                <button type="submit" className={`inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500/40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 ${chartInputsChanged ? "ring-2 ring-amber-400/60 ring-offset-1 ring-offset-card" : ""}`}>
+                  {chartInputsChanged ? "Update chart" : "Calculate chart"}
+                  {chartInputsChanged && <><span className="sr-only">Chart inputs changed since calculation</span><span aria-hidden="true" className="size-1.5 rounded-full bg-amber-200" /></>}
+                </button>
+                <button type="button" onClick={openSaveDialog} disabled={savingProfile} className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-[#C05A3A] px-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#AA4C30] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 disabled:cursor-wait disabled:opacity-60">
+                  <Save aria-hidden="true" className="size-3.5 shrink-0" />
+                  {saveButtonLabel}
+                </button>
               </div>
             </div>
           </form>
@@ -2569,7 +2577,7 @@ export function KundaliDashboard({
         {selectedDashboardTab !== "jamakkol" && (
           <>
           <nav aria-label="Kundali analysis" className="flex min-w-0 items-center gap-2 border-b border-border">
-            <div role="tablist" aria-label="Primary analysis tabs" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain scroll-smooth">
+            <div role="tablist" aria-label="Primary analysis tabs" className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain scroll-smooth">
               {visiblePrimaryTabs.map(({ id, label }) => (
                 <button
                   key={id}
@@ -2794,15 +2802,14 @@ export function KundaliDashboard({
         <div className="flex flex-col gap-4">
         {displayError && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 size-4 shrink-0" /><span>{displayError}</span></div>}
         <div>
-          <PanchangStrip date={displayData?.input.date ?? profile.date} planets={displayData?.planets ?? []} houseSystem={houseSystem} language={language} />
+          <PanchangStrip date={displayData?.input.date ?? profile.date} planets={displayData?.planets ?? []} language={language} />
         </div>
-        <section aria-label="Calculation and birth time rectification controls" className="rounded-xl border border-border bg-card px-3.5 py-1.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <section aria-label="Calculation and birth time rectification controls" className="rounded-xl border border-border bg-white px-3 py-2 shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:bg-stone-950">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-3">
             <CoreCalculationControls ayanamsaDegrees={displayData?.ayanamsa.degrees} />
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border pt-1.5 md:border-0 md:pt-0">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-1.5 md:border-0 md:pt-0">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span title="Birth Time Rectification — nudge birth time to test Lagna & D9 shifts" className="inline-flex h-6 items-center rounded-md bg-[#FBE9E1] px-2 text-[10px] font-bold tracking-wide text-[#A9472A]">BTR</span>
-                <span className="text-xs font-medium text-muted-foreground">Birth time rectification</span>
                 <time className="font-mono text-xs font-semibold tabular-nums text-foreground" dateTime={`${activeBirthProfile.date}T${activeBirthProfile.time}`}>
                   {formatBtrTime(activeBirthProfile.time)}
                 </time>
@@ -2812,30 +2819,32 @@ export function KundaliDashboard({
                   </span>
                 )}
               </div>
-              <div role="group" aria-label="Birth time adjustment" className="flex shrink-0 items-center gap-1">
-                {([
-                  { seconds: -300, label: "-5m", title: "Subtract 5 minutes" },
-                  { seconds: -60, label: "-1m", title: "Subtract 1 minute" },
-                  { seconds: 60, label: "+1m", title: "Add 1 minute" },
-                  { seconds: 300, label: "+5m", title: "Add 5 minutes" },
-                ]).map(({ seconds, label, title }) => (
-                  <button
-                    key={seconds}
-                    type="button"
-                    onClick={() => adjustBirthTime(seconds)}
-                    disabled={!activeBirthProfile.date || !activeBirthProfile.time}
-                    title={title}
-                    aria-label={title}
-                    className="h-9 min-w-[42px] rounded-lg border border-border bg-card px-2.5 text-xs font-semibold tabular-nums text-foreground transition-colors hover:border-[#D9A18B] hover:bg-[#FDF2EC] hover:text-[#A9472A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 disabled:cursor-not-allowed disabled:opacity-50 md:h-8 md:min-w-0 dark:hover:bg-[#C05A3A]/10 dark:hover:text-orange-200"
-                  >
-                    {label}
-                  </button>
-                ))}
+              <div role="group" aria-label="Birth time adjustment" className="flex shrink-0 items-center gap-2">
+                <div className="inline-flex h-8 items-center divide-x divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-stone-50/60 dark:divide-stone-700 dark:border-stone-700 dark:bg-stone-900">
+                  {([
+                    { seconds: -300, label: "-5m", title: "Subtract 5 minutes" },
+                    { seconds: -60, label: "-1m", title: "Subtract 1 minute" },
+                    { seconds: 60, label: "+1m", title: "Add 1 minute" },
+                    { seconds: 300, label: "+5m", title: "Add 5 minutes" },
+                  ]).map(({ seconds, label, title }) => (
+                    <button
+                      key={seconds}
+                      type="button"
+                      onClick={() => adjustBirthTime(seconds)}
+                      disabled={!activeBirthProfile.date || !activeBirthProfile.time}
+                      title={title}
+                      aria-label={title}
+                      className="h-8 px-2.5 text-xs font-semibold tabular-nums text-foreground transition-colors hover:bg-stone-100 active:bg-[#FDF2EC] active:text-[#B44E2F] focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C05A3A]/50 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-stone-800 dark:active:bg-[#C05A3A]/15 dark:active:text-orange-200"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 {btrOffsetSeconds !== 0 && (
                   <button
                     type="button"
                     onClick={() => adjustBirthTime(-btrOffsetSeconds)}
-                    className="ml-1 h-9 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:h-8"
+                    className="h-8 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   >
                     Reset
                   </button>

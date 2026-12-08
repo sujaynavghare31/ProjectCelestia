@@ -19,6 +19,8 @@ function normalizeTime(time: string) {
 }
 
 export function createEphemerisUrl(input: EphemerisRequest) {
+  const zodiacMode = input.zodiacMode ?? "sidereal";
+  const isKp = input.calculationMode === "kp" || input.kp === true;
   const params: Record<string, string> = {
     date: input.date,
     time: normalizeTime(input.time),
@@ -27,8 +29,8 @@ export function createEphemerisUrl(input: EphemerisRequest) {
     tz: input.timezone.trim(),
     ayanamsa: input.ayanamsa.toLowerCase(),
     nodeType: input.nodeType,
-    zodiacMode: input.zodiacMode ?? "sidereal",
-    houseSystem: input.houseSystem ?? "placidus",
+    zodiacMode,
+    houseSystem: isKp ? "placidus" : input.houseSystem ?? (zodiacMode === "tropical" ? "placidus" : "equal"),
   };
   if (input.nameFirstLetter !== undefined) {
     const initial = input.nameFirstLetter.trim();

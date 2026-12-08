@@ -63,8 +63,39 @@ describe("ephemeris response cache", () => {
     const gzipBytes = gzipSync(JSON.stringify(value)).byteLength;
     console.info(`[ephemeris-profile] raw=${jsonBytes} gzip=${gzipBytes} breakdown=${JSON.stringify(breakdown)}`);
     expect(response.status).toBe(200);
+    expect(value.input).toMatchObject({ zodiacMode: "sidereal", houseSystem: "equal" });
     expect(value).not.toHaveProperty("dashas");
     expect(jsonBytes).toBeLessThan(60 * 1024);
+  });
+
+  it("keeps KP requests on Placidus even when another house system is supplied", async () => {
+    const response = await POST(new Request("http://localhost/api/ephemeris", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-forwarded-for": "192.0.2.17" },
+      body: JSON.stringify({
+        date: "1990-01-01",
+        time: "12:00:00",
+        lat: 19.076,
+        lng: 72.8777,
+        timezone: "Asia/Kolkata",
+        ayanamsa: "lahiri",
+        nodeType: "true",
+        calculationMode: "kp",
+        houseSystem: "equal",
+      }),
+    }));
+    const body = await response.json() as {
+      input: { houseSystem: string; zodiacMode: string; calculationMode: string };
+      houseCuspSystem: string;
+    };
+
+    expect(response.status).toBe(200);
+    expect(body.input).toMatchObject({
+      houseSystem: "placidus",
+      zodiacMode: "sidereal",
+      calculationMode: "kp",
+    });
+    expect(body.houseCuspSystem).toBe("Placidus");
   });
 
   it("serves canonical GET requests with public edge caching", async () => {

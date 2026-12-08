@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, ChevronDown, Maximize2, Settings } from "lucide-react";
-import type { ChartStyle, CuspSystem } from "@/lib/kundali-types";
+import { CalendarDays, Maximize2, Settings } from "lucide-react";
+import type { ChartStyle, CuspSystem, HouseSystem, ZodiacMode } from "@/lib/kundali-types";
+import { AstroDateSelect, AstroTimeSelect } from "@/components/ui/astro-date-time-select";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useKundaliStore } from "@/lib/kundali-store";
 import { AYANAMSA_OPTIONS } from "@/lib/ayanamsa-options";
@@ -14,6 +15,19 @@ const CHART_STYLES: Array<{ value: ChartStyle; label: string }> = [
   { value: "placidus", label: "Placidus" },
   { value: "bhava", label: "Bhava Cusps" },
 ];
+
+const HOUSE_SYSTEM_OPTIONS: Record<ZodiacMode, Array<{ value: HouseSystem; label: string }>> = {
+  sidereal: [
+    { value: "equal", label: "Equal" },
+    { value: "placidus", label: "Placidus" },
+    { value: "carter", label: "Carter" },
+  ],
+  tropical: [
+    { value: "placidus", label: "Placidus" },
+    { value: "equal", label: "Equal" },
+    { value: "carter", label: "Carter" },
+  ],
+};
 
 function ChartStyleIcon({ style }: { style: ChartStyle }) {
   return (
@@ -69,6 +83,8 @@ export default function ChartControls({
   onTransitModeChange: (value: "current" | "specific") => void;
 }) {
   const [customPickerOpen, setCustomPickerOpen] = useState(false);
+  const [draftTransitDate, setDraftTransitDate] = useState(transitDate);
+  const [draftTransitTime, setDraftTransitTime] = useState(transitTime);
   const customPickerRef = useRef<HTMLFieldSetElement>(null);
   const transitLabel = chartMode === "transit" ? "Show transit labels" : "Overlay current transit";
   const transitOptions = [
@@ -76,6 +92,17 @@ export default function ChartControls({
     { value: "live", label: "Live", active: overlayTransits && transitMode === "current" },
     { value: "custom", label: "Custom", active: overlayTransits && transitMode === "specific" },
   ] as const;
+
+  useEffect(() => {
+    setDraftTransitDate(transitDate);
+    setDraftTransitTime(transitTime);
+  }, [transitDate, transitTime]);
+
+  const applyTransitMoment = () => {
+    onTransitDateChange(draftTransitDate);
+    onTransitTimeChange(draftTransitTime);
+    setCustomPickerOpen(false);
+  };
 
   useEffect(() => {
     if (!customPickerOpen) return;
@@ -143,15 +170,16 @@ export default function ChartControls({
               </div>
             </div>
             {overlayTransits && transitMode === "specific" && customPickerOpen && (
-              <div className="absolute right-0 top-full z-30 mt-2 flex w-full max-w-[min(22rem,calc(100vw-2rem))] flex-wrap items-end justify-end gap-2 rounded-xl border border-border bg-card p-3 shadow-lg sm:w-[22rem]">
-                <label className="flex min-w-[150px] flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:flex-initial">
+              <div className="absolute right-0 top-full z-30 mt-2 flex w-full max-w-[min(34rem,calc(100vw-2rem))] flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3 shadow-lg sm:w-[34rem]">
+                <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5"><CalendarDays className="size-3.5" /> Transit date</span>
-                  <input aria-label="Transit date" type="date" value={transitDate} onChange={(event) => onTransitDateChange(event.target.value)} className="h-9 rounded-lg border border-input bg-card px-2.5 text-xs text-card-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/40" />
+                  <AstroDateSelect id="transit-date" value={draftTransitDate} onChange={setDraftTransitDate} />
                 </label>
-                <label className="flex min-w-[130px] flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:flex-initial">
+                <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground">
                   Local time
-                  <input aria-label="Transit time" type="time" step="1" value={transitTime} onChange={(event) => onTransitTimeChange(event.target.value)} className="h-9 rounded-lg border border-input bg-card px-2.5 text-xs text-card-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/40" />
+                  <AstroTimeSelect id="transit-time" value={draftTransitTime} onChange={setDraftTransitTime} />
                 </label>
+                <button type="button" onClick={applyTransitMoment} disabled={!draftTransitDate || !draftTransitTime} className="h-10 rounded-lg bg-[#C05A3A] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#A94B30] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 disabled:cursor-not-allowed disabled:opacity-50">Apply</button>
               </div>
             )}
           </fieldset>
@@ -267,41 +295,51 @@ export function CoreCalculationControls({ ayanamsaDegrees }: { ayanamsaDegrees?:
       <fieldset className="w-full min-w-0 sm:w-auto">
         <legend className="sr-only">Zodiac system</legend>
         <div className="inline-flex rounded-xl bg-muted p-0.5">
-          <button type="button" aria-pressed={zodiacMode === "sidereal"} onClick={() => setZodiacMode("sidereal")} className={`h-8 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${zodiacMode === "sidereal" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-            Nirayana (Sidereal)
+          <button type="button" aria-pressed={zodiacMode === "sidereal"} onClick={() => setZodiacMode("sidereal")} className={`h-8 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${zodiacMode === "sidereal" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+            Vedic · Nirayana
           </button>
-          <button type="button" aria-pressed={zodiacMode === "tropical"} onClick={() => setZodiacMode("tropical")} className={`h-8 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${zodiacMode === "tropical" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-            Sayana (Tropical)
+          <button type="button" aria-pressed={zodiacMode === "tropical"} onClick={() => setZodiacMode("tropical")} className={`h-8 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${zodiacMode === "tropical" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+            Western · Sayana
           </button>
         </div>
       </fieldset>
-      <label className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2 text-[11px] text-muted-foreground" title={zodiacMode === "tropical" ? "Ayanamsa applies only to Nirayana (Sidereal)" : "Ayanamsa"}>
-        <span>Ayanamsa</span>
-        <span className="relative inline-flex min-w-0 items-center">
-          <select
-            aria-label="Ayanamsa"
-            value={ayanamsa}
-            onChange={(event) => setAyanamsa(event.target.value)}
-            disabled={zodiacMode === "tropical"}
-            title={zodiacMode === "tropical" ? "Ayanamsa applies only to Nirayana (Sidereal)" : "Ayanamsa"}
-            className="max-w-[145px] appearance-none bg-transparent pr-5 text-[11px] font-semibold text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {AYANAMSA_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-0 size-4 text-slate-400" />
-        </span>
-        <span className="border-l border-border pl-1.5 font-mono text-[10px] tabular-nums text-muted-foreground">{ayanamsaDegrees === undefined ? "—" : `${ayanamsaDegrees.toFixed(2)}°`}</span>
-      </label>
-      <label className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2 text-[11px] text-muted-foreground">
-        <span>House cusp</span>
-        <span className="relative inline-flex items-center">
-          <select aria-label="House cusp system" value={houseSystem} onChange={(event) => { const next = event.target.value as "placidus" | "carter" | "equal"; setHouseSystem(next); if (next === "carter") useKundaliStore.getState().setCarterZodiac("nirayanaA"); }} className="appearance-none bg-transparent pr-5 text-[11px] font-semibold text-foreground outline-none">
-            <option value="placidus">Placidus</option>
-            <option value="equal">Equal</option>
-            <option value="carter">Carter</option>
-          </select>
-          <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-0 size-4 text-slate-400" />
-        </span>
+      {zodiacMode === "sidereal" && (
+        <label className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-card px-2 text-[11px] text-muted-foreground">
+          <span>Ayanamsa</span>
+          <span className="relative inline-flex min-w-0 items-center">
+            <Select value={ayanamsa} onValueChange={setAyanamsa}>
+              <SelectTrigger
+                aria-label="Ayanamsa"
+                title="Ayanamsa"
+                className="h-6 w-[145px] min-w-0 rounded-none border-0 bg-transparent p-0 text-[11px] font-semibold shadow-none focus-visible:ring-0"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper" side="bottom" sideOffset={6} align="start" avoidCollisions={false} className="z-[110] !bg-card !text-foreground shadow-md">
+                {AYANAMSA_OPTIONS.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </span>
+          <span className="border-l border-border pl-1.5 font-mono text-[10px] tabular-nums text-muted-foreground">{ayanamsaDegrees === undefined ? "—" : `${ayanamsaDegrees.toFixed(2)}°`}</span>
+        </label>
+      )}
+      <label className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-card px-2 text-[11px] text-muted-foreground">
+        <span>{zodiacMode === "sidereal" ? "Bhava cusps" : "House system"}</span>
+        <Select
+          value={houseSystem}
+          onValueChange={(value) => {
+            const next = value as "placidus" | "carter" | "equal";
+            setHouseSystem(next);
+            if (next === "carter") useKundaliStore.getState().setCarterZodiac("nirayanaA");
+          }}
+        >
+          <SelectTrigger aria-label={zodiacMode === "sidereal" ? "Bhava cusps" : "House system"} className="h-6 w-[100px] min-w-0 rounded-none border-0 bg-transparent p-0 text-[11px] font-semibold shadow-none focus-visible:ring-0">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" side="bottom" sideOffset={6} align="start" avoidCollisions={false} className="z-[110] !bg-card !text-foreground shadow-md">
+            {HOUSE_SYSTEM_OPTIONS[zodiacMode].map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </label>
     </div>
   );
