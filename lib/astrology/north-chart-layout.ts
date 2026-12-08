@@ -14,23 +14,54 @@ export type NorthChartViewBox = {
 export const NORTH_VIEWBOX_OFF: NorthChartViewBox = {
   x: 0,
   y: 0,
-  width: 420,
-  height: 420,
-  squareX: 10,
-  squareY: 10,
+  width: 412,
+  height: 412,
+  squareX: 6,
+  squareY: 6,
 };
 
 export const NORTH_VIEWBOX_TRANSIT: NorthChartViewBox = {
   x: 0,
   y: 0,
-  width: 640,
-  height: 580,
-  squareX: 120,
-  squareY: 90,
+  width: 576,
+  height: 528,
+  squareX: 88,
+  squareY: 64,
 };
 
-export function northChartViewBox(transitActive: boolean) {
-  return transitActive ? NORTH_VIEWBOX_TRANSIT : NORTH_VIEWBOX_OFF;
+const NORTH_TRANSIT_REFERENCE = { squareX: 120, squareY: 90 };
+const NORTH_LEFT_TRANSIT_HOUSES = new Set([3, 4, 5]);
+const NORTH_RIGHT_TRANSIT_HOUSES = new Set([9, 10, 11]);
+const NORTH_TOP_TRANSIT_HOUSES = new Set([1, 2, 12]);
+const NORTH_BOTTOM_TRANSIT_HOUSES = new Set([6, 7, 8]);
+const NORTH_TRANSIT_SIDE_GUTTER = 88;
+const NORTH_TRANSIT_DENSE_SIDE_GUTTER = 144;
+
+export function northChartViewBox(transitActive: boolean, transitHouses: readonly number[] = []): NorthChartViewBox {
+  if (!transitActive) return NORTH_VIEWBOX_OFF;
+
+  const transitCounts = new Map<number, number>();
+  transitHouses.forEach((house) => transitCounts.set(house, (transitCounts.get(house) ?? 0) + 1));
+  const sideGutter = (houses: Set<number>) => {
+    const activeHouses = transitHouses.filter((house) => houses.has(house));
+    if (activeHouses.length === 0) return 6;
+    return activeHouses.some((house) => (transitCounts.get(house) ?? 0) > 6)
+      ? NORTH_TRANSIT_DENSE_SIDE_GUTTER
+      : NORTH_TRANSIT_SIDE_GUTTER;
+  };
+  const left = sideGutter(NORTH_LEFT_TRANSIT_HOUSES);
+  const right = sideGutter(NORTH_RIGHT_TRANSIT_HOUSES);
+  const top = transitHouses.some((house) => NORTH_TOP_TRANSIT_HOUSES.has(house)) ? 64 : 6;
+  const bottom = transitHouses.some((house) => NORTH_BOTTOM_TRANSIT_HOUSES.has(house)) ? 64 : 6;
+
+  return {
+    x: 0,
+    y: 0,
+    width: left + NORTH_CHART_SIZE + right,
+    height: top + NORTH_CHART_SIZE + bottom,
+    squareX: left,
+    squareY: top,
+  };
 }
 
 export const NORTH_HOUSE_POLYGONS: Record<number, readonly NorthChartPoint[]> = {
@@ -132,24 +163,28 @@ export type NorthTransitCalloutLayout = {
     | null;
 };
 
-export function northTransitCalloutLayout(house: number, count: number): NorthTransitCalloutLayout | null {
+export function northTransitCalloutLayout(
+  house: number,
+  count: number,
+  viewBox: NorthChartViewBox = NORTH_VIEWBOX_TRANSIT,
+): NorthTransitCalloutLayout | null {
   const zone = NORTH_TRANSIT_ZONE_BOUNDS[house];
   const localTarget = NORTH_TRANSIT_ARROW_TARGETS[house];
   if (!zone || !localTarget || count < 1) return null;
 
   const arrowTarget: NorthChartPoint = [
-    NORTH_VIEWBOX_TRANSIT.squareX + localTarget[0],
-    NORTH_VIEWBOX_TRANSIT.squareY + localTarget[1],
+    NORTH_TRANSIT_REFERENCE.squareX + localTarget[0],
+    NORTH_TRANSIT_REFERENCE.squareY + localTarget[1],
   ];
 
   if (SIDE_EDGE_HOUSES.has(house)) {
     const isLeft = house === 3 || house === 4 || house === 5;
     const bracketX = isLeft
-      ? NORTH_VIEWBOX_TRANSIT.squareX - 4
-      : NORTH_VIEWBOX_TRANSIT.squareX + NORTH_CHART_SIZE + 4;
+      ? NORTH_TRANSIT_REFERENCE.squareX - 4
+      : NORTH_TRANSIT_REFERENCE.squareX + NORTH_CHART_SIZE + 4;
     const labelAnchorX = isLeft
-      ? NORTH_VIEWBOX_TRANSIT.squareX - 8
-      : NORTH_VIEWBOX_TRANSIT.squareX + NORTH_CHART_SIZE + 8;
+      ? NORTH_TRANSIT_REFERENCE.squareX - 8
+      : NORTH_TRANSIT_REFERENCE.squareX + NORTH_CHART_SIZE + 8;
     const labelAnchor = isLeft ? "end" : "start";
     const rowCount = count > 6 ? Math.ceil(count / 2) : count;
     const rowGap = 16;
@@ -160,8 +195,8 @@ export function northTransitCalloutLayout(house: number, count: number): NorthTr
         const row = Math.floor(index / 2);
         const column = index % 2;
         const x = isLeft
-          ? column === 0 ? NORTH_VIEWBOX_TRANSIT.squareX - 70 : labelAnchorX
-          : column === 0 ? labelAnchorX : NORTH_VIEWBOX_TRANSIT.squareX + NORTH_CHART_SIZE + 70;
+          ? column === 0 ? NORTH_TRANSIT_REFERENCE.squareX - 80 : labelAnchorX
+          : column === 0 ? labelAnchorX : NORTH_TRANSIT_REFERENCE.squareX + NORTH_CHART_SIZE + 80;
         return { x, y: firstY + row * rowGap, textAnchor: labelAnchor as "start" | "end" };
       }
       return { x: labelAnchorX, y: firstY + index * rowGap, textAnchor: labelAnchor as "start" | "end" };
@@ -170,14 +205,14 @@ export function northTransitCalloutLayout(house: number, count: number): NorthTr
     const bracket = count > 1
       ? { orientation: "vertical" as const, x: bracketX, y1: Math.min(...ys) - 8, y2: Math.max(...ys) + 5 }
       : null;
-    return {
+    return translateNorthTransitLayout({
       orientation: "vertical",
       textAnchor: labelAnchor,
       positions,
       arrowStart: [bracketX, anchorY],
       arrowTarget,
       bracket,
-    };
+    }, viewBox);
   }
 
   const centerX = zone.x + zone.width / 2;
@@ -186,15 +221,16 @@ export function northTransitCalloutLayout(house: number, count: number): NorthTr
   let positions: NorthTransitCalloutLayout["positions"];
   if (count >= 4) {
     const rows = Math.ceil(count / 2);
-    const rowGap = rows === 1 ? 0 : 50 / (rows - 1);
-    const firstY = isTop ? 18 : 512;
+    const firstY = isTop ? 36 : 508;
+    const lastY = isTop ? 68 : 540;
+    const rowGap = rows === 1 ? 0 : (lastY - firstY) / (rows - 1);
     positions = Array.from({ length: count }, (_, index) => ({
       x: centerX + (index % 2 === 0 ? -33 : 33),
       y: firstY + Math.floor(index / 2) * rowGap,
       textAnchor: "middle",
     }));
   } else {
-    const centerY = isTop ? 42 : 538;
+    const centerY = isTop ? 52 : 528;
     positions = Array.from({ length: count }, (_, index) => ({
       x: centerX,
       y: centerY + (index - (count - 1) / 2) * 18,
@@ -205,12 +241,30 @@ export function northTransitCalloutLayout(house: number, count: number): NorthTr
   const bracket = count > 1
     ? { orientation: "horizontal" as const, x1: zone.x + 12, x2: zone.x + zone.width - 12, y: bracketY }
     : null;
-  return {
+  return translateNorthTransitLayout({
     orientation: "horizontal",
     textAnchor: "middle",
     positions,
     arrowStart: [centerX, count > 1 ? bracketY : isTop ? 68 : 512],
     arrowTarget,
+    bracket,
+  }, viewBox);
+}
+
+function translateNorthTransitLayout(layout: NorthTransitCalloutLayout, viewBox: NorthChartViewBox): NorthTransitCalloutLayout {
+  const dx = viewBox.squareX - NORTH_TRANSIT_REFERENCE.squareX;
+  const dy = viewBox.squareY - NORTH_TRANSIT_REFERENCE.squareY;
+  const bracket = layout.bracket?.orientation === "vertical"
+    ? { ...layout.bracket, x: layout.bracket.x + dx, y1: layout.bracket.y1 + dy, y2: layout.bracket.y2 + dy }
+    : layout.bracket
+      ? { ...layout.bracket, x1: layout.bracket.x1 + dx, x2: layout.bracket.x2 + dx, y: layout.bracket.y + dy }
+      : null;
+
+  return {
+    ...layout,
+    positions: layout.positions.map((position) => ({ ...position, x: position.x + dx, y: position.y + dy })),
+    arrowStart: [layout.arrowStart[0] + dx, layout.arrowStart[1] + dy],
+    arrowTarget: [layout.arrowTarget[0] + dx, layout.arrowTarget[1] + dy],
     bracket,
   };
 }

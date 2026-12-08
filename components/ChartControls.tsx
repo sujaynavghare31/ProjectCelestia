@@ -121,14 +121,14 @@ export default function ChartControls({
   }, [customPickerOpen]);
 
   return (
-    <div className="flex flex-col justify-between gap-2 border-b border-border bg-muted/10 p-2.5 sm:gap-2.5 sm:p-3 lg:min-h-[108px] lg:gap-2 lg:px-3 lg:py-1.5">
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+    <div className="flex flex-col justify-between gap-2 border-b border-border bg-muted/10 p-2.5 sm:gap-2.5 sm:p-3 lg:min-h-[104px] lg:gap-2 lg:px-3 lg:py-1">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between lg:flex-nowrap">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 lg:flex-nowrap lg:gap-x-2">
           <div className="min-w-0">
             <p className="text-sm font-semibold">Primary chart · D1</p>
             <p className="mt-0.5 text-xs text-muted-foreground">{chartMode === "transit" ? "Current transit chart" : "Birth chart"}</p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground lg:shrink-0">
             <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
             {ascendantLabel}
           </span>
@@ -197,7 +197,7 @@ export default function ChartControls({
             onClick={onOpenSettings}
             aria-label="Chart settings"
             title="Customize Zodiac system, House cusps, Upagrahas & chart labels"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#C05A3A]/40 bg-[#FDF2EC] px-3 text-xs font-semibold text-[#B44E2F] transition-colors hover:bg-[#FBE6DA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 sm:text-sm"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#C05A3A]/40 bg-[#FDF2EC] px-3 text-xs font-semibold text-[#B44E2F] transition-colors hover:bg-[#FBE6DA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 sm:text-sm lg:px-2 lg:text-xs"
           >
             <Settings aria-hidden="true" className="size-4 shrink-0" />
             Chart settings

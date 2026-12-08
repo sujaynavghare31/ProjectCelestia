@@ -6,6 +6,9 @@ import { ThemeProvider } from "next-themes";
 import { isLocalClerkFallback } from "@/lib/clerk-config";
 import { useKundaliStore } from "@/lib/kundali-store";
 
+// DARK MODE TEMPORARILY DISABLED — kept commented for future re-enable
+// Previous theme behavior: <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+
 const DevanagariFontStyles = dynamic(() => import("@/components/ui/DevanagariFontStyles"), {
   ssr: false,
 });
@@ -29,7 +32,7 @@ export function Providers({ children }: Readonly<{ children: React.ReactNode }>)
 
   if (isLocalClerkFallback) {
     return (
-      <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+      <ThemeProvider attribute="class" defaultTheme="light" forcedTheme="light" enableSystem={false} disableTransitionOnChange>
         {optionalFonts}
         {children}
       </ThemeProvider>
@@ -38,7 +41,7 @@ export function Providers({ children }: Readonly<{ children: React.ReactNode }>)
 
   return (
     <ClerkProvider>
-      <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+      <ThemeProvider attribute="class" defaultTheme="light" forcedTheme="light" enableSystem={false} disableTransitionOnChange>
         {optionalFonts}
         {children}
       </ThemeProvider>

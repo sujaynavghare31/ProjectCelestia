@@ -17,7 +17,7 @@ export function calculateKharaPoints(position: ZodiacPosition) {
 
   return {
     navamsaSign,
-    sixtyFourthNavamsaSign: normalizeSign(navamsaSign + 7),
+    sixtyFourthNavamsaSign: normalizeSign(navamsaSign + 3),
     drekkanaSign,
     twentySecondDrekkanaSign: normalizeSign(drekkanaSign + 7),
   };

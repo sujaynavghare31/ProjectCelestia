@@ -35,6 +35,9 @@ export default function PlaceSearch({
   label = "Place of birth",
   compact = false,
   disabled = false,
+  hideLabel = false,
+  active = true,
+  showCoordinateControl = true,
   onInvalidDraftChange,
 }: {
   value: Place;
@@ -42,6 +45,9 @@ export default function PlaceSearch({
   label?: string;
   compact?: boolean;
   disabled?: boolean;
+  hideLabel?: boolean;
+  active?: boolean;
+  showCoordinateControl?: boolean;
   onInvalidDraftChange?: (invalid: boolean) => void;
 }) {
   const id = useId();
@@ -152,6 +158,10 @@ export default function PlaceSearch({
 
   useEffect(() => () => detectController.current?.abort(), []);
 
+  useEffect(() => {
+    if (!active) setOpen(false);
+  }, [active]);
+
   const selectPlace = (place: Suggestion) => {
     const selected = { ...place, source: place.source === "popular" ? "popular" as const : "search" as const };
     onChange(selected);
@@ -200,6 +210,7 @@ export default function PlaceSearch({
   };
 
   const handleBlur = () => {
+    if (!active) return;
     window.setTimeout(() => {
       if (containerRef.current?.contains(document.activeElement)) return;
       setOpen(false);
@@ -284,7 +295,7 @@ export default function PlaceSearch({
 
   return (
     <div ref={containerRef} className="relative min-w-0">
-      <label htmlFor={inputId} className={`block text-xs font-medium text-foreground ${compact ? "mb-1" : "mb-1.5"}`}>{label}</label>
+      {!hideLabel && <label htmlFor={inputId} className={`block text-xs font-medium text-foreground ${compact ? "mb-1" : "mb-1.5"}`}>{label}</label>}
       <div className={`flex min-w-0 items-center border border-input bg-card transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30 ${compact ? "h-10 rounded-xl" : "h-11 rounded-lg"}`}>
         <div className="relative flex h-full min-w-0 flex-1 items-center">
           <MapPin aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -292,6 +303,7 @@ export default function PlaceSearch({
             id={inputId}
             type="text"
             role="combobox"
+            aria-label={label}
             aria-autocomplete="list"
             aria-expanded={open && suggestions.length > 0}
             aria-controls={open && suggestions.length > 0 ? listboxId : undefined}
@@ -342,16 +354,18 @@ export default function PlaceSearch({
             <X aria-hidden="true" className="size-3.5" />
           </button>
         )}
-        <button
-          type="button"
-          aria-label="Enter coordinates"
-          title="Enter coordinates"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={openCoordinates}
-          className="mr-1 grid h-8 shrink-0 place-items-center rounded-md px-2 text-[10px] font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          Coords
-        </button>
+        {showCoordinateControl && (
+          <button
+            type="button"
+            aria-label="Enter coordinates"
+            title="Enter coordinates"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={openCoordinates}
+            className="mr-1 grid h-8 shrink-0 place-items-center rounded-md px-2 text-[10px] font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            Coords
+          </button>
+        )}
       </div>
 
       {(open || coordinatesOpen) && (

@@ -22,11 +22,77 @@ const distance = (first: readonly number[], second: readonly number[]) =>
 describe("North Indian chart geometry", () => {
   it("uses shared tight and transit viewBox presets for D1 and every varga", () => {
     expect(northChartViewBox(false)).toEqual(NORTH_VIEWBOX_OFF);
-    expect(northChartViewBox(true)).toEqual(NORTH_VIEWBOX_TRANSIT);
-    expect(NORTH_VIEWBOX_OFF).toMatchObject({ width: 420, height: 420, squareX: 10, squareY: 10 });
-    expect(NORTH_VIEWBOX_TRANSIT).toMatchObject({ width: 640, height: 580, squareX: 120, squareY: 90 });
-    expect(NORTH_VIEWBOX_OFF.width - 20).toBe(NORTH_CHART_SIZE);
-    expect(NORTH_VIEWBOX_TRANSIT.width - 240).toBe(NORTH_CHART_SIZE);
+    expect(NORTH_VIEWBOX_OFF).toMatchObject({ width: 412, height: 412, squareX: 6, squareY: 6 });
+    expect(NORTH_VIEWBOX_TRANSIT).toMatchObject({ width: 576, height: 528, squareX: 88, squareY: 64 });
+    expect(NORTH_VIEWBOX_OFF.width - 12).toBe(NORTH_CHART_SIZE);
+    expect(NORTH_VIEWBOX_TRANSIT.width - 176).toBe(NORTH_CHART_SIZE);
+    expect(NORTH_VIEWBOX_TRANSIT.height - 128).toBe(NORTH_CHART_SIZE);
+  });
+
+  it("uses one union-based transit viewBox for the D1 and D9 chart pair", () => {
+    const d1TransitHouses = [3, 4, 10];
+    const d9TransitHouses = [1, 9];
+    const sharedViewBox = northChartViewBox(true, [...d1TransitHouses, ...d9TransitHouses]);
+
+    expect(sharedViewBox).toEqual({ x: 0, y: 0, width: 576, height: 470, squareX: 88, squareY: 64 });
+    expect(northChartViewBox(true, [...d1TransitHouses, ...d9TransitHouses])).toEqual(sharedViewBox);
+    expect(northChartViewBox(false, [...d1TransitHouses, ...d9TransitHouses])).toEqual(NORTH_VIEWBOX_OFF);
+  });
+
+  it("adds transit gutters only on edges containing callouts", () => {
+    expect(northChartViewBox(true, [3])).toEqual({
+      x: 0,
+      y: 0,
+      width: 494,
+      height: 412,
+      squareX: 88,
+      squareY: 6,
+    });
+    expect(northChartViewBox(true, [2])).toEqual({
+      x: 0,
+      y: 0,
+      width: 412,
+      height: 470,
+      squareX: 6,
+      squareY: 64,
+    });
+    expect(northChartViewBox(true)).toEqual(NORTH_VIEWBOX_OFF);
+  });
+
+  it("keeps dense side transit-label columns inside their expanded viewBox", () => {
+    const leftViewBox = northChartViewBox(true, Array.from({ length: 7 }, () => 3));
+    const rightViewBox = northChartViewBox(true, Array.from({ length: 7 }, () => 9));
+
+    expect(leftViewBox).toMatchObject({ width: 550, height: 412, squareX: 144, squareY: 6 });
+    expect(rightViewBox).toMatchObject({ width: 550, height: 412, squareX: 6, squareY: 6 });
+
+    for (const [house, viewBox] of [[3, leftViewBox], [9, rightViewBox]] as const) {
+      const layout = northTransitCalloutLayout(house, 7, viewBox);
+      expect(layout).not.toBeNull();
+      const bounds = (layout?.positions ?? []).map(({ x, y, textAnchor }) => ({
+        left: textAnchor === "start" ? x : x - 64,
+        right: textAnchor === "start" ? x + 64 : x,
+        top: y - 7,
+        bottom: y + 7,
+      }));
+
+      expect(bounds.every(({ left, right, top, bottom }) =>
+        left >= viewBox.x
+        && right <= viewBox.x + viewBox.width
+        && top >= viewBox.y
+        && bottom <= viewBox.y + viewBox.height,
+      )).toBe(true);
+      expect(bounds[0].right).toBeLessThan(bounds[1].left);
+    }
+  });
+
+  it("translates callouts into the exact chart bounds of the shared viewBox", () => {
+    const viewBox = northChartViewBox(true, [3]);
+    const layout = northTransitCalloutLayout(3, 1, viewBox);
+
+    expect(layout?.arrowTarget).toEqual([viewBox.squareX + 10, viewBox.squareY + 100]);
+    expect(layout?.positions[0]?.x).toBe(viewBox.squareX - 8);
+    expect((layout?.positions[0]?.x ?? Number.NEGATIVE_INFINITY) - 64).toBeGreaterThanOrEqual(viewBox.x);
   });
 
   it("keeps all sign labels inside their houses and at least 10 units from arrow targets", () => {
@@ -72,6 +138,9 @@ describe("North Indian chart geometry", () => {
 
   it("gives all twelve houses fixed, non-overlapping transit zones for two to four planets", () => {
     const houses = Array.from({ length: 12 }, (_, index) => index + 1);
+    const sharedViewBox = northChartViewBox(true, houses);
+    const shiftX = sharedViewBox.squareX - 120;
+    const shiftY = sharedViewBox.squareY - 90;
     const labelBounds: { house: number; left: number; right: number; top: number; bottom: number }[] = [];
 
     for (let firstIndex = 0; firstIndex < houses.length; firstIndex += 1) {
@@ -90,14 +159,14 @@ describe("North Indian chart geometry", () => {
 
     for (const house of houses) {
       for (const count of [2, 3, 4]) {
-        const layout = northTransitCalloutLayout(house, count);
+        const layout = northTransitCalloutLayout(house, count, sharedViewBox);
         expect(layout, `house ${house} with ${count} transits`).not.toBeNull();
         expect(layout?.positions).toHaveLength(count);
         for (const position of layout?.positions ?? []) {
-          expect(position.x).toBeGreaterThanOrEqual(NORTH_TRANSIT_ZONE_BOUNDS[house].x);
-          expect(position.x).toBeLessThanOrEqual(NORTH_TRANSIT_ZONE_BOUNDS[house].x + NORTH_TRANSIT_ZONE_BOUNDS[house].width);
-          expect(position.y).toBeGreaterThanOrEqual(NORTH_TRANSIT_ZONE_BOUNDS[house].y);
-          expect(position.y).toBeLessThanOrEqual(NORTH_TRANSIT_ZONE_BOUNDS[house].y + NORTH_TRANSIT_ZONE_BOUNDS[house].height);
+          expect(position.x).toBeGreaterThanOrEqual(NORTH_TRANSIT_ZONE_BOUNDS[house].x + shiftX);
+          expect(position.x).toBeLessThanOrEqual(NORTH_TRANSIT_ZONE_BOUNDS[house].x + shiftX + NORTH_TRANSIT_ZONE_BOUNDS[house].width);
+          expect(position.y).toBeGreaterThanOrEqual(NORTH_TRANSIT_ZONE_BOUNDS[house].y + shiftY);
+          expect(position.y).toBeLessThanOrEqual(NORTH_TRANSIT_ZONE_BOUNDS[house].y + shiftY + NORTH_TRANSIT_ZONE_BOUNDS[house].height);
         }
         if (count === 4) {
           for (const position of layout?.positions ?? []) {

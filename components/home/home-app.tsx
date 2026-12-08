@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode
 import { usePathname, useRouter } from "next/navigation";
 import { NAV_PATHS, viewForPath } from "@/lib/seo/routes";
 import HelpCenter from "@/components/home/help-center";
-import { useTheme } from "next-themes";
+// DARK MODE TEMPORARILY DISABLED — kept commented for future re-enable
+// import { useTheme } from "next-themes";
 import { UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import {
@@ -23,12 +24,13 @@ import {
   Heart,
   Info,
   Menu,
-  Moon,
+  // DARK MODE TEMPORARILY DISABLED — kept commented for future re-enable
+  // Moon,
   Orbit,
   RotateCcw,
   PanelTop,
   Sparkles,
-  Sun,
+  // Sun,
   UserRound,
   Wallet,
   WandSparkles,
@@ -205,7 +207,8 @@ function MetricCard({
 function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { resolvedTheme, setTheme } = useTheme();
+  // DARK MODE TEMPORARILY DISABLED — kept commented for future re-enable
+  // const { resolvedTheme, setTheme } = useTheme();
   const language = useKundaliStore((state) => state.language);
   const setLanguage = useKundaliStore((state) => state.setLanguage);
   const languageLabel = language === "initials" ? "English · initials" : language === "hi" ? "Hindi" : language === "mr" ? "Marathi" : "English";
@@ -226,7 +229,8 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
   const [dashboardNavigationRequest, setDashboardNavigationRequest] = useState<{ tab: string; id: number } | null>(null);
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
   const [numerologyData, setNumerologyData] = useState<NumerologyDashboardData | null>(null);
-  const isDark = mounted ? resolvedTheme === "dark" : false;
+  // DARK MODE TEMPORARILY DISABLED — kept commented for future re-enable
+  // const isDark = mounted ? resolvedTheme === "dark" : false;
   const currentYear = new Date().getFullYear();
   const handleNumerologyCalculated = useCallback((data: NumerologyDashboardData) => setNumerologyData(data), []);
 
@@ -360,6 +364,7 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
                 Sign in
               </Link>
             )}
+            {/* Dark mode toggle temporarily disabled — kept commented for future re-enable
             <button
               type="button"
               onClick={() => setTheme(isDark ? "light" : "dark")}
@@ -369,6 +374,7 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
             >
               {!mounted || isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </button>
+            */}
           </div>
 
           <div className="flex shrink-0 items-center gap-2 md:hidden">
@@ -451,6 +457,7 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
                     </SelectContent>
                   </Select>
                 </section>
+                {/* Dark mode toggle temporarily disabled — kept commented for future re-enable
                 <section aria-labelledby="mobile-menu-appearance">
                   <h3 id="mobile-menu-appearance" className="mb-1.5 text-xs font-semibold text-muted-foreground">Appearance</h3>
                   <button type="button" onClick={() => setTheme(isDark ? "light" : "dark")} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-border px-3 text-left text-sm transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
@@ -458,6 +465,7 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
                     Switch to {isDark ? "light" : "dark"} mode
                   </button>
                 </section>
+                */}
                 <button type="button" onClick={() => navigate("about")} className="flex min-h-11 items-center rounded-xl border border-border px-3 text-left text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
                   About Jyotishi
                 </button>

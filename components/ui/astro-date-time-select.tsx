@@ -103,7 +103,7 @@ function selectClassName() {
   return "relative z-10 h-full w-full min-w-0 appearance-none bg-transparent py-0 pl-1 pr-5 text-center text-xs tabular-nums text-stone-800 outline-none transition-colors hover:bg-stone-50/80 focus-visible:bg-stone-50/80 disabled:cursor-not-allowed disabled:opacity-50 dark:text-stone-100 dark:hover:bg-stone-800/70 dark:focus-visible:bg-stone-800/70";
 }
 
-const PILL_CLASS = "inline-flex h-10 box-border w-fit max-w-full min-w-0 items-center divide-x divide-stone-200/80 overflow-hidden rounded-xl border border-stone-200 bg-white text-stone-900 focus-within:border-[#C05A3A] focus-within:ring-2 focus-within:ring-[#C05A3A]/30 dark:divide-stone-700/80 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100";
+const PILL_CLASS = "inline-flex h-10 box-border max-w-full min-w-0 items-center divide-x divide-stone-200/80 overflow-hidden rounded-xl border border-stone-200 bg-white text-stone-900 focus-within:border-[#C05A3A] focus-within:ring-2 focus-within:ring-[#C05A3A]/30 dark:divide-stone-700/80 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100";
 export function AstroDateSelect({
   value,
   onChange,
@@ -151,7 +151,7 @@ export function AstroDateSelect({
   return (
     <div id={id} role="group" aria-label="Date" className={`${PILL_CLASS} ${className}`}>
       {name && <input type="hidden" name={name} value={serializeDateParts(parts)} />}
-      <span className="relative h-full w-[3.5rem] shrink-0">
+      <span className="relative h-full min-w-0 flex-[0.9]">
         <select
           id={id ? `${id}-day` : undefined}
           aria-label="Day"
@@ -168,7 +168,7 @@ export function AstroDateSelect({
         </select>
         <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-1.5 top-1/2 z-20 size-3.5 -translate-y-1/2 text-stone-400 dark:text-stone-500" />
       </span>
-      <span className="relative h-full w-[4rem] shrink-0">
+      <span className="relative h-full min-w-0 flex-1">
         <select
           id={id ? `${id}-month` : undefined}
           aria-label="Month"
@@ -186,7 +186,7 @@ export function AstroDateSelect({
         </select>
         <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-1.5 top-1/2 z-20 size-3.5 -translate-y-1/2 text-stone-400 dark:text-stone-500" />
       </span>
-      <span className="relative h-full w-[4.5rem] shrink-0">
+      <span className="relative h-full min-w-0 flex-[1.2]">
         <select
           id={id ? `${id}-year` : undefined}
           aria-label="Year"
@@ -246,7 +246,7 @@ export function AstroTimeSelect({
 
   const hours = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, "0"));
   const timeSegment = (part: TimePart, label: string, options: string[], width: string) => (
-    <span key={part} className={`relative h-full shrink-0 ${width}`}>
+    <span key={part} className={`relative h-full min-w-0 ${width}`}>
       <select
         id={id ? `${id}-${part}` : undefined}
         aria-label={label}
@@ -266,16 +266,16 @@ export function AstroTimeSelect({
   return (
     <div id={id} role="group" aria-label="Time" className={`${PILL_CLASS} ${className}`}>
       {name && <input type="hidden" name={name} value={serializeTimeParts(parts, showSeconds)} />}
-      {timeSegment("hour", "Hour", hours, "w-[3rem]")}
-      {timeSegment("minute", "Minute", MINUTES_AND_SECONDS, "w-[3rem]")}
-      {showSeconds && timeSegment("second", "Second", MINUTES_AND_SECONDS, "w-[3rem]")}
+      {timeSegment("hour", "Hour", hours, "flex-1")}
+      {timeSegment("minute", "Minute", MINUTES_AND_SECONDS, "flex-1")}
+      {showSeconds && timeSegment("second", "Second", MINUTES_AND_SECONDS, "flex-1")}
       <button
         type="button"
         aria-label={`Switch to ${parts.period === "AM" ? "PM" : "AM"}`}
         aria-pressed={parts.period === "PM"}
         disabled={disabled}
         onClick={togglePeriod}
-        className="grid h-full min-w-[3.5rem] shrink-0 place-items-center px-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C05A3A]/40 disabled:cursor-not-allowed disabled:opacity-50"
+        className="grid h-full min-w-0 flex-[0.9] place-items-center px-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C05A3A]/40 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span className="rounded-lg bg-[#C05A3A]/10 px-2 py-1 text-[11px] font-semibold text-[#A94B30] dark:bg-[#C05A3A]/20 dark:text-[#F0A48B]">{parts.period}</span>
       </button>

@@ -93,7 +93,7 @@ export function ChartNotesButton({
         aria-label="Chart notes"
         aria-expanded={notesExpanded}
         aria-controls={notesExpanded ? "chart-notes-editor" : undefined}
-        className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-card px-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40"
+        className="inline-flex h-10 w-full min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-card px-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 dark:border-stone-700"
       >
         <FileText aria-hidden="true" className="size-3.5" />
         Notes

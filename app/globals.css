@@ -94,6 +94,8 @@
     --body-glow: rgb(53 102 172 / 0.14);
   }
 
+  /*
+  // DARK MODE TEMPORARILY DISABLED — kept commented for future re-enable
   .dark {
     color-scheme: dark;
     --background: 220 26% 11%;
@@ -137,6 +139,7 @@
     --cyan: hsl(var(--champagne-gold));
     --body-glow: rgb(217 128 96 / 0.24);
   }
+  */
 
   * {
     box-sizing: border-box;
@@ -194,9 +197,12 @@
   display: none !important;
 }
 
+/*
+// DARK MODE TEMPORARILY DISABLED — kept commented for future re-enable
 .dark .cosmic-grid {
   background-image: radial-gradient(circle at 1px 1px, rgb(160 178 207 / 0.08) 1px, transparent 0);
 }
+*/
 
 input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0.65;
