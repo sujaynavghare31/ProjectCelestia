@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Crosshair, LoaderCircle, MapPin, Search, X } from "lucide-react";
+import { Crosshair, LoaderCircle, MapPin, X } from "lucide-react";
 import { formatPlaceLabel, type Place } from "@/src/lib/geocode/place";
 
 const RECENTS_KEY = "celestia:recent-places:v1";
@@ -26,7 +26,7 @@ function toPlace(result: GeocodePlace, source: Place["source"]): Suggestion {
 }
 
 function inputClassName(compact: boolean) {
-  return `h-11 w-full min-w-0 truncate rounded-lg border border-input bg-card pl-9 pr-2 text-sm text-card-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60 ${compact ? "xl:h-9" : ""}`;
+  return `h-full w-full min-w-0 flex-1 truncate border-0 bg-transparent pl-9 pr-1 text-sm text-card-foreground outline-none placeholder:text-muted-foreground focus:ring-0 disabled:cursor-not-allowed disabled:opacity-60 ${compact ? "xl:text-xs" : ""}`;
 }
 
 export default function PlaceSearch({
@@ -285,8 +285,8 @@ export default function PlaceSearch({
   return (
     <div ref={containerRef} className="relative min-w-0">
       <label htmlFor={inputId} className="mb-1.5 block text-xs font-medium text-foreground">{label}</label>
-      <div className="flex min-w-0 items-center gap-1.5">
-        <div className="relative min-w-0 flex-1">
+      <div className={`flex h-11 min-w-0 items-center rounded-lg border border-input bg-card transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30 ${compact ? "xl:h-9" : ""}`}>
+        <div className="relative flex h-full min-w-0 flex-1 items-center">
           <MapPin aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
             id={inputId}
@@ -322,9 +322,7 @@ export default function PlaceSearch({
             onKeyDown={handleKeyDown}
           />
         </div>
-        {loading
-          ? <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin text-primary" />
-          : !query && <Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
+        {loading && <LoaderCircle aria-hidden="true" className="mr-1 size-4 shrink-0 animate-spin text-primary" />}
         {query && (
           <button
             type="button"
@@ -339,7 +337,7 @@ export default function PlaceSearch({
               setNotice("");
               onInvalidDraftChange?.(true);
             }}
-            className="grid size-8 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             <X aria-hidden="true" className="size-3.5" />
           </button>
@@ -350,7 +348,7 @@ export default function PlaceSearch({
           title="Enter coordinates"
           onMouseDown={(event) => event.preventDefault()}
           onClick={openCoordinates}
-          className={`grid h-11 w-10 shrink-0 place-items-center rounded-lg text-[10px] font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${compact ? "xl:h-9" : ""}`}
+          className="mr-1 grid h-8 shrink-0 place-items-center rounded-md px-2 text-[10px] font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
           Coords
         </button>

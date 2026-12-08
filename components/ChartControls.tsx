@@ -94,7 +94,7 @@ export default function ChartControls({
   }, [customPickerOpen]);
 
   return (
-    <div className="flex flex-col justify-between gap-2 border-b border-border bg-muted/10 p-3 sm:gap-3 sm:p-4 lg:min-h-[195px] lg:gap-2 lg:px-3 lg:py-2">
+    <div className="flex flex-col justify-between gap-2 border-b border-border bg-muted/10 p-2.5 sm:gap-2.5 sm:p-3 lg:min-h-[108px] lg:gap-2 lg:px-3 lg:py-1.5">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
           <div className="min-w-0">
@@ -177,7 +177,7 @@ export default function ChartControls({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3 lg:min-h-11 lg:pt-1">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-2 lg:min-h-9 lg:pt-1">
         <fieldset className="min-w-0">
           <legend className="sr-only">Chart style</legend>
           <div role="radiogroup" aria-label="Chart style" className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-2xl bg-background/70 p-0.5">
@@ -263,19 +263,19 @@ export function CoreCalculationControls({ ayanamsaDegrees }: { ayanamsaDegrees?:
   const setHouseSystem = useKundaliStore((state) => state.setHouseSystem);
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2" aria-label="Core calculation controls">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Core calculation controls">
       <fieldset className="w-full min-w-0 sm:w-auto">
         <legend className="sr-only">Zodiac system</legend>
-        <div className="inline-flex rounded-xl bg-stone-100/80 p-0.5">
-          <button type="button" aria-pressed={zodiacMode === "sidereal"} onClick={() => setZodiacMode("sidereal")} className={`h-8 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${zodiacMode === "sidereal" ? "bg-white text-stone-900 shadow-sm" : "text-stone-600 hover:text-stone-900"}`}>
+        <div className="inline-flex rounded-xl bg-muted p-0.5">
+          <button type="button" aria-pressed={zodiacMode === "sidereal"} onClick={() => setZodiacMode("sidereal")} className={`h-8 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${zodiacMode === "sidereal" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
             Nirayana (Sidereal)
           </button>
-          <button type="button" aria-pressed={zodiacMode === "tropical"} onClick={() => setZodiacMode("tropical")} className={`h-8 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${zodiacMode === "tropical" ? "bg-white text-stone-900 shadow-sm" : "text-stone-600 hover:text-stone-900"}`}>
+          <button type="button" aria-pressed={zodiacMode === "tropical"} onClick={() => setZodiacMode("tropical")} className={`h-8 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${zodiacMode === "tropical" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
             Sayana (Tropical)
           </button>
         </div>
       </fieldset>
-      <label className="flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2 text-[11px] text-muted-foreground" title={zodiacMode === "tropical" ? "Ayanamsa applies only to Nirayana (Sidereal)" : "Ayanamsa"}>
+      <label className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2 text-[11px] text-muted-foreground" title={zodiacMode === "tropical" ? "Ayanamsa applies only to Nirayana (Sidereal)" : "Ayanamsa"}>
         <span>Ayanamsa</span>
         <span className="relative inline-flex min-w-0 items-center">
           <select
@@ -290,9 +290,9 @@ export function CoreCalculationControls({ ayanamsaDegrees }: { ayanamsaDegrees?:
           </select>
           <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-0 size-4 text-slate-400" />
         </span>
-        <span className="border-l border-stone-200 pl-1.5 font-mono text-[10px] tabular-nums text-slate-500">{ayanamsaDegrees === undefined ? "—" : `${ayanamsaDegrees.toFixed(2)}°`}</span>
+        <span className="border-l border-border pl-1.5 font-mono text-[10px] tabular-nums text-muted-foreground">{ayanamsaDegrees === undefined ? "—" : `${ayanamsaDegrees.toFixed(2)}°`}</span>
       </label>
-      <label className="flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2 text-[11px] text-muted-foreground">
+      <label className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2 text-[11px] text-muted-foreground">
         <span>House cusp</span>
         <span className="relative inline-flex items-center">
           <select aria-label="House cusp system" value={houseSystem} onChange={(event) => { const next = event.target.value as "placidus" | "carter" | "equal"; setHouseSystem(next); if (next === "carter") useKundaliStore.getState().setCarterZodiac("nirayanaA"); }} className="appearance-none bg-transparent pr-5 text-[11px] font-semibold text-foreground outline-none">
