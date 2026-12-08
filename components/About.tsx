@@ -75,6 +75,15 @@ export default function About() {
         We believe astrology is a vast field of knowledge, and technology can help us explore it in a more organised, accessible, and connected way.
       </p>
 
+      <h2>Contact & Feedback</h2>
+      <p>
+        For support, suggestions, or feedback, email us at{" "}
+        <a href="mailto:celestia.helpdesk@gmail.com" className="font-semibold">
+          celestia.helpdesk@gmail.com
+        </a>
+        .
+      </p>
+
       <p className="text-center text-lg font-semibold uppercase tracking-[0.2em] text-cyan-700 dark:text-cyan-300">
         ONE PLATFORM. MULTIPLE SYSTEMS. ENDLESS POSSIBILITIES.
       </p>

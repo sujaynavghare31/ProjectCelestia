@@ -117,7 +117,7 @@ const PanchangAndMuhurat = dynamic(() => import("@/components/panchang/PanchangA
   loading: () => <CelestiaLoader label="Loading Panchang…" sublabel="Preparing today's calendar and insights…" tone="dashboard" />,
 });
 const About = dynamic(() => import("@/components/About"), {
-  loading: () => <CelestiaLoader label="Loading About…" sublabel="Preparing Jyotishi information…" tone="dashboard" />,
+  loading: () => <CelestiaLoader label="Loading About…" sublabel="Preparing Project Celestia information…" tone="dashboard" />,
 });
 const NumerologyPrimer = dynamic(() => import("@/components/numerology/NumerologyPrimer"), {
   loading: NumerologyTabLoading,
@@ -325,7 +325,7 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
     <main className="relative z-0 flex min-h-screen min-w-0 flex-col overflow-x-clip bg-background text-foreground">
       <header className="sticky top-0 z-[70] shrink-0 border-b border-stone-200/70 bg-white/95 backdrop-blur dark:border-slate-700/70 dark:bg-slate-950/95">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
-          <a href="#kundali-charts" onClick={(event) => { event.preventDefault(); navigate("kundali"); }} className="flex min-w-0 items-center gap-2" aria-label="Jyotishi Kundali dashboard">
+          <a href="#kundali-charts" onClick={(event) => { event.preventDefault(); navigate("kundali"); }} className="flex min-w-0 items-center gap-2" aria-label="Project Celestia Kundali dashboard">
             <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
               <svg viewBox="0 0 36 36" aria-hidden="true" className="size-5">
                 <circle cx="18" cy="18" r="6.5" fill="#f59e0b" />
@@ -334,9 +334,9 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
               </svg>
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-[13px] font-semibold tracking-[0.02em] md:hidden">Jyotishi</span>
-              <span className="hidden truncate text-[13px] font-semibold tracking-[0.02em] md:block">Jyotishi</span>
-              <span className="hidden text-[9px] tracking-wide text-slate-600 md:block dark:text-slate-400">PROJECT CELESTIA · YOUR COSMIC COMPASS</span>
+              <span className="block truncate text-[13px] font-semibold tracking-[0.02em] md:hidden">Project Celestia</span>
+              <span className="hidden truncate text-[13px] font-semibold tracking-[0.02em] md:block">Project Celestia</span>
+              <span className="hidden text-[9px] tracking-wide text-slate-600 md:block dark:text-slate-400">YOUR COSMIC COMPASS</span>
             </span>
           </a>
 
@@ -467,7 +467,7 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
                 </section>
                 */}
                 <button type="button" onClick={() => navigate("about")} className="flex min-h-11 items-center rounded-xl border border-border px-3 text-left text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                  About Jyotishi
+                  About Project Celestia
                 </button>
                 <button type="button" onClick={() => navigate("help")} className="flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-left text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
                   <CircleHelp aria-hidden="true" className="size-4" /> Help &amp; tutorials
@@ -534,6 +534,21 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
                       <CardHeader><CardHeading icon={UserRound} title="Core Essence" detail="PROFILE INPUTS" /></CardHeader>
                       <CardContent>
                         <NumerologyProfileFields />
+                        <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => document.querySelector('[value="numerology"]')?.scrollIntoView({ block: "start", behavior: "smooth" })}
+                            className="h-10 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500/40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200"
+                          >
+                            Calculate
+                          </button>
+                          <Link
+                            href="/saved-charts"
+                            className="inline-flex h-10 items-center justify-center rounded-xl bg-[#C05A3A] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-[#AA4C30] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40"
+                          >
+                            Save
+                          </Link>
+                        </div>
                         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
                           <div><p className="text-xs font-medium">Name calculation</p><p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{system ? "Pythagorean" : "Chaldean"}</p></div>
                           <div className="flex items-center gap-2.5">
@@ -794,7 +809,9 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
           {children}
 
           <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-4 text-xs text-slate-600 dark:border-slate-800/70 dark:text-slate-400">
-            <span>Jyotishi · Project Celestia <span className="mx-1.5">·</span> <a href="/help" className="underline-offset-2 hover:underline">Help &amp; FAQ</a> <span className="mx-1.5">·</span> <a href="/about" className="underline-offset-2 hover:underline">About</a></span>
+            <span>
+              Project Celestia <span className="mx-1.5">·</span> <a href="/help" className="underline-offset-2 hover:underline">Help &amp; FAQ</a> <span className="mx-1.5">·</span> <a href="/about" className="underline-offset-2 hover:underline">About</a> <span className="mx-1.5">·</span> <a href="mailto:celestia.helpdesk@gmail.com?subject=Project%20Celestia%20feedback" className="underline-offset-2 hover:underline">Send feedback</a>
+            </span>
             <span className="inline-flex items-center gap-1.5"><Sparkles className="size-3" /> Insights are for reflection, not prediction.</span>
           </footer>
         </div>

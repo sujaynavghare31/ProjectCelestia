@@ -1,28 +1,17 @@
 "use client";
 
-import { memo, useCallback, useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { FileText, X } from "lucide-react";
 
 const CONTROL_CLASS = "h-10 box-border rounded-xl border border-input bg-card px-2.5 text-xs text-card-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/40";
 
 function KundaliDashboardProfileFieldsComponent({
   profileName,
-  onCommitName,
+  onChangeName,
 }: {
   profileName: string;
-  onCommitName: (name: string) => void;
+  onChangeName: (name: string) => void;
 }) {
-  const [nameDraft, setNameDraft] = useState(profileName === "Current transit" ? "" : profileName);
-
-  useEffect(() => {
-    setNameDraft(profileName === "Current transit" ? "" : profileName);
-  }, [profileName]);
-
-  const commitName = () => {
-    const currentName = profileName === "Current transit" ? "" : profileName;
-    if (nameDraft !== currentName) onCommitName(nameDraft);
-  };
-
   return (
     <label className="flex min-w-0 flex-col text-xs font-medium text-slate-700 dark:text-slate-300">
       Chart name
@@ -30,13 +19,11 @@ function KundaliDashboardProfileFieldsComponent({
         aria-label="Chart name"
         type="text"
         maxLength={100}
-        value={nameDraft}
-        onChange={(event) => setNameDraft(event.target.value)}
-        onBlur={commitName}
+        value={profileName === "Current transit" ? "" : profileName}
+        onChange={(event) => onChangeName(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault();
-            event.currentTarget.blur();
           }
         }}
         placeholder="Enter Jataka's name"
@@ -51,25 +38,12 @@ export default KundaliDashboardProfileFields;
 
 export function ChartNotesButton({
   profileNotes,
-  onCommitNotes,
+  onNotesChange,
 }: {
   profileNotes: string;
-  onCommitNotes: (notes: string) => void;
+  onNotesChange: (notes: string) => void;
 }) {
-  const [notesDraft, setNotesDraft] = useState(profileNotes);
   const [notesExpanded, setNotesExpanded] = useState(false);
-
-  useEffect(() => {
-    setNotesDraft(profileNotes);
-  }, [profileNotes]);
-
-  const commitNotes = useCallback(() => {
-    if (notesDraft !== profileNotes) onCommitNotes(notesDraft);
-  }, [notesDraft, onCommitNotes, profileNotes]);
-  const closeNotes = useCallback(() => {
-    commitNotes();
-    setNotesExpanded(false);
-  }, [commitNotes]);
   const notesPreview = profileNotes.trim();
   const title = notesPreview
     ? `Chart notes: ${notesPreview.slice(0, 160)}${notesPreview.length > 160 ? "…" : ""}`
@@ -78,11 +52,13 @@ export function ChartNotesButton({
   useEffect(() => {
     if (!notesExpanded) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeNotes();
+      if (event.key === "Escape") setNotesExpanded(false);
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [closeNotes, notesExpanded]);
+  }, [notesExpanded]);
+
+  const closeNotes = () => setNotesExpanded(false);
 
   return (
     <>
@@ -126,13 +102,12 @@ export function ChartNotesButton({
               autoFocus
               maxLength={10000}
               rows={8}
-              value={notesDraft}
-              onChange={(event) => setNotesDraft(event.target.value)}
-              onBlur={commitNotes}
+              value={profileNotes}
+              onChange={(event) => onNotesChange(event.target.value)}
               placeholder="Add chart notes..."
               className="min-h-48 w-full resize-y rounded-lg border border-input bg-background px-3 py-2.5 text-sm leading-6 text-foreground outline-none placeholder:text-muted-foreground focus:border-[#C05A3A] focus:ring-2 focus:ring-[#C05A3A]/40"
             />
-            <p aria-live="polite" className="mt-1 text-right text-[11px] tabular-nums text-muted-foreground">{notesDraft.length.toLocaleString()}/10,000</p>
+            <p aria-live="polite" className="mt-1 text-right text-[11px] tabular-nums text-muted-foreground">{profileNotes.length.toLocaleString()}/10,000</p>
           </section>
         </div>
       )}

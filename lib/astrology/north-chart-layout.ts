@@ -113,6 +113,12 @@ const CENTRAL_HOUSES = new Set([1, 4, 7, 10]);
 const SIDE_TRIANGLES = new Set([3, 5, 9, 11]);
 const WIDE_TRIANGLES = new Set([2, 6, 8, 12]);
 const SIDE_EDGE_HOUSES = new Set([3, 4, 5, 9, 10, 11]);
+const SIDE_TRIANGLE_CENTERS: Record<number, NorthChartPoint> = {
+  3: [100 / 3, 100],
+  5: [100 / 3, 300],
+  9: [1100 / 3, 300],
+  11: [1100 / 3, 100],
+};
 
 export const NORTH_TRANSIT_ARROW_TARGETS: Record<number, NorthChartPoint> = {
   1: [200, 3],
@@ -345,12 +351,11 @@ export function northPlanetPositions(house: number, count: number): NorthChartPo
   }
 
   if (SIDE_TRIANGLES.has(house)) {
-    const yCenter = house === 3 || house === 11 ? 100 : 300;
+    const [x] = SIDE_TRIANGLE_CENTERS[house];
+    const yCenter = SIDE_TRIANGLE_CENTERS[house][1];
     const lineHeight = count >= 8 ? 12 : 14;
     return Array.from({ length: count }, (_, index) => {
       const y = yCenter + (index - (count - 1) / 2) * lineHeight;
-      const bounds = northHouseBoundsAtY(house, y);
-      const x = bounds ? (bounds[0] + bounds[1]) / 2 : 200;
       return [x, y] as const;
     });
   }

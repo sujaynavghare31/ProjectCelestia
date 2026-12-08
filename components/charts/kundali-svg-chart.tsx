@@ -471,6 +471,8 @@ function SvgChartComponent({
             {bodies.map(({ body, label, vargottama }, index) => {
               const position = positions[index] ?? [NORTH_CHART_SIZE / 2, NORTH_CHART_SIZE / 2];
               const [x, y] = position;
+              const padX = 2.25;
+              const padY = 1.5;
               const maxWidth = northMaxLabelWidth(house.house, position, fontSize + 2, 3);
               const estimatedWidth = bodyWidths[index] ?? label.length * fontSize * 0.52 + 6;
               const textWidth = Math.max(0, Math.min(label.length * fontSize * 0.52, maxWidth - (vargottama ? 12 : 8)));
@@ -480,7 +482,7 @@ function SvgChartComponent({
               return (
                 <g key={body.id} opacity={isHighlighted(body, vargottama) ? 1 : 0.4} filter={isHighlighted(body, vargottama) && hoveredPlanet !== null ? "drop-shadow(0 0 6px hsl(var(--foreground)))" : undefined} onMouseEnter={() => onBodyEnter(body)} onMouseLeave={() => setHoveredPlanet(null)}>
                   <title>{`${body.name} · ${formatPlanetDegree(getVargaDegree(body, varga))}${body.motion === "R" ? " · Retrograde" : ""}${vargottama ? " · Vargottama" : ""}${body.name === "Ascendant" && bhavaPlacement && body.chartHouse !== 1 ? " · Ascendant falls before cusp 1 in this house system" : ""}`}</title>
-                  {vargottama && <rect x={x - pillWidth / 2} y={y - 10} width={pillWidth} height="13" rx="7" fill="none" stroke="#C05A3A" strokeWidth="1" />}
+                  {vargottama && <rect x={x - pillWidth / 2 - padX} y={y - 10 - padY} width={pillWidth + padX * 2} height={13 + padY * 2} rx="7" fill="none" stroke="#C05A3A" strokeWidth="1" />}
                   <text x={x} y={y} fill={bodyColor} fontSize={fontSize} fontWeight={body.name === "Ascendant" ? "700" : "600"} textAnchor="middle" textLength={compressed ? textWidth : undefined} lengthAdjust={compressed ? "spacingAndGlyphs" : undefined}>{label}</text>
                   {body.name === "Ascendant" && bhavaPlacement && body.chartHouse !== 1 && (
                     <g transform={`translate(${x + 14} ${y - 7})`}>

@@ -676,7 +676,7 @@ export function SavedChartsDialog({
                 <Orbit className="size-6" aria-hidden="true" />
               </span>
               <p className="mt-3 text-sm font-medium">{profiles.length ? "No matching charts" : "You don’t have any saved charts yet"}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{profiles.length ? "Try a different search." : "Save your first chart and continue your journey with Jyotishi."}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{profiles.length ? "Try a different search." : "Save your first chart and continue your journey with Project Celestia."}</p>
               {!profiles.length && (
                 <button
                   type="button"

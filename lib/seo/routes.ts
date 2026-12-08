@@ -2,7 +2,7 @@
 // assistants can read. The interactive app is the same on every page; the URL decides which tool opens.
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://jyotishi.tech").replace(/\/$/, "");
-export const SITE_NAME = "Jyotishi";
+export const SITE_NAME = "Project Celestia";
 
 /** Top navigation item → URL. */
 export const NAV_PATHS: Record<string, string> = {
@@ -56,7 +56,7 @@ export type SeoPage = {
 };
 
 const COMMON_FAQ: Faq[] = [
-  { q: "Is Jyotishi free?", a: "Yes. All calculators on Jyotishi are free to use. Signing in only lets you save charts to your account." },
+  { q: "Is Project Celestia free?", a: "Yes. All calculators on Project Celestia are free to use. Signing in only lets you save charts to your account." },
   { q: "How accurate are the calculations?", a: "Planet positions come from the Swiss Ephemeris. Jaimini dashas, special lagnas and other techniques are checked against Jagannatha Hora and published worksheets with automated tests. Results still depend on an accurate birth time and place." },
 ];
 
@@ -65,13 +65,13 @@ export const SEO_PAGES: SeoPage[] = [
     path: "/",
     title: "Free Vedic Astrology: Kundli, Panchang, KP, Jaimini & Jamakkol",
     description: "Free Vedic astrology portal: janam kundli with D1/D9 and all vargas, Vimshottari and Jaimini dashas, KP astrology and horary, Jamakkol prasannam, Nadi birth-time rectification, panchang, shubh muhurat, numerology and kundli milan.",
-    h1: "Jyotishi — free Vedic astrology tools",
+    h1: "Project Celestia — free Vedic astrology tools",
     intro: [
-      "Jyotishi is a free, detailed Vedic astrology portal. Enter a birth date, time and place to get a complete janam kundli in North, South or East Indian style, with all divisional charts (D1 to D150), planetary strengths, Ashtakavarga, yogas and avasthas.",
+      "Project Celestia is a free, detailed Vedic astrology portal. Enter a birth date, time and place to get a complete janam kundli in North, South or East Indian style, with all divisional charts (D1 to D150), planetary strengths, Ashtakavarga, yogas and avasthas.",
       "It goes further than most free sites: KP astrology with significators and 174 horary questions, Jaimini Chara and Narayana dashas matched to Jagannatha Hora, Tamil Jamakkol prasannam with upagrahas and a D9 chart, Chandra Kala Nadi nadiamsa for birth-time rectification, Tajik varshaphal, fixed stars for Sayana charts, and plain-language predictions for career, marriage, children, education and health.",
     ],
     faqs: [
-      { q: "What can I calculate on Jyotishi?", a: "Kundli (birth chart) with vargas, dashas, KP, Jaimini, Jamakkol, Nadi & BTR, midpoints, Ashtakavarga and strength, transit calendar, panchang and muhurat, numerology, kundli milan (match making), solar return / Tajik varshaphal and predictions." },
+      { q: "What can I calculate on Project Celestia?", a: "Kundli (birth chart) with vargas, dashas, KP, Jaimini, Jamakkol, Nadi & BTR, midpoints, Ashtakavarga and strength, transit calendar, panchang and muhurat, numerology, kundli milan (match making), solar return / Tajik varshaphal and predictions." },
       ...COMMON_FAQ,
       { q: "Does it support Sayana (tropical) charts?", a: "Yes. Switch between Nirayana (sidereal, with Lahiri, True Citra, KP and many other ayanamsas) and Sayana (tropical). In Sayana mode the planet table shows Western dignities, decans, fixed stars and Arabic lunar mansions." },
     ],
@@ -135,7 +135,7 @@ export const SEO_PAGES: SeoPage[] = [
     h1: "Jamakkol Prasannam online",
     intro: [
       "Jamakkol is the Tamil system of horary astrology (prasannam). For the moment of the question it places the eight jama grahas on the outer ring, the Udayam (rising point), Aarudam and Kavippu, and the actual planets inside the chart.",
-      "Jyotishi shows the degree of every point inside its box, the MC, the upagrahas Yamaghantaka, Kala, Mrityu, Ardhaprahara, Gulika and Mandi, the panchang of the moment, and an optional Navamsa (D9) chart in South and North Indian style. Jama grahas are marked exalted in their Vedic exaltation signs.",
+      "Project Celestia shows the degree of every point inside its box, the MC, the upagrahas Yamaghantaka, Kala, Mrityu, Ardhaprahara, Gulika and Mandi, the panchang of the moment, and an optional Navamsa (D9) chart in South and North Indian style. Jama grahas are marked exalted in their Vedic exaltation signs.",
     ],
     howTo: [
       "Open Jamakkol; it uses the current time and your place, or switch to a specific question time.",
@@ -156,7 +156,7 @@ export const SEO_PAGES: SeoPage[] = [
     h1: "Vedic Horary by number",
     intro: [
       "Vedic Horary (Prashna) uses the number chosen by the querent to set a Prashna Lagna at the start of one of 108 Navamsa padas. Read the resulting chart for the question and its traditional indications.",
-      "Jyotishi calculates planetary positions for the question's moment and place, compares the Lagna and matter-house lords, and shows an optional Placidus bhava chart and Vimshottari dasha periods compressed to a span you select.",
+      "Project Celestia calculates planetary positions for the question's moment and place, compares the Lagna and matter-house lords, and shows an optional Placidus bhava chart and Vimshottari dasha periods compressed to a span you select.",
     ],
     howTo: [
       "Enter a number from 1 to 108, then choose a question or describe it in your own words.",
@@ -290,15 +290,15 @@ export const SEO_PAGES: SeoPage[] = [
   },
   {
     path: "/about",
-    title: "About Jyotishi — Methodology, Accuracy and Authors",
-    description: "How Jyotishi calculates: Swiss Ephemeris positions, ayanamsa options, Hindu sunrise, and validation against Jagannatha Hora and published worksheets. Built by Sujay Navghare and Ashutosh Vashishth.",
-    h1: "About Jyotishi",
+    title: "About Project Celestia — Methodology, Accuracy and Authors",
+    description: "How Project Celestia calculates: Swiss Ephemeris positions, ayanamsa options, Hindu sunrise, and validation against Jagannatha Hora and published worksheets. Built by Sujay Navghare and Ashutosh Vashishth.",
+    h1: "About Project Celestia",
     intro: [
-      "Jyotishi (Project Celestia) is built by Sujay Navghare and Ashutosh Vashishth to make serious Vedic and modern astrology tools free and easy to use.",
+      "Project Celestia is built by Sujay Navghare and Ashutosh Vashishth to make serious Vedic and modern astrology tools free and easy to use.",
       "Methodology: planetary positions use the Swiss Ephemeris; you can choose Lahiri, True Citra, KP, Raman and many other ayanamsas, or the tropical zodiac. Sunrise-based techniques use the Hindu sunrise (centre of the Sun's disc, without refraction) as Jagannatha Hora does. Special lagnas, Jaimini dashas, Tajik strengths and the Excel-based prediction rules are verified against their reference sources with automated tests.",
     ],
     faqs: COMMON_FAQ,
-    keywords: ["about jyotishi", "astrology methodology", "swiss ephemeris"],
+    keywords: ["about project celestia", "astrology methodology", "swiss ephemeris"],
   },
 ];
 

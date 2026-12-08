@@ -136,6 +136,14 @@ describe("North Indian chart geometry", () => {
     }
   });
 
+  it("uses one horizontal planet-stack anchor for every line in triangular houses", () => {
+    for (const house of [2, 3, 5, 6, 8, 9, 11, 12]) {
+      const positions = northPlanetPositions(house, 3);
+      expect(new Set(positions.map(([x]) => x)).size, `house ${house} x anchors`).toBe(1);
+      expect(new Set(positions.map(([, y]) => y)).size, `house ${house} line positions`).toBe(3);
+    }
+  });
+
   it("gives all twelve houses fixed, non-overlapping transit zones for two to four planets", () => {
     const houses = Array.from({ length: 12 }, (_, index) => index + 1);
     const sharedViewBox = northChartViewBox(true, houses);

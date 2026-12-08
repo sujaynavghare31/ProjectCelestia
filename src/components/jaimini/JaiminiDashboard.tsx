@@ -684,7 +684,7 @@ export default function JaiminiDashboard({
       {activeSection === "jhora" && (
       <section id="jaimini-jhora" tabIndex={-1} className="grid gap-4 rounded-xl border border-border bg-card p-4 lg:grid-cols-2">
         <div>
-          <h2 className="text-sm font-semibold">Chara karakas · 7 and 8 schemes (as in Jagannatha Hora)</h2>
+          <h2 className="text-sm font-semibold">Chara karakas · 7 and 8 schemes</h2>
           <table className="mt-3 w-full text-left text-xs"><thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-1.5">Karaka</th><th>7-karaka</th><th>8-karaka (with Rahu)</th></tr></thead>
             <tbody className="divide-y divide-border">{charaKarakas(data.planets, 8).map((row, index) => { const seven = charaKarakas(data.planets, 7)[index]; return <tr key={row.karaka}><th className="py-1.5">{row.karaka}</th><td>{seven ? `${seven.planet} · ${seven.effective.toFixed(2)}°` : "—"}</td><td>{row.planet} · {row.effective.toFixed(2)}°</td></tr>; })}</tbody></table>
           <p className="mt-2 text-[11px] text-muted-foreground">8-karaka scheme (Parashara, JHora default option): Rahu&apos;s degree is counted from the end of its sign (30° − degree).</p>

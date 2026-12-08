@@ -126,7 +126,7 @@ export default function ChartControls({
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 lg:flex-nowrap lg:gap-x-2">
           <div className="min-w-0">
             <p className="text-sm font-semibold">Primary chart · D1</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{chartMode === "transit" ? "Current transit chart" : "Birth chart"}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{chartMode === "transit" ? "Live moment chart" : "Birth chart"}</p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground lg:shrink-0">
             <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />

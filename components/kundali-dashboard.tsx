@@ -1,9 +1,6 @@
 "use client";
 
-import TabErrorBoundary from "@/components/ui/tab-error-boundary";
-import { AstroDateSelect, AstroTimeSelect } from "@/components/ui/astro-date-time-select";
-import KundaliDashboardProfileFields, { ChartNotesButton } from "@/components/kundali-dashboard-profile-fields";
-import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useOptionalAuth } from "@/lib/auth-client";
 import { POINT_CATALOG } from "@/src/lib/points/catalog";
 import { useAvailablePointKeys, usePointPositions } from "@/src/lib/points/client";
@@ -18,12 +15,29 @@ import {
   LoaderCircle,
   Maximize2,
   Minimize2,
-  Orbit,
-  Save,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { DASHBOARD_PATHS } from "@/lib/seo/routes";
+import BirthProfileBar, { type BirthProfileDraftValidation } from "@/components/dashboard/birth-profile-bar";
+import { hasBirthProfileChartChanges, normalizeBirthProfileForCalculation } from "@/components/dashboard/birth-profile-draft";
+import DashboardTabBar from "@/components/dashboard/dashboard-tab-bar";
+import {
+  ADVANCED_ANALYSIS_GROUPS,
+  DASHBOARD_TABS,
+  dashboardTabFromLocation,
+  retainRecentTabs,
+  type DashaLagnaMode,
+  type DashaSeed,
+  type DashaSystem,
+  type StrengthSubtab,
+  type DashboardTab,
+} from "@/components/dashboard/dashboard-tabs-config";
+import SecondaryTabsHost, {
+  RetainedTab,
+  type SecondaryTabsAnalysisContext,
+  type SecondaryTabsCallbacks,
+} from "@/components/dashboard/secondary-tabs-host";
 import type { CarterZodiac, ChartSettings, ChartStyle, CelestialLanguage, CuspSystem, EphemerisResponse, HouseSystem, MidpointPreferences, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
 import ChartControls, { CoreCalculationControls } from "@/components/ChartControls";
 import { SvgChart } from "@/components/charts/kundali-svg-chart";
@@ -35,7 +49,6 @@ import { getBirthDateTimeDefaults, getCurrentBirthDateTime, useKundaliStore, typ
 import { PROFILE_DRAFT_STORAGE_KEY } from "@/lib/astrology/profile-draft";
 import { formatPlanetDegree, nakshatraName, planetName, signName } from "@/lib/astrology/localization";
 import { getBirthDateTimeError } from "@/lib/astrology/ephemeris-input";
-import { getTimezoneOffsetHours } from "@/lib/astrology/timezone";
 import { readSavedAstrologyConfig } from "@/lib/astrology/config-storage";
 import { createEphemerisUrl, fetchEphemeris } from "@/lib/astrology/ephemeris-client";
 import { calculateCarterCusps, getCarterPlacementCusps, placeInCarterHouses } from "@/lib/astrology/carter-chart";
@@ -44,7 +57,6 @@ import { calculateKharaPoints } from "@/lib/astrology/khara-points";
 import KharaStrip from "@/components/dashboard/khara-strip";
 import { buildChartViewModel } from "@/src/lib/chart/bhava";
 import { northChartViewBox } from "@/lib/astrology/north-chart-layout";
-import { DEFAULT_PLACE, formatPlaceLabel, type Place } from "@/src/lib/geocode/place";
 import dynamic from "next/dynamic";
 import { readAnalysisPreferences, writeAnalysisPreferences } from "@/lib/astrology/analysis-preferences";
 import { createMidpointReport, visibleMidpointRows, visibleMidpointTrees } from "@/lib/astrology/midpoint-chart";
@@ -60,131 +72,18 @@ import {
   type SavedProfile,
 } from "@/lib/saved-profiles-cache";
 
-const JamakkolTab = dynamic(() => import("@/components/dashboard-tabs/jamakkol-tab"), {
-  ssr: false,
-  loading: () => (
-    <div role="status" className="grid min-h-48 place-items-center rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
-      <span className="inline-flex items-center gap-2"><LoaderCircle aria-hidden="true" className="size-4 animate-spin" />Loading Jamakkol…</span>
-    </div>
-  ),
-});
-const VedicHoraryTab = dynamic(() => import("@/components/dashboard-tabs/vedic-horary-tab"), {
-  ssr: false,
-  loading: () => (
-    <div role="status" className="grid min-h-48 place-items-center rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
-      <span className="inline-flex items-center gap-2"><LoaderCircle aria-hidden="true" className="size-4 animate-spin" />Loading Vedic Horary…</span>
-    </div>
-  ),
-});
-
 const ChartSettingsDrawer = dynamic(
   () => import("@/components/kundali-dashboard-dialogs").then((module) => module.ChartSettingsDrawer),
   { loading: () => <CelestiaLoader label="Loading Chart Settings…" compact tone="dashboard" /> },
 );
-const PlaceSearch = dynamic(() => import("@/src/components/place/PlaceSearch"), {
-  loading: () => (
-    <div className="h-10 min-w-0 animate-pulse rounded-xl border border-input bg-muted/40" aria-hidden="true" />
-  ),
-});
 const SaveChartDialog = dynamic(
   () => import("@/components/kundali-dashboard-dialogs").then((module) => module.SaveChartDialog),
   { loading: () => <CelestiaLoader label="Loading saved chart form…" compact tone="dashboard" /> },
 );
-const DashaTab = dynamic(() => import("@/components/dashboard-tabs/DashaDashboard"), {
-  loading: () => <CelestiaLoader label="Preparing Dasha Systems…" sublabel="Loading planetary period calculations…" tone="dashboard" />,
-});
-const TIMEZONE_OFFSET_ZONES = [
-  "Etc/GMT+12",
-  "Etc/GMT+11",
-  "Pacific/Marquesas",
-  "Pacific/Honolulu",
-  "America/Anchorage",
-  "Etc/GMT+8",
-  "Etc/GMT+7",
-  "Etc/GMT+6",
-  "Etc/GMT+5",
-  "Etc/GMT+4",
-  "America/St_Johns",
-  "Etc/GMT+3",
-  "Etc/GMT+2",
-  "Etc/GMT+1",
-  "UTC",
-  "Etc/GMT-1",
-  "Etc/GMT-2",
-  "Etc/GMT-3",
-  "Asia/Tehran",
-  "Etc/GMT-4",
-  "Asia/Kabul",
-  "Etc/GMT-5",
-  "Asia/Kolkata",
-  "Asia/Kathmandu",
-  "Etc/GMT-6",
-  "Asia/Yangon",
-  "Etc/GMT-7",
-  "Etc/GMT-8",
-  "Australia/Eucla",
-  "Etc/GMT-9",
-  "Australia/Darwin",
-  "Etc/GMT-10",
-  "Australia/Lord_Howe",
-  "Etc/GMT-11",
-  "Etc/GMT-12",
-  "Pacific/Chatham",
-  "Pacific/Tongatapu",
-  "Pacific/Kiritimati",
-] as const;
-
-function timezoneOffsetLabel(offsetHours: number) {
-  const totalMinutes = Math.round(offsetHours * 60);
-  const absoluteMinutes = Math.abs(totalMinutes);
-  const sign = totalMinutes < 0 ? "-" : "+";
-  return `${sign}${String(Math.floor(absoluteMinutes / 60)).padStart(2, "0")}:${String(absoluteMinutes % 60).padStart(2, "0")}`;
-}
-const AspectsTab = dynamic(() => import("@/components/dashboard-tabs/aspects-tab"), {
-  loading: () => <CelestiaLoader label="Mapping Drishti & Aspects…" sublabel="Preparing planetary aspect analysis…" tone="dashboard" />,
-});
-const AshtakavargaTab = dynamic(() => import("@/components/dashboard-tabs/ashtakavarga-tab"), {
-  loading: () => <CelestiaLoader label="Calculating Ashtakavarga…" sublabel="Loading bindu tables and strengths…" tone="dashboard" />,
-});
-const EssentialDignitiesCard = dynamic(() => import("@/components/dashboard-tabs/essential-dignities-card"));
-const MyDashboard = dynamic(() => import("@/components/dashboard-tabs/my-dashboard"));
-const AshtakavargaKundli = dynamic(() => import("@/components/dashboard-tabs/ashtakavarga-kundli"));
-const AshtakavargaAdvanced = dynamic(() => import("@/components/dashboard-tabs/ashtakavarga-advanced"));
-const StrengthAnalysisTab = dynamic(() => import("@/components/dashboard-tabs/strength-analysis-tab"), {
-  loading: () => <CelestiaLoader label="Calculating planetary strength…" sublabel="Preparing Shadbala and Bhavabala tables…" tone="dashboard" />,
-});
-const PredictionTab = dynamic(() => import("@/components/dashboard-tabs/prediction-tab"), {
-  loading: () => <CelestiaLoader label="Preparing Prediction…" sublabel="Loading chart indicators…" tone="dashboard" />,
-});
-const GrahaYuddhaTab = dynamic(() => import("@/components/dashboard-tabs/core-extras").then((m) => m.GrahaYuddhaTab));
-const SphutaTab = dynamic(() => import("@/components/dashboard-tabs/core-extras").then((m) => m.SphutaTab));
 const TropicalPlanetTable = dynamic(() => import("@/components/dashboard-tabs/fixed-stars").then((m) => m.TropicalPlanetTable));
-const SarvatobhadraTab = dynamic(() => import("@/components/dashboard-tabs/core-extras").then((m) => m.SarvatobhadraTab));
-const TransitCalendarTab = dynamic(() => import("@/components/dashboard-tabs/transit-calendar-tab"), {
-  loading: () => <CelestiaLoader label="Loading Transit Calendar…" sublabel="Preparing planetary transit windows…" tone="calendar" />,
-});
-const MidpointsTab = dynamic(() => import("@/components/dashboard-tabs/midpoints-tab"), {
-  loading: () => <CelestiaLoader label="Computing Midpoints…" sublabel="Mapping midpoint activations…" tone="dashboard" />,
-});
-const NadiBtrTab = dynamic(() => import("@/src/components/nadi/NadiBtrTab"), {
-  loading: () => <CelestiaLoader label="Preparing Nadi & BTR…" sublabel="Loading Kunda Lagna and Nadi tools…" tone="dashboard" />,
-});
-const SolarArcTab = dynamic(() => import("@/components/dashboard-tabs/solar-arc-tab"), { ssr: false });
-const ShodashvargaTab = dynamic(() => import("@/components/dashboard-tabs/shodashvarga-tab"), {
-  loading: () => <CelestiaLoader label="Preparing Vargas…" sublabel="Loading the divisional chart views…" tone="dashboard" />,
-});
 const CarterCuspsPanel = dynamic(() => import("@/components/dashboard-tabs/carter-cusps-panel"), {
   loading: () => <CelestiaLoader label="Preparing Carter Cusps…" sublabel="Loading house cusp analysis…" compact tone="dashboard" />,
 });
-const JaiminiDashboard = dynamic(() => import("@/src/components/jaimini/JaiminiDashboard"), {
-  loading: () => <CelestiaLoader label="Computing Jaimini Karakas…" sublabel="Preparing Chara Dasha analysis…" tone="dashboard" />,
-});
-const RetainedTab = memo(
-  function RetainedTab({ active, retained, children }: { active: boolean; retained: boolean; children: ReactNode }) {
-    return <div hidden={!active}>{retained && <TabErrorBoundary>{children}</TabErrorBoundary>}</div>;
-  },
-  (previous, next) => !next.active && previous.active === next.active && previous.retained === next.retained,
-);
 
 const DIVISIONAL_CHARTS = {
   2: { name: "Hora", significance: "Wealth & Sustenance" },
@@ -214,11 +113,6 @@ type ChartOption = {
   group: "Primary" | "Divisional" | "Higher";
 };
 
-const KPAstrology = dynamic(() => import("@/components/kp/KpTab"), {
-  loading: () => (
-    <CelestiaLoader label="Computing KP Sub-Lords…" sublabel="Preparing Krishnamurti chart analysis…" tone="dashboard" />
-  ),
-});
 const AUXILIARY_CHARTS: ChartOption[] = [
   { id: "D1", label: "D1 · Rashi", description: "Primary Birth Chart", group: "Primary" },
   { id: "BHAVA", label: "Bhava Chalit", description: "House Positions (Sripati/Placidus)", group: "Primary" },
@@ -249,65 +143,8 @@ const AUXILIARY_CHARTS: ChartOption[] = [
 const SHODASHVARGA_IDS = new Set(["D1", "D2", "D3", "D4", "D7", "D9", "D10", "D12", "D16", "D20", "D24", "D27", "D30", "D40", "D45", "D60"]);
 const SHODASHVARGA_CHARTS = AUXILIARY_CHARTS.filter((chart) => SHODASHVARGA_IDS.has(chart.id));
 type AuxiliaryType = "divisional" | "transit" | "solar" | "tajika" | "progressions";
-type DashaSystem = "vimshottari" | "chara" | "ashtottari" | "yogini" | "kalachakra";
-type DashaSeed = "moon" | "ascendant" | "sun" | "ascendant-lord";
-type DashaLagnaMode = "natural" | "maha-lord" | "antar-lord";
-type DashboardTab = "core" | "my" | "nadi" | "kp" | "jaimini" | "dasha" | "aspects" | "midpoints" | "ashtakavarga" | "medical" | "transit-calendar" | "jamakkol" | "vedic-horary" | "vargas" | "yuddha" | "sphuta" | "sbc" | "solar-arc";
 type DashboardNavigationRequest = { tab: string; id: number };
 
-// All existing astrology views remain available; strength modules are now grouped with Ashtakavarga.
-const STRENGTH_SUBTABS = [
-  ["ashtakavarga", "Ashtakavarga"], ["shadbala", "Shadbala"], ["vimshopaka", "Vimshopaka"], ["bhavabala", "Bhava bala"],
-  ["dignities", "Essential dignities"], ["yogas", "Yogas"], ["upagrahas", "Upagrahas"],
-] as const;
-type StrengthSubtab = (typeof STRENGTH_SUBTABS)[number][0];
-
-const DASHBOARD_TABS: Array<{ id: DashboardTab; label: string }> = [
-  { id: "core", label: "Core Dashboard" },
-  { id: "dasha", label: "Dasha Systems" },
-  { id: "vargas", label: "Vargas" },
-  { id: "ashtakavarga", label: "Ashtakavarga & Strength" },
-  { id: "transit-calendar", label: "Transit Calendar" },
-  { id: "aspects", label: "Drishti & Aspects" },
-  { id: "medical", label: "Prediction" },
-  { id: "kp", label: "KP Astrology" },
-  { id: "jaimini", label: "Jaimini" },
-  { id: "nadi", label: "Nadi & BTR" },
-  { id: "vedic-horary", label: "Vedic Horary (Prashna)" },
-  { id: "sphuta", label: "Sphutas" },
-  { id: "sbc", label: "Sarvatobhadra" },
-  { id: "yuddha", label: "Graha Yuddha" },
-  { id: "midpoints", label: "Midpoints" },
-  { id: "solar-arc", label: "Progression (Solar Arc)" },
-];
-const PRIMARY_DASHBOARD_TAB_IDS = new Set<DashboardTab>([
-  "core", "dasha", "vargas", "ashtakavarga", "transit-calendar", "kp", "jaimini",
-]);
-const PRIMARY_DASHBOARD_TABS = DASHBOARD_TABS.filter(({ id }) => PRIMARY_DASHBOARD_TAB_IDS.has(id));
-const ADVANCED_ANALYSIS_GROUPS: Array<{
-  title: string;
-  tabs: Array<{ id: DashboardTab; subtitle: string }>;
-}> = [
-  {
-    title: "Deep Chart & Karmic Analysis",
-    tabs: [
-      { id: "aspects", subtitle: "Planetary & Rashi aspects" },
-      { id: "medical", subtitle: "Synthesis & transit triggers" },
-      { id: "sphuta", subtitle: "Special mathematical points & Bhrigu Bindu" },
-      { id: "yuddha", subtitle: "Planetary war analysis" },
-      { id: "midpoints", subtitle: "Harmonics & midpoint trees" },
-    ],
-  },
-  {
-    title: "Timing, Prashna & Chakras",
-    tabs: [
-      { id: "nadi", subtitle: "Nadi links & rectification tools" },
-      { id: "vedic-horary", subtitle: "Prashna chart analysis" },
-      { id: "sbc", subtitle: "SBC chakra & vedha grid" },
-      { id: "solar-arc", subtitle: "Solar arc progressions" },
-    ],
-  },
-];
 const midpointReportCache = new Map<string, ReturnType<typeof createMidpointReport>>();
 
 function transitChartHouses({
@@ -356,29 +193,6 @@ function transitChartHouses({
     houseCusps.map(({ longitude }) => longitude),
     bhavaPlacement ? "bhava" : "rasi",
   ).bodies.map(({ house }) => house);
-}
-
-function dashboardTabFromLocation(): DashboardTab {
-  // Clean URLs first (/kp-astrology, /jaimini …), then the older ?tab= links.
-  const pathTab = Object.entries(DASHBOARD_PATHS).find(([, path]) => path === window.location.pathname.replace(/\/$/, ""))?.[0];
-  const params = new URLSearchParams(window.location.search);
-  if (pathTab && !params.get("tab")) return pathTab as DashboardTab;
-  const rawValue = params.get("tab");
-  if (rawValue === "16-kundlis" || rawValue === "shodashvarga") {
-    params.set("tab", "vargas");
-    window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params.toString()}${window.location.hash}`);
-  }
-  const value = params.get("tab");
-  return value === "jamakkol" || value === "my" || DASHBOARD_TABS.some(({ id }) => id === value) ? value as DashboardTab : "core";
-}
-
-function retainRecentTabs(visited: Set<DashboardTab>, selected: DashboardTab) {
-  const recentSecondary = [...visited].filter((tab) => tab !== "core" && tab !== selected);
-  const next = new Set<DashboardTab>(["core"]);
-  const retained = selected === "core" ? recentSecondary.slice(-2) : recentSecondary.slice(-1);
-  for (const tab of retained) next.add(tab);
-  if (selected !== "core") next.add(selected);
-  return next;
 }
 
 function SecondaryTabSkeleton() {
@@ -463,12 +277,14 @@ export function KundaliDashboard({
 }) {
   const { userId: clerkUserId } = useOptionalAuth();
   const profile = useKundaliStore((state) => state.profile);
-  const [locationMode, setLocationMode] = useState<"city" | "coords">("city");
-  const [coordinateDraft, setCoordinateDraft] = useState(() => ({
-    latitude: String(profile.lat),
-    longitude: String(profile.lng),
-    timezone: profile.timezone,
-  }));
+  const [profileSyncRevision, setProfileSyncRevision] = useState(0);
+  const draftProfileRef = useRef(profile);
+  const draftValidationRef = useRef<BirthProfileDraftValidation>({
+    locationMode: "city",
+    placeSelectionInvalid: false,
+    coordinatesValid: true,
+  });
+  const saveProfileDraftRef = useRef(profile);
   const chartStyle = useKundaliStore((state) => state.chartStyle);
   const houseSystem = useKundaliStore((state) => state.houseSystem);
   const carterZodiac = useKundaliStore((state) => state.carterZodiac);
@@ -497,8 +313,10 @@ export function KundaliDashboard({
   const viewPreferences = useKundaliStore((state) => state.viewPreferences);
   const setHoveredPlanet = useKundaliStore((state) => state.setHoveredPlanet);
   const setProfile = useKundaliStore((state) => state.setProfile);
-  const commitProfileName = useCallback((name: string) => setProfile({ name }), [setProfile]);
-  const commitProfileNotes = useCallback((notes: string) => setProfile({ notes }), [setProfile]);
+  const handleDraftChange = useCallback((draft: BirthProfile, validation: BirthProfileDraftValidation) => {
+    draftProfileRef.current = draft;
+    draftValidationRef.current = validation;
+  }, []);
   const setChartStyle = useKundaliStore((state) => state.setChartStyle);
   const setHouseSystem = useKundaliStore((state) => state.setHouseSystem);
   const setCarterZodiac = useKundaliStore((state) => state.setCarterZodiac);
@@ -513,16 +331,9 @@ export function KundaliDashboard({
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>("core");
   const [selectedDashboardTab, setSelectedDashboardTab] = useState<DashboardTab>("core");
   const [myDashboardEnabled, setMyDashboardEnabled] = useState(false);
-  const [advancedMenuOpen, setAdvancedMenuOpen] = useState(false);
-  const advancedMenuRef = useRef<HTMLDivElement>(null);
-  const advancedMenuTriggerRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    try { setMyDashboardEnabled(window.localStorage.getItem("celestia-my-dashboard-enabled") === "1"); } catch { /* storage unavailable */ }
-  }, []);
   const [visitedTabs, setVisitedTabs] = useState<Set<DashboardTab>>(() => new Set(["core"]));
   const [isTabTransitionPending, startTabTransition] = useTransition();
   const [submittedProfile, setSubmittedProfile] = useState<BirthProfile | null>(null);
-  const [profileCollapsed, setProfileCollapsed] = useState(false);
   const [transitData, setTransitData] = useState<EphemerisResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [transitLoading, setTransitLoading] = useState(false);
@@ -569,7 +380,6 @@ export function KundaliDashboard({
   const saveToastTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [profileActionError, setProfileActionError] = useState<string | null>(null);
   const [profileActionMessage, setProfileActionMessage] = useState<string | null>(null);
-  const [placeSelectionInvalid, setPlaceSelectionInvalid] = useState(false);
   const [analysisPreferencesLoaded, setAnalysisPreferencesLoaded] = useState(false);
   const cuspCalculatorPromise = useRef<Promise<CuspCalculator> | null>(null);
   const initialProfileSubmitted = useRef(false);
@@ -589,69 +399,6 @@ export function KundaliDashboard({
     language,
     viewPreferences,
   }), [zodiacMode, ayanamsa, customAyanamsaDegrees, houseSystem, carterZodiac, language, viewPreferences]);
-
-  const profilePlace = useMemo<Place>(() => {
-    if (
-      profile.city === "Mumbai"
-      && Math.abs(profile.lat - DEFAULT_PLACE.latitude) < 0.001
-      && Math.abs(profile.lng - DEFAULT_PLACE.longitude) < 0.001
-      && profile.timezone === DEFAULT_PLACE.timezone
-    ) return DEFAULT_PLACE;
-    return {
-      name: profile.city || "Custom coordinates",
-      country: "",
-      latitude: profile.lat,
-      longitude: profile.lng,
-      timezone: profile.timezone,
-      source: "custom",
-    };
-  }, [profile.city, profile.lat, profile.lng, profile.timezone]);
-
-  const latitude = coordinateDraft.latitude.trim() ? Number(coordinateDraft.latitude) : Number.NaN;
-  const longitude = coordinateDraft.longitude.trim() ? Number(coordinateDraft.longitude) : Number.NaN;
-  const coordinatesValid = Number.isFinite(latitude) && latitude >= -90 && latitude <= 90
-    && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180;
-  const activeProfile = locationMode === "coords"
-    ? { ...profile, city: "Custom coordinates", lat: latitude, lng: longitude, timezone: coordinateDraft.timezone }
-    : profile;
-  const timezoneOffsetFallback = useMemo(getCurrentBirthDateTime, []);
-  const timezoneOffsetOptions = useMemo(() => {
-    const zonesByOffset = new Map<number, string>();
-    const date = profile.date || timezoneOffsetFallback.date;
-    const time = profile.time || timezoneOffsetFallback.time;
-    for (const timezone of [profile.timezone, ...TIMEZONE_OFFSET_ZONES]) {
-      const offsetMinutes = Math.round(getTimezoneOffsetHours(date, time, timezone) * 60);
-      if (!zonesByOffset.has(offsetMinutes)) zonesByOffset.set(offsetMinutes, timezone);
-    }
-    return [...zonesByOffset.entries()]
-      .sort(([left], [right]) => left - right)
-      .map(([offsetMinutes, timezone]) => ({
-        timezone,
-        label: timezoneOffsetLabel(offsetMinutes / 60),
-      }));
-  }, [profile.date, profile.time, profile.timezone, timezoneOffsetFallback]);
-
-  const handlePlaceChange = useCallback((place: Place) => {
-    setProfile({
-      city: formatPlaceLabel(place),
-      lat: place.latitude,
-      lng: place.longitude,
-      timezone: place.timezone,
-    });
-    setPlaceSelectionInvalid(false);
-    setProfileActionError(null);
-  }, [setProfile]);
-
-  const switchLocationMode = (nextMode: "city" | "coords") => {
-    if (nextMode === "coords" && locationMode === "city") {
-      setCoordinateDraft({
-        latitude: String(profile.lat),
-        longitude: String(profile.lng),
-        timezone: profile.timezone,
-      });
-    }
-    setLocationMode(nextMode);
-  };
 
   const loadCuspCalculator = useCallback(async () => {
     if (!cuspCalculatorPromise.current) cuspCalculatorPromise.current = import("@/src/lib/chart/cusps");
@@ -746,7 +493,17 @@ export function KundaliDashboard({
 
   useEffect(() => {
     const syncTab = () => {
-      const nextTab = dashboardTabFromLocation();
+      const { tab: nextTab, replacementSearch } = dashboardTabFromLocation(
+        window.location.pathname,
+        window.location.search,
+      );
+      if (replacementSearch !== null) {
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${window.location.pathname}${replacementSearch}${window.location.hash}`,
+        );
+      }
       setSelectedDashboardTab(nextTab);
       setVisitedTabs((visited) => retainRecentTabs(visited, nextTab));
       startTabTransition(() => setDashboardTab(nextTab));
@@ -757,24 +514,6 @@ export function KundaliDashboard({
   }, []);
 
   useEffect(() => {
-    if (!advancedMenuOpen) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!advancedMenuRef.current?.contains(event.target as Node)) setAdvancedMenuOpen(false);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setAdvancedMenuOpen(false);
-        advancedMenuTriggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [advancedMenuOpen]);
-  useEffect(() => {
     if (!navigationRequest) return;
     const requested = navigationRequest.tab as DashboardTab;
     setSelectedDashboardTab(requested);
@@ -784,7 +523,10 @@ export function KundaliDashboard({
 
   useEffect(() => {
     const defaults = getBirthDateTimeDefaults(profile);
-    if (defaults) setProfile(defaults);
+    if (defaults) {
+      setProfile(defaults);
+      setProfileSyncRevision((revision) => revision + 1);
+    }
   }, [profile.date, profile.time, setProfile]);
 
   useEffect(() => {
@@ -821,15 +563,21 @@ export function KundaliDashboard({
       };
 
       setProfile(birthProfile);
+      setProfileSyncRevision((revision) => revision + 1);
       setBtrOffsetSeconds(0);
       setSavedProfileId(savedProfile.id);
       initialProfileSubmitted.current = true;
       immediateChartRequest.current = true;
       setSubmittedProfile({ ...birthProfile, name: birthProfile.name.trim() || "Birth chart" });
-      setProfileCollapsed(true);
       setChartMode("birth");
+      setSelectedDashboardTab("core");
+      setVisitedTabs((visited) => retainRecentTabs(visited, "core"));
+      startTabTransition(() => setDashboardTab("core"));
       setProfileActionError(null);
       setProfileActionMessage(`Loaded ${birthProfile.name || "saved chart"}. Choose Update chart to save changes.`);
+      window.requestAnimationFrame(() => {
+        document.getElementById("kundali-charts")?.scrollIntoView({ block: "start", behavior: "smooth" });
+      });
 
       const nextUrl = new URL(window.location.href);
       nextUrl.searchParams.delete("chartId");
@@ -867,16 +615,22 @@ export function KundaliDashboard({
     }
 
     setProfile(draft);
+    setProfileSyncRevision((revision) => revision + 1);
     setBtrOffsetSeconds(0);
     setSavedProfileId(draft.id || null);
     initialProfileSubmitted.current = true;
     immediateChartRequest.current = true;
     setSubmittedProfile({ ...draft, name: draft.name.trim() || "Birth chart" });
-    setProfileCollapsed(true);
     setChartMode("birth");
+    setSelectedDashboardTab("core");
+    setVisitedTabs((visited) => retainRecentTabs(visited, "core"));
+    startTabTransition(() => setDashboardTab("core"));
     setProfileActionMessage(draft.id
       ? `Loaded ${draft.name || "saved chart"}. Choose Update chart to save changes.`
       : "Your chart details were restored. Choose Save chart to add them to your account.");
+    window.requestAnimationFrame(() => {
+      document.getElementById("kundali-charts")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    });
   }, [setProfile]);
 
   useEffect(() => {
@@ -888,6 +642,7 @@ export function KundaliDashboard({
       name: "Current transit",
     };
     setProfile({ name: initialTransitProfile.name });
+    setProfileSyncRevision((revision) => revision + 1);
     setSubmittedProfile(initialTransitProfile);
     setChartMode("transit");
   }, [profile.date, profile.time, profile.lat, profile.lng, profile.timezone, profile.name, profile.sex, setProfile]);
@@ -1056,27 +811,44 @@ export function KundaliDashboard({
     setTransitMode(value);
     setTransitRefreshKey((key) => key + 1);
   }, []);
-  const calculateBirthChart = () => {
-    const dateTimeError = getBirthDateTimeError(activeProfile.date, activeProfile.time);
+  const calculateBirthChart = (
+    draft: BirthProfile,
+    validation: BirthProfileDraftValidation,
+    { switchToCore = true }: { switchToCore?: boolean } = {},
+  ) => {
+    const dateTimeError = getBirthDateTimeError(draft.date, draft.time);
     if (dateTimeError) {
       setError(dateTimeError);
-      return;
+      return false;
     }
-    if (locationMode === "coords" && !coordinatesValid) {
+    if (validation.locationMode === "coords" && !validation.coordinatesValid) {
       setError("Enter a latitude from −90 to 90 and longitude from −180 to 180.");
-      return;
+      return false;
     }
-    if (!activeProfile.date || !activeProfile.time || !Number.isFinite(activeProfile.lat) || !Number.isFinite(activeProfile.lng) || activeProfile.lat < -90 || activeProfile.lat > 90 || activeProfile.lng < -180 || activeProfile.lng > 180 || !activeProfile.timezone) {
+    if (!draft.date || !draft.time || !Number.isFinite(draft.lat) || !Number.isFinite(draft.lng) || draft.lat < -90 || draft.lat > 90 || draft.lng < -180 || draft.lng > 180 || !draft.timezone) {
       setError("Enter a valid birth date, time, and city before submitting.");
-      return;
+      return false;
     }
+    if (validation.locationMode === "city" && validation.placeSelectionInvalid) {
+      setError("Choose a birth place from the suggestions or apply its coordinates.");
+      return false;
+    }
+    const submittedDraft = normalizeBirthProfileForCalculation(draft);
     immediateChartRequest.current = true;
-    if (locationMode === "coords") setProfile(activeProfile);
-    setSubmittedProfile({ ...activeProfile, name: activeProfile.name.trim() || "Birth chart" });
+    setProfile(submittedDraft);
+    setSubmittedProfile(submittedDraft);
     setBtrOffsetSeconds(0);
-    setProfileCollapsed(true);
     setChartMode("birth");
     setError(null);
+    if (switchToCore) {
+      setSelectedDashboardTab("core");
+      setVisitedTabs((visited) => retainRecentTabs(visited, "core"));
+      startTabTransition(() => setDashboardTab("core"));
+    }
+    window.requestAnimationFrame(() => {
+      document.getElementById("kundali-charts")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    });
+    return true;
   };
   useEffect(() => {
     if (chartMode === "birth") {
@@ -1084,24 +856,17 @@ export function KundaliDashboard({
       return;
     }
     if (dashboardTab !== "jaimini") return;
-    const key = JSON.stringify([profile.date, profile.time, profile.timezone, profile.lat, profile.lng, profile.name, profile.sex]);
+    const draft = draftProfileRef.current;
+    const validation = draftValidationRef.current;
+    const key = JSON.stringify([draft.date, draft.time, draft.timezone, draft.lat, draft.lng, draft.name, draft.sex]);
     if (jaiminiAutoloadKey.current === key) return;
-    jaiminiAutoloadKey.current = key;
-    calculateBirthChart();
-  }, [chartMode, dashboardTab, profile.date, profile.time, profile.timezone, profile.lat, profile.lng, profile.name, profile.sex, locationMode, coordinateDraft.latitude, coordinateDraft.longitude, coordinateDraft.timezone]);
-  const submitBirthChart = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (locationMode === "city" && placeSelectionInvalid) {
-      setError("Choose a birth place from the suggestions or apply its coordinates.");
-      return;
-    }
-    calculateBirthChart();
-  };
-  const redirectToSignIn = () => {
+    if (calculateBirthChart(draft, validation)) jaiminiAutoloadKey.current = key;
+  }, [chartMode, dashboardTab]);
+  const redirectToSignIn = (draft: BirthProfile) => {
     try {
       window.sessionStorage.setItem(
         PROFILE_DRAFT_STORAGE_KEY,
-        JSON.stringify({ ...activeProfile, name: activeProfile.name === "Current transit" ? "" : activeProfile.name }),
+        JSON.stringify({ ...draft, name: draft.name === "Current transit" ? "" : draft.name }),
       );
     } catch {
       setProfileActionError("Your browser couldn't keep this chart while you sign in. Copy your details and try again.");
@@ -1109,37 +874,42 @@ export function KundaliDashboard({
     }
     window.location.assign(`/login?callbackUrl=${encodeURIComponent("/#kundali-charts")}`);
   };
-  const saveProfile = async (targetId: string | null, chartName: string) => {
+  const saveProfile = async (
+    targetId: string | null,
+    chartName: string,
+    draft: BirthProfile,
+    validation: BirthProfileDraftValidation,
+  ) => {
     setProfileActionError(null);
     setProfileActionMessage(null);
     setSaveDialogError(null);
-    if (!activeProfile.date || !activeProfile.time || !activeProfile.timezone) {
+    if (!draft.date || !draft.time || !draft.timezone) {
       setSaveDialogError("Add a birth date and time before saving this chart.");
       return false;
     }
-    if (locationMode === "coords" && !coordinatesValid) {
+    if (validation.locationMode === "coords" && !validation.coordinatesValid) {
       setSaveDialogError("Enter a latitude from −90 to 90 and longitude from −180 to 180.");
       return false;
     }
-    if (locationMode === "city" && placeSelectionInvalid) {
+    if (validation.locationMode === "city" && validation.placeSelectionInvalid) {
       setSaveDialogError("Choose a birth place from the suggestions or apply its coordinates before saving.");
       return false;
     }
 
-    if (locationMode === "coords") setProfile(activeProfile);
+    setProfile(draft);
     setSavingProfile(true);
     try {
       const response = await fetch("/api/profiles", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...activeProfile,
+          ...draft,
           name: chartName === "Current transit" ? "" : chartName,
           id: targetId,
         }),
       });
       if (response.status === 401) {
-        redirectToSignIn();
+        redirectToSignIn(draft);
         return false;
       }
       const result = await readProfileApiResponse<{ profile?: SavedProfile; error?: string }>(response);
@@ -1165,21 +935,23 @@ export function KundaliDashboard({
       setSavingProfile(false);
     }
   };
-  const openSaveDialog = async () => {
+  const openSaveDialog = async (draft: BirthProfile, validation: BirthProfileDraftValidation) => {
+    setProfile(draft);
+    saveProfileDraftRef.current = draft;
     if (!isSignedIn) {
-      redirectToSignIn();
+      redirectToSignIn(draft);
       return;
     }
 
     setProfileActionError(null);
     setProfileActionMessage(null);
     setSaveDialogError(null);
-    const enteredChartName = profile.name.trim() === "Current transit" ? "" : profile.name.trim();
+    const enteredChartName = draft.name.trim() === "Current transit" ? "" : draft.name.trim();
     setSaveDialogMode("update");
     setSaveDialogName(enteredChartName);
     if (enteredChartName) {
       // Quick save; if it fails (e.g. the name is taken) open the dialog so the error and options are visible.
-      if (await saveProfile(savedProfileId, enteredChartName)) setSaveDialogOpen(false);
+      if (await saveProfile(savedProfileId, enteredChartName, draft, validation)) setSaveDialogOpen(false);
       else setSaveDialogOpen(true);
       return;
     }
@@ -1187,13 +959,14 @@ export function KundaliDashboard({
   };
   const confirmSaveProfile = async (mode: "update" | "copy", chartName: string) => {
     const targetId = mode === "update" ? savedProfileId : null;
-    if (await saveProfile(targetId, chartName)) setSaveDialogOpen(false);
+    if (await saveProfile(targetId, chartName, saveProfileDraftRef.current, draftValidationRef.current)) setSaveDialogOpen(false);
   };
   const adjustBirthTime = (seconds: number) => {
-    if (!profile.date || !profile.time) return;
+    const baseProfile = draftProfileRef.current;
+    if (!baseProfile.date || !baseProfile.time) return;
+    setProfile(baseProfile);
     adjustTime(seconds);
     const adjustedProfile = useKundaliStore.getState().profile;
-    const baseProfile = submittedProfile ?? profile;
     const name = baseProfile.name === "Current transit" ? "Birth chart" : baseProfile.name.trim() || "Birth chart";
     setProfile({ name });
     setSubmittedProfile({
@@ -1202,8 +975,12 @@ export function KundaliDashboard({
       time: adjustedProfile.time,
       name,
     });
+    setProfileSyncRevision((revision) => revision + 1);
     setBtrOffsetSeconds((current) => current + seconds);
     setChartMode("birth");
+  };
+  const handleSaveDraft = (draft: BirthProfile, validation: BirthProfileDraftValidation) => {
+    void openSaveDialog(draft, validation);
   };
   const selectDashboardTab = (nextTab: DashboardTab) => {
     setSelectedDashboardTab(nextTab);
@@ -1386,9 +1163,6 @@ export function KundaliDashboard({
       ...calculateKharaPoints(position),
     }));
   }, [dashboardTab, displayData]);
-  useEffect(() => {
-    if (displayData && !displayLoading) setProfileCollapsed(true);
-  }, [displayData, displayLoading]);
   const displayCuspLabels = useMemo(() => {
     if (!cuspDetailAscendant || cuspDetailCusps.length !== 12) return null;
     return cuspLabels(
@@ -1439,17 +1213,6 @@ export function KundaliDashboard({
       ? "Midpoint analysis uses sidereal longitudes. Switch the chart to Nirayana · Sidereal in Chart Settings."
       : null;
   const activeBirthProfile = submittedProfile ?? profile;
-  const normalizeChartName = (name: string) => name === "Current transit" ? "" : name.trim() || "Birth chart";
-  const chartInputsChanged = Boolean(submittedProfile && (
-    normalizeChartName(profile.name) !== normalizeChartName(submittedProfile.name)
-    || profile.sex !== submittedProfile.sex
-    || profile.date !== submittedProfile.date
-    || profile.time !== submittedProfile.time
-    || placeSelectionInvalid
-    || profile.city !== submittedProfile.city
-    || profile.lat !== submittedProfile.lat
-    || profile.lng !== submittedProfile.lng
-  ));
   const referenceHouseNumber = getReferenceHouse(referenceName, displayData?.planets ?? []);
   const primaryReferenceHouseNumber = chartStyle === "bhava" ? 1 : referenceHouseNumber;
   const referenceLabel = chartStyle === "bhava" || referenceName === "Ascendant"
@@ -1522,14 +1285,54 @@ export function KundaliDashboard({
       preferences: viewPreferences,
     }),
   ]);
-  const visiblePrimaryTabs = myDashboardEnabled
-    ? [PRIMARY_DASHBOARD_TABS[0], { id: "my" as DashboardTab, label: "My Dashboard" }, ...PRIMARY_DASHBOARD_TABS.slice(1)]
-    : PRIMARY_DASHBOARD_TABS;
-  const selectedAdvancedTabLabel = ADVANCED_ANALYSIS_GROUPS
-    .flatMap(({ tabs }) => tabs)
-    .some(({ id }) => id === selectedDashboardTab)
-    ? DASHBOARD_TABS.find(({ id }) => id === selectedDashboardTab)?.label
-    : null;
+  const analysisContext: SecondaryTabsAnalysisContext = {
+    profile,
+    chartProfile: activeBirthProfile,
+    data,
+    displayData,
+    transitData,
+    chartMode,
+    transitDate,
+    transitTime,
+    transitMode,
+    chartStyle,
+    language,
+    viewPreferences,
+    overlayTransits,
+    loading,
+    error,
+    displayLoading,
+    displayError,
+    transitLoading,
+    transitError,
+    referenceHouseNumber,
+    midpointReport,
+    midpointPreferences,
+    midpointUnavailableReason,
+    decimalDegrees,
+    strengthSubtab,
+    dashaSystem,
+    dashaSeed,
+    dashaLagnaMode,
+    carterZodiac,
+    ayanamsa,
+    zodiacMode,
+    customAyanamsaDegrees,
+    nodeType,
+    shodashvargaCharts: SHODASHVARGA_CHARTS,
+  };
+  const secondaryTabCallbacks: SecondaryTabsCallbacks = {
+    onCalculateBirthChart: () => {
+      calculateBirthChart(draftProfileRef.current, draftValidationRef.current, { switchToCore: false });
+    },
+    onChartStyleChange: handleChartStyleChange,
+    onAdjustSeconds: adjustBirthTime,
+    onMidpointPreferencesChange: setMidpointPreferences,
+    onStrengthSubtabChange: setStrengthSubtab,
+    onDashaSystemChange: setDashaSystem,
+    onDashaSeedChange: setDashaSeed,
+    onDashaLagnaModeChange: setDashaLagnaMode,
+  };
   return (
     <div id="kundali-dashboard" className="relative min-w-0 space-y-4 bg-background text-foreground">
       {saveToast && (
@@ -1538,178 +1341,26 @@ export function KundaliDashboard({
         </div>
       )}
       <div className="mx-auto w-full max-w-[1440px] space-y-4 2xl:max-w-[1600px]">
-        <section aria-label="Birth chart controls" className="shrink-0 rounded-xl border border-border bg-card text-card-foreground shadow-sm md:rounded-2xl md:border-stone-200/80 md:shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-4 pt-3 xl:hidden">
-            <div id="chart-profile" className="flex items-center gap-2 scroll-mt-4">
-              <span className="grid size-7 place-items-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300"><Orbit className="size-4" /></span>
-              <p className="text-xs font-semibold">Chart profile</p>
-            </div>
-          </div>
-          {profileCollapsed && (
-            <div className="mx-4 mb-2 flex min-h-11 items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-1.5 md:hidden">
-              <p className="min-w-0 flex-1 break-words text-xs font-medium leading-5" title={`${activeBirthProfile.name} · ${formatBirthDate(activeBirthProfile.date)} · ${activeBirthProfile.time} · ${activeBirthProfile.city}`}>
-                {activeBirthProfile.name} · {formatBirthDate(activeBirthProfile.date)} · {activeBirthProfile.time} · {activeBirthProfile.city}
-              </p>
-              <button
-                type="button"
-                onClick={() => setProfileCollapsed(false)}
-                aria-label="Edit birth chart details"
-                className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-xs font-semibold text-primary transition hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-              >
-                Edit
-              </button>
-            </div>
-          )}
-          <form onSubmit={submitBirthChart} className={`${profileCollapsed ? "hidden md:block" : ""} min-w-0`}>
-            <div className="flex flex-col gap-3 px-4 py-3.5 xl:flex-row xl:items-end">
-              <div className="grid min-w-0 flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                <KundaliDashboardProfileFields
-                  profileName={profile.name}
-                  onCommitName={commitProfileName}
-                />
-                <label className="flex min-w-0 flex-col text-xs font-medium text-slate-700 dark:text-slate-300">Birth date
-                  <AstroDateSelect id="birth-date" value={profile.date} required className="mt-1 w-full" onChange={(date) => {
-                    setBtrOffsetSeconds(0);
-                    setProfile({ date });
-                  }} />
-                </label>
-                <label className="flex min-w-0 flex-col text-xs font-medium text-slate-700 dark:text-slate-300">Birth time
-                  <AstroTimeSelect id="birth-time" value={profile.time} required className="mt-1 w-full" onChange={(time) => {
-                    setBtrOffsetSeconds(0);
-                    setProfile({ time });
-                  }} />
-                </label>
-                <div className="min-w-0">
-                  <div className="flex h-5 min-w-0 items-center justify-between gap-1">
-                    <span className="truncate text-xs font-medium text-slate-700 dark:text-slate-300">
-                      {locationMode === "city" ? "Birth city" : "Coordinates"}
-                    </span>
-                    <div role="group" aria-label="Birth location mode" className="inline-flex h-5 shrink-0 items-center rounded-md bg-stone-100 p-0.5 text-[11px] font-medium dark:bg-stone-800">
-                      {([
-                        { value: "city", label: "City" },
-                        { value: "coords", label: "Coords" },
-                      ] as const).map(({ value, label }) => (
-                        <button
-                          key={value}
-                          type="button"
-                          aria-pressed={locationMode === value}
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => switchLocationMode(value)}
-                          className={`h-full rounded px-1.5 leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 ${locationMode === value ? "bg-white text-stone-900 shadow-xs dark:bg-stone-900 dark:text-stone-100" : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100"}`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className={locationMode === "city" ? "min-w-0" : "hidden"}>
-                    <PlaceSearch
-                      label="Birth city"
-                      value={profilePlace}
-                      onChange={handlePlaceChange}
-                      onInvalidDraftChange={setPlaceSelectionInvalid}
-                      compact
-                      hideLabel
-                      active={locationMode === "city"}
-                      showCoordinateControl={false}
-                    />
-                  </div>
-                  {locationMode === "coords" && (
-                    <div className="inline-flex h-10 w-full min-w-0 items-center divide-x divide-stone-200/80 overflow-hidden rounded-xl border border-stone-200 bg-white text-stone-900 focus-within:border-[#C05A3A] focus-within:ring-2 focus-within:ring-[#C05A3A]/30 dark:divide-stone-700/80 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100">
-                      <input
-                        aria-label="Latitude"
-                        type="number"
-                        inputMode="decimal"
-                        step="any"
-                        min="-90"
-                        max="90"
-                        required
-                        aria-invalid={!Number.isFinite(latitude) || latitude < -90 || latitude > 90}
-                        placeholder="Lat"
-                        value={coordinateDraft.latitude}
-                        onChange={(event) => setCoordinateDraft((current) => ({ ...current, latitude: event.target.value }))}
-                        className="h-full min-w-0 flex-1 bg-transparent px-2 text-center text-xs tabular-nums text-stone-800 outline-none placeholder:text-stone-400 focus-visible:bg-stone-50/80 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus-visible:bg-stone-800/70"
-                      />
-                      <input
-                        aria-label="Longitude"
-                        type="number"
-                        inputMode="decimal"
-                        step="any"
-                        min="-180"
-                        max="180"
-                        required
-                        aria-invalid={!Number.isFinite(longitude) || longitude < -180 || longitude > 180}
-                        placeholder="Lng"
-                        value={coordinateDraft.longitude}
-                        onChange={(event) => setCoordinateDraft((current) => ({ ...current, longitude: event.target.value }))}
-                        className="h-full min-w-0 flex-1 bg-transparent px-2 text-center text-xs tabular-nums text-stone-800 outline-none placeholder:text-stone-400 focus-visible:bg-stone-50/80 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus-visible:bg-stone-800/70"
-                      />
-                      <span className="relative h-full min-w-0 flex-[1.15]">
-                        <select
-                          aria-label="Timezone / UTC offset"
-                          title={coordinateDraft.timezone}
-                          required
-                          value={coordinateDraft.timezone}
-                          onChange={(event) => setCoordinateDraft((current) => ({ ...current, timezone: event.target.value }))}
-                          className="h-full w-full min-w-0 appearance-none bg-transparent px-1.5 pr-4 text-center text-xs tabular-nums text-stone-800 outline-none focus-visible:bg-stone-50/80 dark:text-stone-100 dark:focus-visible:bg-stone-800/70"
-                        >
-                          {timezoneOffsetOptions.map(({ timezone, label }) => (
-                            <option key={timezone} value={timezone}>{label}</option>
-                          ))}
-                        </select>
-                        <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-1 top-1/2 size-3.5 -translate-y-1/2 text-stone-400 dark:text-stone-500" />
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-              <span aria-hidden="true" className="hidden h-8 w-px shrink-0 self-end bg-stone-200 mb-1 dark:bg-stone-700 xl:block" />
-              <div className="grid grid-cols-4 items-end gap-2 xl:w-[416px] shrink-0">
-                <label className="flex min-w-0 flex-col text-xs font-medium text-slate-700 dark:text-slate-300">Gender
-                  <span role="group" aria-label="Gender" className="mt-1 inline-flex h-10 w-full box-border items-center rounded-xl border border-stone-200/80 bg-stone-100 p-1 dark:border-stone-700 dark:bg-stone-800">
-                  {([
-                    { value: "male", label: "M", ariaLabel: "Male" },
-                    { value: "female", label: "F", ariaLabel: "Female" },
-                  ] as const).map(({ value, label, ariaLabel }) => {
-                    const active = profile.sex.toLowerCase() === value;
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        aria-label={ariaLabel}
-                        aria-pressed={active}
-                        title={ariaLabel}
-                        onClick={() => setProfile({ sex: value })}
-                        className={`h-full min-w-0 flex-1 rounded-lg text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 ${active ? "bg-white text-stone-900 shadow-xs dark:bg-stone-900 dark:text-stone-100" : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100"}`}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </span>
-                </label>
-                <ChartNotesButton profileNotes={profile.notes} onCommitNotes={commitProfileNotes} />
-                <button type="submit" title="Calculate chart" className={`inline-flex h-10 w-full min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500/40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 ${chartInputsChanged ? "ring-2 ring-amber-400/60 ring-offset-1 ring-offset-card" : ""}`}>
-                  Calculate
-                  {chartInputsChanged && <><span className="sr-only">Chart inputs changed since calculation</span><span aria-hidden="true" className="size-1.5 rounded-full bg-amber-200" /></>}
-                </button>
-                <button type="button" title="Save chart" onClick={openSaveDialog} disabled={savingProfile} className="inline-flex h-10 w-full min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-[#C05A3A] px-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#AA4C30] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 disabled:cursor-wait disabled:opacity-60">
-                  <Save aria-hidden="true" className="size-3.5 shrink-0" />
-                  {savingProfile ? "Saving…" : savedProfileId ? "Update" : "Save"}
-                </button>
-              </div>
-            </div>
-          </form>
-          {profileActionError && <p role="alert" className="mt-2 text-xs text-rose-800 dark:text-rose-200">{profileActionError}</p>}
-          {profileActionMessage && <p role="status" className="mt-2 text-xs text-emerald-700 dark:text-emerald-300">{profileActionMessage}</p>}
-        </section>
+        <BirthProfileBar
+          profile={profile}
+          submittedProfile={submittedProfile}
+          syncRevision={profileSyncRevision}
+          savedProfileId={savedProfileId}
+          savingProfile={savingProfile}
+          profileActionError={profileActionError}
+          profileActionMessage={profileActionMessage}
+          onClearBtrOffset={() => setBtrOffsetSeconds(0)}
+          onDraftChange={handleDraftChange}
+          onCalculate={calculateBirthChart}
+          onSave={handleSaveDraft}
+        />
 
         {saveDialogOpen && (
           <SaveChartDialog
             open={saveDialogOpen}
             saving={savingProfile}
             chartName={saveDialogName}
-            chartSummary={`${formatBirthDate(activeProfile.date)} · ${activeProfile.time} · ${activeProfile.city || "Coordinates"}`}
+            chartSummary={`${formatBirthDate(saveProfileDraftRef.current.date)} · ${saveProfileDraftRef.current.time} · ${saveProfileDraftRef.current.city || "Coordinates"}`}
             existingChart={Boolean(savedProfileId)}
             mode={saveDialogMode}
             saveError={saveDialogError}
@@ -1721,107 +1372,19 @@ export function KundaliDashboard({
         )}
 
         {selectedDashboardTab !== "jamakkol" && (
-          <>
-          <nav aria-label="Kundali analysis" className="flex min-w-0 items-center gap-2 border-b border-border">
-            <div role="tablist" aria-label="Primary analysis tabs" className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain scroll-smooth">
-              {visiblePrimaryTabs.map(({ id, label }) => (
-                <button
-                  key={id}
-                  id={`kundali-tab-${id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={selectedDashboardTab === id}
-                  aria-controls="kundali-tab-panel"
-                  onMouseEnter={() => {
-                    if (id === "kp") void import("@/components/kp/KpTab");
-                  }}
-                  onClick={() => selectDashboardTab(id)}
-                  className={`relative min-h-10 shrink-0 whitespace-nowrap px-2 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:transition-colors md:px-2.5 md:py-1.5 md:text-[13px] ${selectedDashboardTab === id ? "font-semibold text-[#B84E2E] after:bg-[#C05A3A]" : "text-muted-foreground after:bg-transparent hover:text-foreground hover:after:bg-border"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div ref={advancedMenuRef} className="relative z-20 shrink-0 border-l border-border/70 pl-2">
-              <button
-                ref={advancedMenuTriggerRef}
-                id="kundali-tab-advanced"
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={advancedMenuOpen}
-                aria-controls="advanced-analysis-menu"
-                aria-label={selectedAdvancedTabLabel ? `In-Depth Analysis: ${selectedAdvancedTabLabel}` : "Advanced In-Depth Analysis"}
-                onClick={() => setAdvancedMenuOpen((open) => !open)}
-                className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 xl:px-3 xl:text-sm ${selectedAdvancedTabLabel ? "border-[#C05A3A]/50 bg-[#FBE6DA] text-[#A9472A] hover:bg-[#F8DCCD] dark:border-[#C05A3A]/60 dark:bg-[#C05A3A]/15 dark:text-orange-200 dark:hover:bg-[#C05A3A]/25" : "border-[#C05A3A]/30 bg-[#FDF2EC]/80 text-[#B44E2F] hover:bg-[#FBE6DA] dark:bg-[#C05A3A]/10 dark:text-orange-200 dark:hover:bg-[#C05A3A]/20"}`}
-              >
-                <span className="hidden xl:inline">{selectedAdvancedTabLabel ? `✦ In-Depth: ${selectedAdvancedTabLabel}` : "✦ Advanced In-Depth Analysis"} ▾</span>
-                <span className="xl:hidden">{selectedAdvancedTabLabel ? `In-Depth: ${selectedAdvancedTabLabel}` : "In-Depth Analysis"} ▾</span>
-                <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
-              </button>
-              {advancedMenuOpen && (
-                <div
-                  id="advanced-analysis-menu"
-                  role="menu"
-                  aria-label="Advanced In-Depth Analysis"
-                  className="absolute right-0 top-full mt-2 grid max-h-[min(80dvh,42rem)] w-[min(92vw,42rem)] grid-cols-1 gap-4 overflow-y-auto rounded-2xl border border-border bg-card p-3 text-card-foreground shadow-xl sm:p-4 md:grid-cols-2"
-                >
-                  {ADVANCED_ANALYSIS_GROUPS.map(({ title, tabs }) => (
-                    <section key={title} aria-label={title} className="min-w-0">
-                      <h2 className="text-sm font-semibold">{title}</h2>
-                      <div className="mt-2 space-y-1">
-                        {tabs.map(({ id, subtitle }) => {
-                          const label = DASHBOARD_TABS.find((tab) => tab.id === id)?.label ?? id;
-                          const active = selectedDashboardTab === id;
-                          return (
-                            <button
-                              key={id}
-                              type="button"
-                              role="menuitem"
-                              aria-current={active ? "page" : undefined}
-                              onClick={() => {
-                                selectDashboardTab(id);
-                                setAdvancedMenuOpen(false);
-                                advancedMenuTriggerRef.current?.focus();
-                              }}
-                              className={`flex w-full min-w-0 items-start justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 ${active ? "bg-[#FDF2EC] text-[#A9472A] dark:bg-[#C05A3A]/15 dark:text-orange-200" : "hover:bg-muted"}`}
-                            >
-                              <span className="min-w-0">
-                                <span className="block text-xs font-semibold">{label}</span>
-                                <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{subtitle}</span>
-                              </span>
-                              {active && <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#C05A3A]" />}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  ))}
-                  <label className="col-span-full flex cursor-pointer items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-                    <input
-                      type="checkbox"
-                      checked={myDashboardEnabled}
-                      onChange={(event) => {
-                        const next = event.target.checked;
-                        setMyDashboardEnabled(next);
-                        try { window.localStorage.setItem("celestia-my-dashboard-enabled", next ? "1" : "0"); } catch { /* storage unavailable */ }
-                        if (next) selectDashboardTab("my");
-                        else if (selectedDashboardTab === "my") selectDashboardTab("core");
-                      }}
-                    />
-                    <span>Pin <strong className="text-foreground">My Dashboard</strong> beside Core Dashboard</span>
-                  </label>
-                </div>
-              )}
-            </div>
-          </nav>
-          </>
+          <DashboardTabBar
+            selectedTab={selectedDashboardTab}
+            myDashboardEnabled={myDashboardEnabled}
+            onSelect={selectDashboardTab}
+            onMyDashboardEnabledChange={setMyDashboardEnabled}
+          />
         )}
 
         <div
           id="kundali-tab-panel"
           role={selectedDashboardTab === "jamakkol" ? "region" : "tabpanel"}
           aria-label={selectedDashboardTab === "jamakkol" ? "Jamakkol analysis" : undefined}
-          aria-labelledby={selectedDashboardTab === "jamakkol" ? "main-navigation-jamakkol" : selectedAdvancedTabLabel ? "kundali-tab-advanced" : `kundali-tab-${selectedDashboardTab}`}
+          aria-labelledby={selectedDashboardTab === "jamakkol" ? "main-navigation-jamakkol" : ADVANCED_ANALYSIS_GROUPS.some(({ tabs }) => tabs.some(({ id }) => id === selectedDashboardTab)) ? "kundali-tab-advanced" : `kundali-tab-${selectedDashboardTab}`}
           aria-busy={isTabTransitionPending}
           className="min-w-0"
         >
@@ -1833,116 +1396,13 @@ export function KundaliDashboard({
           />
         )}
         <div hidden={isTabTransitionPending && dashboardTab !== selectedDashboardTab}>
-        <RetainedTab active={dashboardTab === "kp"} retained={visitedTabs.has("kp")}>
-          {visitedTabs.has("kp") && (
-            <KPAstrology
-              profile={submittedProfile ?? profile}
-              language={language}
-              viewPreferences={viewPreferences}
-              ChartRenderer={SvgChart}
-              active={dashboardTab === "kp"}
-              liveMode={chartMode === "transit"}
-            />
-          )}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "jaimini"} retained={visitedTabs.has("jaimini")}>
-          {visitedTabs.has("jaimini") && (
-            <JaiminiDashboard
-              profile={submittedProfile ?? profile}
-              data={chartMode === "birth" ? data : null}
-              chartMode={chartMode}
-              loading={loading}
-              error={error}
-              onCalculateBirthChart={calculateBirthChart}
-              chartStyle={chartStyle}
-              onChartStyleChange={handleChartStyleChange}
-              viewPreferences={viewPreferences}
-              language={language}
-              ChartRenderer={SvgChart}
-            />
-          )}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "jamakkol"} retained={visitedTabs.has("jamakkol")}>
-          {visitedTabs.has("jamakkol") && (
-            <JamakkolTab
-              profile={submittedProfile ?? profile}
-              data={chartMode === "transit" ? transitData : data}
-              chartMode={chartMode}
-              transitDate={transitDate}
-              transitTime={transitTime}
-              transitMode={transitMode}
-            />
-          )}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "vedic-horary"} retained={visitedTabs.has("vedic-horary")}>
-          {visitedTabs.has("vedic-horary") && (
-            <VedicHoraryTab
-              active={dashboardTab === "vedic-horary"}
-              profile={submittedProfile ?? profile}
-              chartStyle={chartStyle}
-              viewPreferences={viewPreferences}
-              ChartRenderer={SvgChart}
-            />
-          )}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "vargas"} retained={visitedTabs.has("vargas")}>
-          {visitedTabs.has("vargas") && (
-            <ShodashvargaTab
-              data={displayData}
-              charts={SHODASHVARGA_CHARTS}
-              chartMode={chartMode}
-              chartStyle={chartStyle}
-              referenceHouse={referenceHouseNumber}
-              language={language}
-              preferences={viewPreferences}
-              overlay={chartMode === "birth" && overlayTransits ? transitData?.planets : undefined}
-              showTransitLabels={chartMode === "transit" && overlayTransits}
-              loading={displayLoading}
-              error={displayError}
-              ChartRenderer={SvgChart}
-            />
-          )}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "nadi"} retained={visitedTabs.has("nadi")}>
-          {visitedTabs.has("nadi") && (displayData
-            ? <NadiBtrTab ascendant={displayData.ascendant} planets={displayData.planets} time={displayData.input.time} chartInput={displayData.input} onAdjustSeconds={chartMode === "birth" ? adjustBirthTime : undefined} />
-            : <div className="grid min-h-48 place-items-center rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">{displayLoading ? "Calculating chart…" : displayError ?? "Calculate a chart first."}</div>)}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "dasha"} retained={visitedTabs.has("dasha")}>
-          {visitedTabs.has("dasha") && (
-            <DashaTab
-              active={dashboardTab === "dasha"}
-              data={data}
-              system={dashaSystem}
-              onSystemChange={setDashaSystem}
-              seed={dashaSeed}
-              onSeedChange={setDashaSeed}
-              lagnaMode={dashaLagnaMode}
-              onLagnaModeChange={setDashaLagnaMode}
-            />
-          )}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "aspects"} retained={visitedTabs.has("aspects")}>
-          {visitedTabs.has("aspects") && (
-            <AspectsTab data={displayData} language={language} useSignIcons={viewPreferences.useSignIcons} />
-          )}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "midpoints"} retained={visitedTabs.has("midpoints")}>
-          {visitedTabs.has("midpoints") && (
-            <MidpointsTab
-              report={midpointReport}
-              preferences={midpointPreferences}
-              onPreferencesChange={setMidpointPreferences}
-              decimal={decimalDegrees}
-              unavailableReason={midpointUnavailableReason}
-            />
-          )}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "my"} retained={visitedTabs.has("my") && myDashboardEnabled}>
-          {visitedTabs.has("my") && myDashboardEnabled && (
-            <MyDashboard data={displayData} Chart={SvgChart} language={language} preferences={viewPreferences} carterZodiac={carterZodiac} />
-          )}
-        </RetainedTab>
+        <SecondaryTabsHost
+          dashboardTab={dashboardTab}
+          visitedTabs={visitedTabs}
+          myDashboardEnabled={myDashboardEnabled}
+          analysisContext={analysisContext}
+          callbacks={secondaryTabCallbacks}
+        />
         <RetainedTab active={dashboardTab === "core"} retained={visitedTabs.has("core")}>
           {visitedTabs.has("core") && (
         <div className="flex flex-col gap-4">
@@ -2046,7 +1506,7 @@ export function KundaliDashboard({
                 <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[10px] text-slate-600 dark:text-slate-400">
                   <span>{overlayTransits ? chartMode === "transit" ? transitLoading ? "Refreshing current sky…" : transitError ?? "Live transit positions" : transitLoading ? "Refreshing transit sky…" : transitError ?? `Transit positions · ${currentTransitLabel}` : chartMode === "transit" ? "Current chart positions" : "Birth chart positions"}</span>
                   <span aria-hidden="true">·</span>
-                  <span>House cusps: {chartStyle === "bhava" ? CUSP_SYSTEM_LABELS[cuspSystem] : houseSystem === "carter" ? "Carter (Poli-Equatorial)" : "Placidus"} · planetary houses: {chartStyle === "bhava" ? "selected cusps" : houseSystem === "carter" ? "Carter" : "Whole Sign"}</span>
+                  <span>House cusps: {chartStyle === "bhava" ? CUSP_SYSTEM_LABELS[cuspSystem] : houseSystem === "carter" ? "Carter (Poli-Equatorial)" : CUSP_SYSTEM_LABELS[houseSystem]} · planetary houses: {chartStyle === "bhava" ? "selected cusps" : houseSystem === "carter" ? "Carter" : "Whole Sign"}</span>
                   {primaryChartWarning && <span role="status">{primaryChartWarning}</span>}
                   {data && <span className="inline-flex items-center gap-1"><Clock3 aria-hidden="true" className="size-3" /> Calculated {new Date(data.calculatedAt).toLocaleTimeString()}</span>}
                 </p>
@@ -2234,7 +1694,7 @@ export function KundaliDashboard({
                 )}
               </details>
             )}
-            {(houseSystem === "carter" || houseSystem === "equal") && (
+            {houseSystem === "carter" && (
               <Suspense fallback={<SecondaryTabSkeleton />}>
                 <CarterCuspsPanel
                   result={carterResult}
@@ -2252,62 +1712,6 @@ export function KundaliDashboard({
         </div>
 
         </div>
-          )}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "ashtakavarga"} retained={visitedTabs.has("ashtakavarga")}>
-          {visitedTabs.has("ashtakavarga") && (
-            <div className="space-y-5">
-              <div role="tablist" aria-label="Ashtakavarga and strength" className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-sm">
-                {STRENGTH_SUBTABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={strengthSubtab === id} onClick={() => setStrengthSubtab(id)} className={`rounded-lg px-3 py-2 text-xs ${strengthSubtab === id ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>{label}</button>)}
-              </div>
-              {strengthSubtab === "ashtakavarga" && (
-                <>
-                  <AshtakavargaTab data={displayData} language={language} useSignIcons={viewPreferences.useSignIcons} />
-                  {displayData && <section className="rounded-xl border border-border bg-card p-4 shadow-sm"><h3 className="mb-2 text-sm font-semibold">Ashtakavarga kundli (bindus only)</h3><AshtakavargaKundli data={displayData} style={chartStyle === "south" ? "south" : "diamond"} /></section>}
-                  {displayData && <AshtakavargaAdvanced data={displayData} />}
-                </>
-              )}
-              {strengthSubtab === "dignities" && <EssentialDignitiesCard data={displayData} />}
-              {strengthSubtab !== "ashtakavarga" && strengthSubtab !== "dignities" && <StrengthAnalysisTab data={displayData} section={strengthSubtab} />}
-            </div>
-          )}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "yuddha"} retained={visitedTabs.has("yuddha")}>
-          {visitedTabs.has("yuddha") && displayData && <GrahaYuddhaTab data={displayData} language={language} />}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "sphuta"} retained={visitedTabs.has("sphuta")}>
-          {visitedTabs.has("sphuta") && displayData && <SphutaTab data={displayData} Chart={SvgChart} language={language} preferences={viewPreferences} />}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "sbc"} retained={visitedTabs.has("sbc")}>
-          {visitedTabs.has("sbc") && displayData && <SarvatobhadraTab data={displayData} />}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "solar-arc"} retained={visitedTabs.has("solar-arc")}>
-          {visitedTabs.has("solar-arc") && (
-            <SolarArcTab data={data} chartStyle={chartStyle} language={language} preferences={viewPreferences} ChartRenderer={SvgChart} />
-          )}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "medical"} retained={visitedTabs.has("medical")}>
-          {visitedTabs.has("medical") && (
-            <PredictionTab
-              data={data}
-              transitData={transitData}
-              chartMode={chartMode}
-              transitLoading={transitLoading}
-              transitError={transitError}
-            />
-          )}
-        </RetainedTab>
-        <RetainedTab active={dashboardTab === "transit-calendar"} retained={visitedTabs.has("transit-calendar")}>
-          {visitedTabs.has("transit-calendar") && (
-            <TransitCalendarTab
-              natalPlanets={data?.planets ?? []}
-              active={dashboardTab === "transit-calendar"}
-              profile={profile}
-              ayanamsa={ayanamsa}
-              zodiacMode={zodiacMode}
-              customAyanamsaDegrees={customAyanamsaDegrees}
-              nodeType={nodeType}
-            />
           )}
         </RetainedTab>
         </div>

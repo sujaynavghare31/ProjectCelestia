@@ -20,12 +20,12 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "Jyotishi — Free Vedic Astrology: Kundli, Panchang, KP, Jaimini & Jamakkol", template: "%s | Jyotishi" },
+  title: { default: "Project Celestia — Free Vedic Astrology: Kundli, Panchang, KP, Jaimini & Jamakkol", template: "%s | Project Celestia" },
   description: "Free Vedic astrology portal: kundli with all vargas, dashas, KP astrology and horary, Jaimini, Jamakkol prasannam, Nadi birth-time rectification, panchang, muhurat, numerology and kundli milan.",
-  applicationName: "Jyotishi",
+  applicationName: "Project Celestia",
   authors: [{ name: "Sujay Navghare" }, { name: "Ashutosh Vashishth" }],
-  creator: "Jyotishi (Project Celestia)",
-  openGraph: { type: "website", siteName: "Jyotishi", locale: "en_IN", url: "/" },
+  creator: "Project Celestia",
+  openGraph: { type: "website", siteName: "Project Celestia", locale: "en_IN", url: "/" },
   twitter: { card: "summary_large_image" },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
   // Paste the codes from Google Search Console / Bing Webmaster Tools into these environment variables.

@@ -187,6 +187,7 @@ function ActivePanchangSummary({ data }: { data: PanchangDay }) {
 
 export default function PanchangDashboard() {
   const [date, setDate] = useState(() => localDateKey(new Date(), DEFAULT_LOCATION.timezone));
+  const [calculateKey, setCalculateKey] = useState(0);
   const [location, setLocation] = useState(DEFAULT_LOCATION);
   const [locationQuery, setLocationQuery] = useState(DEFAULT_LOCATION.label);
   const [locationResults, setLocationResults] = useState<PanchangLocation[]>([]);
@@ -262,7 +263,7 @@ export default function PanchangDashboard() {
 
     void load();
     return () => controller.abort();
-  }, [date, location.latitude, location.longitude]);
+  }, [date, location.latitude, location.longitude, calculateKey]);
 
   const chooseLocation = (result: PanchangLocation) => {
     setLocation(result);
@@ -305,7 +306,7 @@ export default function PanchangDashboard() {
         {data && <p className="text-xs tabular-nums text-muted-foreground">{formatDate(date)}</p>}
       </header>
 
-      <section aria-label="Panchang controls" className="sticky top-0 z-20 grid gap-3 rounded-2xl border border-border bg-card/95 p-4 shadow-sm backdrop-blur-xl md:grid-cols-[minmax(190px,0.65fr)_minmax(300px,1.35fr)]">
+      <section aria-label="Panchang controls" className="sticky top-0 z-20 grid gap-3 rounded-2xl border border-border bg-card/95 p-4 shadow-sm backdrop-blur-xl md:grid-cols-[minmax(190px,0.65fr)_minmax(300px,1.35fr)_auto]">
         <div>
           <label htmlFor="panchang-date" className="mb-1.5 block text-xs font-medium text-foreground">Date</label>
           <span className="relative block">
@@ -361,6 +362,16 @@ export default function PanchangDashboard() {
               ))}
             </ul>
           )}
+        </div>
+        <div className="flex items-end">
+          <button
+            type="button"
+            onClick={() => setCalculateKey((key) => key + 1)}
+            disabled={loading}
+            className="h-10 w-full whitespace-nowrap rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500/40 disabled:cursor-wait disabled:opacity-60 md:w-auto"
+          >
+            {loading ? "Calculating…" : "Calculate"}
+          </button>
         </div>
       </section>
 

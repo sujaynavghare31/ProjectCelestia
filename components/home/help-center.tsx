@@ -8,7 +8,7 @@ export default function HelpCenter() {
     <div className="space-y-6">
       <header className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <h1 className="font-serif text-2xl font-semibold tracking-wide sm:text-3xl">Help &amp; tutorials</h1>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">Step-by-step guides for every part of Jyotishi, and answers to common questions. Start with “Make your first kundli” — every other tool uses the birth details you enter there.</p>
+        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">Step-by-step guides for every part of Project Celestia, and answers to common questions. Start with “Make your first kundli” — every other tool uses the birth details you enter there.</p>
         <nav aria-label="Tutorials" className="mt-4 flex flex-wrap gap-2 text-xs">
           {TUTORIALS.map((t) => <a key={t.id} href={`#${t.id}`} className="rounded-full border border-border px-3 py-1.5 hover:bg-muted">{t.title}</a>)}
           <a href="#faq" className="rounded-full border border-[#C05A3A]/40 bg-[#FDF2EC] px-3 py-1.5 font-semibold text-[#B44E2F]">FAQ</a>
