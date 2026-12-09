@@ -21,6 +21,7 @@ export const DASHBOARD_PATHS: Record<string, string> = {
   core: "/kundali",
   kp: "/kp-astrology",
   jaimini: "/jaimini",
+  "secondary-progression": "/secondary-progression",
   nadi: "/nadi-btr",
   dasha: "/dasha",
   medical: "/prediction",
@@ -199,6 +200,21 @@ export const SEO_PAGES: SeoPage[] = [
       ...COMMON_FAQ,
     ],
     keywords: ["jaimini astrology", "chara karaka", "chara dasha", "narayana dasha", "special lagna", "karakamsa"],
+  },
+  {
+    path: "/secondary-progression",
+    title: "Secondary Progression Chart — Day-for-a-Year Astrology",
+    description: "Calculate secondary progressed planets and angles using the day-for-a-year method, with Solar Arc, Naibod and Quotidian angles, natal overlay and aspect contacts.",
+    h1: "Secondary Progression Chart",
+    intro: [
+      "A secondary progression advances the ephemeris by one day for each year of age. Progressed planets are requested for the birth place using the same zodiac, ayanamsa and node settings as the natal chart.",
+      "Compare the progressed chart with the natal chart through a P-marked overlay and a progressed-to-natal aspect table.",
+    ],
+    faqs: [
+      { q: "How is the progressed moment calculated?", a: "The birth instant is advanced by one day for each tropical year of age. The target date or decimal age determines the progressed ephemeris moment." },
+      ...COMMON_FAQ,
+    ],
+    keywords: ["secondary progression", "day for a year", "progressed chart", "solar arc", "naibod"],
   },
   {
     path: "/nadi-btr",

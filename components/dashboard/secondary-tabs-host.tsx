@@ -31,6 +31,10 @@ const KPAstrology = dynamic(() => import("@/components/kp/KpTab"), {
 const JaiminiDashboard = dynamic(() => import("@/src/components/jaimini/JaiminiDashboard"), {
   loading: () => <CelestiaLoader label="Computing Jaimini Karakas…" sublabel="Preparing Chara Dasha analysis…" tone="dashboard" />,
 });
+const SecondaryProgressionTab = dynamic(() => import("@/components/dashboard-tabs/secondary-progression-tab"), {
+  ssr: false,
+  loading: () => <CelestiaLoader label="Calculating secondary progressions…" sublabel="Preparing progressed and natal charts…" tone="dashboard" />,
+});
 const JamakkolTab = dynamic(() => import("@/components/dashboard-tabs/jamakkol-tab"), {
   ssr: false,
   loading: () => (
@@ -71,6 +75,9 @@ const AshtakavargaAdvanced = dynamic(() => import("@/components/dashboard-tabs/a
 const EssentialDignitiesCard = dynamic(() => import("@/components/dashboard-tabs/essential-dignities-card"));
 const StrengthAnalysisTab = dynamic(() => import("@/components/dashboard-tabs/strength-analysis-tab"), {
   loading: () => <CelestiaLoader label="Calculating planetary strength…" sublabel="Preparing Shadbala and Bhavabala tables…" tone="dashboard" />,
+});
+const ResidentialStrengthTab = dynamic(() => import("@/components/dashboard-tabs/residential-strength-tab"), {
+  loading: () => <CelestiaLoader label="Calculating residential strength…" sublabel="Preparing madhya and chalit charts…" tone="dashboard" />,
 });
 const GrahaYuddhaTab = dynamic(() => import("@/components/dashboard-tabs/core-extras").then((module) => module.GrahaYuddhaTab));
 const SphutaTab = dynamic(() => import("@/components/dashboard-tabs/core-extras").then((module) => module.SphutaTab));
@@ -188,6 +195,17 @@ export default function SecondaryTabsHost({
           />
         )}
       </RetainedTab>
+      <RetainedTab active={dashboardTab === "secondary-progression"} retained={visitedTabs.has("secondary-progression")}>
+        {visitedTabs.has("secondary-progression") && (
+          <SecondaryProgressionTab
+            data={context.data}
+            chartStyle={context.chartStyle}
+            language={context.language}
+            preferences={context.viewPreferences}
+            ChartRenderer={SvgChart}
+          />
+        )}
+      </RetainedTab>
       <RetainedTab active={dashboardTab === "jamakkol"} retained={visitedTabs.has("jamakkol")}>
         {visitedTabs.has("jamakkol") && (
           <JamakkolTab
@@ -283,7 +301,10 @@ export default function SecondaryTabsHost({
               </>
             )}
             {context.strengthSubtab === "dignities" && <EssentialDignitiesCard data={context.displayData} />}
-            {context.strengthSubtab !== "ashtakavarga" && context.strengthSubtab !== "dignities" && <StrengthAnalysisTab data={context.displayData} section={context.strengthSubtab} />}
+            {context.strengthSubtab === "residential" && (
+              <ResidentialStrengthTab data={context.displayData} chartStyle={context.chartStyle} language={context.language} preferences={context.viewPreferences} ChartRenderer={SvgChart} />
+            )}
+            {context.strengthSubtab !== "ashtakavarga" && context.strengthSubtab !== "dignities" && context.strengthSubtab !== "residential" && <StrengthAnalysisTab data={context.displayData} section={context.strengthSubtab} />}
           </div>
         )}
       </RetainedTab>

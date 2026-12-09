@@ -1,3 +1,7 @@
+# Update 16: Residential strength and Secondary Progression
+
+> Added Residential Strength under Ashtakavarga & Strength and a Secondary Progression Kundali tab. Residential strength uses Sripati Raman madhyas/sandhis or chart cusps. Secondary progression supports date/age controls, Secondary/Minor/Tertiary types, periodic/synodic lunar months, Solar Arc/Naibod/Quotidian angles, lunar cycle phase and exact-date aspects.
+
 # Update 15: My Dashboard midpoints & Deha, Vitality, cleaner pages, Jamakkol place
 
 > On top of Update 14. 537 tests pass; `next build` is clean. Windows: `start-windows.bat` rebuilds automatically (RELEASE.txt = update-15).

@@ -18,7 +18,8 @@ export type DashboardTab =
   | "yuddha"
   | "sphuta"
   | "sbc"
-  | "solar-arc";
+  | "solar-arc"
+  | "secondary-progression";
 
 export type DashaSystem = "vimshottari" | "chara" | "ashtottari" | "yogini" | "kalachakra";
 export type DashaSeed = "moon" | "ascendant" | "sun" | "ascendant-lord";
@@ -31,6 +32,7 @@ export const STRENGTH_SUBTABS = [
   ["dignities", "Essential dignities"],
   ["yogas", "Yogas"],
   ["upagrahas", "Upagrahas"],
+  ["residential", "Residential Strength"],
 ] as const;
 export type StrengthSubtab = (typeof STRENGTH_SUBTABS)[number][0];
 
@@ -44,6 +46,7 @@ export const DASHBOARD_TABS: Array<{ id: DashboardTab; label: string }> = [
   { id: "medical", label: "Prediction" },
   { id: "kp", label: "KP Astrology" },
   { id: "jaimini", label: "Jaimini" },
+  { id: "secondary-progression", label: "Secondary Progression" },
   { id: "nadi", label: "Nadi & BTR" },
   { id: "vedic-horary", label: "Vedic Horary (Prashna)" },
   { id: "sphuta", label: "Sphutas" },
@@ -61,6 +64,7 @@ const PRIMARY_DASHBOARD_TAB_IDS = new Set<DashboardTab>([
   "transit-calendar",
   "kp",
   "jaimini",
+  "secondary-progression",
 ]);
 
 export const PRIMARY_DASHBOARD_TABS = DASHBOARD_TABS.filter(({ id }) =>
