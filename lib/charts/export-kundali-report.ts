@@ -9,10 +9,11 @@ import { dashaPath, subPeriods, vimshottari, type DashaPeriod } from "@/src/lib/
 
 type JsPdfConstructor = typeof import("jspdf").jsPDF;
 type ExportProfile = Pick<BirthProfile, "name" | "sex" | "date" | "time" | "lat" | "lng" | "timezone" | "city" | "notes">;
+type ChartImageSource = SVGSVGElement | HTMLElement;
 
 export type KundaliExportInput = {
-  primarySvg: SVGSVGElement;
-  companionSvg: SVGSVGElement;
+  primarySvg: ChartImageSource;
+  companionSvg: ChartImageSource;
   chartName: string;
   chartMode: "birth" | "transit";
   profile: ExportProfile;
@@ -39,16 +40,16 @@ function safeFilename(name: string, suffix: string) {
   return `${slug}-${suffix}`;
 }
 
-function inlineComputedStyles(source: SVGSVGElement, clone: SVGSVGElement) {
-  const sourceNodes = [source, ...source.querySelectorAll<SVGElement>("*")];
-  const cloneNodes = [clone, ...clone.querySelectorAll<SVGElement>("*")];
+function inlineComputedStyles(source: Element, clone: Element) {
+  const sourceNodes = [source, ...source.querySelectorAll("*")];
+  const cloneNodes = [clone, ...clone.querySelectorAll("*")];
   sourceNodes.forEach((sourceNode, index) => {
     const cloneNode = cloneNodes[index];
-    if (!cloneNode) return;
+    if (!cloneNode || !("style" in cloneNode)) return;
     const computed = window.getComputedStyle(sourceNode);
     for (let propertyIndex = 0; propertyIndex < computed.length; propertyIndex += 1) {
       const property = computed.item(propertyIndex);
-      cloneNode.style.setProperty(property, computed.getPropertyValue(property));
+      (cloneNode as HTMLElement | SVGElement).style.setProperty(property, computed.getPropertyValue(property));
     }
   });
 }
@@ -62,25 +63,49 @@ function loadSvgImage(svgUrl: string) {
   });
 }
 
-async function rasterizeSvg(svg: SVGSVGElement): Promise<RasterizedSvg> {
-  const bounds = svg.getBoundingClientRect();
-  const viewBox = svg.viewBox.baseVal;
-  const width = bounds.width || svg.width.baseVal.value || viewBox.width;
-  const height = bounds.height || svg.height.baseVal.value || viewBox.height;
-  if (!width || !height || !viewBox.width || !viewBox.height) {
+async function rasterizeSvg(source: ChartImageSource): Promise<RasterizedSvg> {
+  const isSvg = source instanceof SVGSVGElement;
+  const bounds = source.getBoundingClientRect();
+  const viewBox = isSvg ? source.viewBox.baseVal : null;
+  const width = bounds.width || (isSvg ? source.width.baseVal.value || viewBox?.width : 0) || 0;
+  const height = bounds.height || (isSvg ? source.height.baseVal.value || viewBox?.height : 0) || 0;
+  if (!width || !height || (isSvg && (!viewBox?.width || !viewBox.height))) {
     throw new Error("An active chart has no measurable dimensions to export.");
   }
 
   await document.fonts.ready;
-  const clone = svg.cloneNode(true) as SVGSVGElement;
-  inlineComputedStyles(svg, clone);
-  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  clone.setAttribute("width", String(width));
-  clone.setAttribute("height", String(height));
-  clone.setAttribute("preserveAspectRatio", "xMidYMid meet");
-  clone.style.width = `${width}px`;
-  clone.style.height = `${height}px`;
-  const svgBlob = new Blob([new XMLSerializer().serializeToString(clone)], {
+  const clone = source.cloneNode(true) as ChartImageSource;
+  inlineComputedStyles(source, clone);
+
+  let exportSvg: SVGSVGElement;
+  if (isSvg) {
+    const svgClone = clone as SVGSVGElement;
+    svgClone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    svgClone.setAttribute("width", String(width));
+    svgClone.setAttribute("height", String(height));
+    svgClone.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    svgClone.style.width = `${width}px`;
+    svgClone.style.height = `${height}px`;
+    exportSvg = svgClone;
+  } else {
+    const htmlClone = clone as HTMLElement;
+    htmlClone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+    htmlClone.style.width = `${width}px`;
+    htmlClone.style.height = `${height}px`;
+    const svgWrapper = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svgWrapper.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    svgWrapper.setAttribute("width", String(width));
+    svgWrapper.setAttribute("height", String(height));
+    svgWrapper.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    const foreignObject = document.createElementNS("http://www.w3.org/2000/svg", "foreignObject");
+    foreignObject.setAttribute("width", String(width));
+    foreignObject.setAttribute("height", String(height));
+    foreignObject.appendChild(htmlClone);
+    svgWrapper.appendChild(foreignObject);
+    exportSvg = svgWrapper;
+  }
+
+  const svgBlob = new Blob([new XMLSerializer().serializeToString(exportSvg)], {
     type: "image/svg+xml;charset=utf-8",
   });
   const svgUrl = URL.createObjectURL(svgBlob);
@@ -241,7 +266,7 @@ async function canvasBlob(canvas: HTMLCanvasElement) {
   });
 }
 
-export async function exportKundaliPng(input: KundaliExportInput) {
+export async function renderKundaliPngBlob(input: KundaliExportInput): Promise<Blob> {
   const [primary, companion] = await Promise.all([
     rasterizeSvg(input.primarySvg),
     rasterizeSvg(input.companionSvg),
@@ -370,7 +395,11 @@ export async function exportKundaliPng(input: KundaliExportInput) {
   context.font = "10px Inter, system-ui, sans-serif";
   context.fillText("Project Celestia · jyotishi.tech", width / 2, 787);
 
-  downloadBlob(await canvasBlob(canvas), safeFilename(input.chartName, "kundali.png"));
+  return canvasBlob(canvas);
+}
+
+export async function exportKundaliPng(input: KundaliExportInput) {
+  downloadBlob(await renderKundaliPngBlob(input), safeFilename(input.chartName, "kundali.png"));
 }
 
 async function loadSvgImageFromDataUrl(dataUrl: string) {

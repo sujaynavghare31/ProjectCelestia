@@ -57,6 +57,8 @@ import KharaStrip from "@/components/dashboard/khara-strip";
 import D1SnapshotStrip from "@/components/dashboard/d1-snapshot-strip";
 import ChartExportMenu from "@/components/dashboard/chart-export-menu";
 import { exportKundaliPdf, exportKundaliPng } from "@/lib/charts/export-kundali-report";
+import ShareChartMenu from "@/components/dashboard/share-chart-menu";
+import { decodeSharePayload, type ShareChartInput } from "@/lib/charts/share-link";
 import { buildChartViewModel } from "@/src/lib/chart/bhava";
 import { northChartViewBox } from "@/lib/astrology/north-chart-layout";
 import dynamic from "next/dynamic";
@@ -384,6 +386,8 @@ export function KundaliDashboard({
   const [saveDialogError, setSaveDialogError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
   const [saveToast, setSaveToast] = useState<string | null>(null);
+  const [sharedChartName, setSharedChartName] = useState<string | null>(null);
+  const [sharedChartDismissed, setSharedChartDismissed] = useState(false);
   const saveToastTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [profileActionError, setProfileActionError] = useState<string | null>(null);
   const [profileActionMessage, setProfileActionMessage] = useState<string | null>(null);
@@ -392,6 +396,7 @@ export function KundaliDashboard({
   const initialProfileSubmitted = useRef(false);
   const immediateChartRequest = useRef(true);
   const openedSavedProfileId = useRef<string | null>(null);
+  const sharedChartHandled = useRef(false);
   const jaiminiAutoloadKey = useRef<string | null>(null);
 
   useEffect(() => () => {
@@ -537,8 +542,49 @@ export function KundaliDashboard({
   }, [profile.date, profile.time, setProfile]);
 
   useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("s");
+    if (!token) return;
+    const payload = decodeSharePayload(token);
+    if (!payload) return;
+
+    sharedChartHandled.current = true;
+    const birthProfile: BirthProfile = {
+      id: "",
+      name: payload.n ?? "Anonymous Chart",
+      sex: payload.s === "F" ? "female" : "male",
+      date: payload.d,
+      time: payload.t,
+      lat: payload.la,
+      lng: payload.ln,
+      timezone: payload.tz,
+      city: payload.c,
+      notes: "",
+    };
+    const store = useKundaliStore.getState();
+    store.setProfile(birthProfile);
+    store.setZodiacMode(payload.z);
+    if (payload.ay) store.setAyanamsa(payload.ay);
+    store.setHouseSystem(payload.hs);
+    store.setChartStyle(payload.st);
+    store.setVarga(payload.vg);
+    setAuxiliaryType("divisional");
+    setAuxiliaryChartId(`D${payload.vg}`);
+    setReferenceName(payload.rl === "moon" ? "Moon" : payload.rl === "sun" ? "Sun" : "Ascendant");
+    setCuspSystem(payload.hs);
+    setProfileSyncRevision((revision) => revision + 1);
+    setSubmittedProfile(birthProfile);
+    setSavedProfileId(null);
+    setBtrOffsetSeconds(0);
+    setSharedChartName(birthProfile.name);
+    setSharedChartDismissed(false);
+    initialProfileSubmitted.current = true;
+    immediateChartRequest.current = true;
+    setChartMode("birth");
+  }, []);
+
+  useEffect(() => {
     const chartId = new URLSearchParams(window.location.search).get("chartId");
-    if (!chartId || !clerkUserId || openedSavedProfileId.current === chartId) return;
+    if (sharedChartHandled.current || !chartId || !clerkUserId || openedSavedProfileId.current === chartId) return;
 
     let isMounted = true;
     const openSavedProfile = async () => {
@@ -609,6 +655,7 @@ export function KundaliDashboard({
   }, [clerkUserId, setProfile]);
 
   useEffect(() => {
+    if (sharedChartHandled.current) return;
     let draft: BirthProfile | null = null;
     try {
       const value = window.sessionStorage.getItem(PROFILE_DRAFT_STORAGE_KEY);
@@ -1265,16 +1312,10 @@ export function KundaliDashboard({
   const exportTransitTimestamp = transitData
     ? `${formatBirthDate(transitData.input.date)} · ${formatBtrTime(transitData.input.time)}`
     : `${formatBirthDate(transitDate)} · ${formatBtrTime(transitTime)}`;
-  const handleFullChartExport = async (format: "pdf" | "png") => {
-    setChartExportError(null);
-    const primarySvg = primaryChartExportRef.current?.querySelector("svg");
-    const companionSvg = companionChartExportRef.current?.querySelector("svg");
-    if (!displayData || !primarySvg || !companionSvg) {
-      setChartExportError("Both active charts must finish calculating before they can be exported.");
-      return;
-    }
-
-    setChartExporting(format);
+  const createFullChartExportInput = (): import("@/lib/charts/export-kundali-report").KundaliExportInput | null => {
+    const primarySvg = primaryChartExportRef.current?.querySelector("svg") ?? primaryChartExportRef.current;
+    const companionSvg = companionChartExportRef.current?.querySelector("svg") ?? companionChartExportRef.current;
+    if (!displayData || !primarySvg || !companionSvg) return null;
     const cuspLabel = chartStyle === "bhava"
       ? CUSP_SYSTEM_LABELS[cuspSystem]
       : houseSystem === "carter"
@@ -1282,7 +1323,7 @@ export function KundaliDashboard({
         : houseSystem === "equal"
           ? "Equal"
           : "Placidus";
-    const reportInput = {
+    return {
       primarySvg,
       companionSvg,
       chartName: chartMode === "transit" ? "Live Moment Chart" : activeBirthProfile.name || "Birth Chart",
@@ -1299,6 +1340,53 @@ export function KundaliDashboard({
       transitTimestamp: exportTransitTimestamp,
       kharaPoints,
     };
+  };
+
+  const shareInput: ShareChartInput = {
+    name: chartMode === "transit" ? "Live Moment Chart" : activeBirthProfile.name || "Vedic Birth Chart",
+    sex: activeBirthProfile.sex,
+    date: activeBirthProfile.date,
+    time: activeBirthProfile.time.length === 5 ? `${activeBirthProfile.time}:00` : activeBirthProfile.time,
+    city: activeBirthProfile.city,
+    lat: activeBirthProfile.lat,
+    lng: activeBirthProfile.lng,
+    timezone: activeBirthProfile.timezone,
+    zodiacMode,
+    ayanamsa,
+    houseSystem,
+    chartStyle,
+    varga: auxiliaryType === "divisional" && auxiliaryChartId !== "BHAVA"
+      ? Number(auxiliaryChartId.slice(1).split("-")[0]) || varga
+      : varga,
+    referenceLagna: referenceName.toLowerCase() === "moon"
+      ? "moon"
+      : referenceName.toLowerCase() === "sun"
+        ? "sun"
+        : "ascendant",
+    lagnaSign: displayData?.ascendant.signName,
+    moonSign: displayData?.planets.find((planet) => planet.name.toLowerCase() === "moon")?.signName,
+    nakshatra: displayData?.planets.find((planet) => planet.name.toLowerCase() === "moon")?.nakshatraName,
+  };
+
+  const createShareImageInput = (anonymous: boolean) => {
+    const report = createFullChartExportInput();
+    if (!report) return null;
+    const publicName = anonymous ? "Anonymous Chart" : report.profile.name;
+    return {
+      ...report,
+      chartName: anonymous ? "Anonymous Chart" : report.chartName,
+      profile: { ...report.profile, name: publicName, notes: "" },
+    };
+  };
+
+  const handleFullChartExport = async (format: "pdf" | "png") => {
+    setChartExportError(null);
+    const reportInput = createFullChartExportInput();
+    if (!reportInput) {
+      setChartExportError("Both active charts must finish calculating before they can be exported.");
+      return;
+    }
+    setChartExporting(format);
 
     try {
       if (format === "pdf") {
@@ -1428,6 +1516,33 @@ export function KundaliDashboard({
           />
         )}
 
+        {sharedChartName && !sharedChartDismissed && (
+          <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs text-emerald-800">
+            <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 font-medium">
+              <Info aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="truncate">Viewing shared chart · {sharedChartName}</span>
+            </span>
+            <button type="button" onClick={() => handleSaveDraft(draftProfileRef.current, draftValidationRef.current)} className="font-semibold underline decoration-emerald-700/40 underline-offset-2 hover:decoration-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40">
+              Save to my charts
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const url = new URL(window.location.href);
+                ["s", "j", "chartId", "chart", "cusps"].forEach((key) => url.searchParams.delete(key));
+                window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+                window.location.reload();
+              }}
+              className="font-semibold underline decoration-emerald-700/40 underline-offset-2 hover:decoration-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
+            >
+              Reset to live / new chart
+            </button>
+            <button type="button" aria-label="Dismiss shared chart notice" onClick={() => setSharedChartDismissed(true)} className="grid size-6 shrink-0 place-items-center rounded-md text-emerald-700 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40">
+              <X aria-hidden="true" className="size-3.5" />
+            </button>
+          </div>
+        )}
+
         {selectedDashboardTab !== "jamakkol" && (
           <DashboardTabBar
             selectedTab={selectedDashboardTab}
@@ -1514,6 +1629,11 @@ export function KundaliDashboard({
                     </button>
                   )}
                 </div>
+                <ShareChartMenu
+                  input={shareInput}
+                  disabled={!displayData || !primaryChartData || !auxiliaryAscendant || !auxiliaryPlanets}
+                  imageInput={createShareImageInput}
+                />
                 <ChartExportMenu
                   busy={chartExporting}
                   disabled={!displayData || !primaryChartData || !auxiliaryAscendant || !auxiliaryPlanets}

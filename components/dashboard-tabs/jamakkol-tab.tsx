@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useKundaliStore, type BirthProfile } from "@/lib/kundali-store";
 import { AstroDateSelect, AstroTimeSelect } from "@/components/ui/astro-date-time-select";
 import type { EphemerisResponse } from "@/lib/kundali-types";
 import { fetchEphemeris } from "@/lib/astrology/ephemeris-client";
 import PlaceSearch from "@/src/components/place/PlaceSearch";
 import { DEFAULT_PLACE, type Place } from "@/src/lib/geocode/place";
+import ShareChartMenu from "@/components/dashboard/share-chart-menu";
+import { decodeSharePayload, encodeSharePayload, type ShareChartInput } from "@/lib/charts/share-link";
+import { decodeJamakkolShareSettings, encodeJamakkolShareSettings } from "@/lib/charts/jamakkol-share-link";
+import type { KundaliExportInput } from "@/lib/charts/export-kundali-report";
 import {
   COLORS,
   colorForPoint,
@@ -258,26 +262,20 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
   const ayanamsa = useKundaliStore((state) => state.ayanamsa);
   const zodiacMode = useKundaliStore((state) => state.zodiacMode);
   const customAyanamsaDegrees = useKundaliStore((state) => state.customAyanamsaDegrees);
+  const houseSystem = useKundaliStore((state) => state.houseSystem);
+  const chartStyle = useKundaliStore((state) => state.chartStyle);
   // Jamakkol uses its own node setting (Mean by default); the Core Dashboard setting is not changed.
   const [nodeType, setNodeType] = useState<"true" | "mean">("mean");
   const [degreeFormat, setDegreeFormat] = useState<JamakkolDegreeFormat>("degmin");
   const [showD9, setShowD9] = useState(false);
   const [d9Style, setD9Style] = useState<"south" | "north" | "both">("both");
-  useEffect(() => {
-    try {
-      const node = window.localStorage.getItem("celestia-jamakkol-node");
-      if (node === "true" || node === "mean") setNodeType(node);
-      const degrees = window.localStorage.getItem("celestia-jamakkol-degrees");
-      if (degrees === "deg" || degrees === "degmin" || degrees === "none") setDegreeFormat(degrees);
-      setShowD9(window.localStorage.getItem("celestia-jamakkol-d9") === "1");
-      const style = window.localStorage.getItem("celestia-jamakkol-d9-style");
-      if (style === "south" || style === "north" || style === "both") setD9Style(style);
-    } catch { /* storage unavailable */ }
-  }, []);
   const remember = (key: string, value: string) => { try { window.localStorage.setItem(key, value); } catch { /* ignore */ } };
   const [momentMode, setMomentMode] = useState<"chart" | "now" | "custom">("chart");
   const [customMoment, setCustomMoment] = useState<{ date: string; time: string }>({ date: profile.date, time: profile.time });
   const [appliedCustomMoment, setAppliedCustomMoment] = useState<{ date: string; time: string }>({ date: profile.date, time: profile.time });
+  const [initialUrlSettingsLoaded, setInitialUrlSettingsLoaded] = useState(false);
+  const d1ImageRef = useRef<HTMLDivElement>(null);
+  const d9ImageRef = useRef<HTMLDivElement>(null);
   const nowInZone = () => {
     const parts = new Intl.DateTimeFormat("en-CA", { timeZone: profile.timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
     const read = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
@@ -306,20 +304,66 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const urlKeys = params.get("up");
-    const saved = window.localStorage.getItem("celestia-jamakkol-upagrahas");
+    const sharedSettings = decodeJamakkolShareSettings(params.get("j") ?? "");
+    const sharedChart = decodeSharePayload(params.get("s") ?? "");
     const valid = new Set(["yk", "kl", "mr", "ap", "gu", "md"]);
-    const keys = (urlKeys ? urlKeys.split(",") : saved ? saved.split(",") : ["yk"]).filter((key) => valid.has(key));
-    setUpagrahaSelection(keys.length ? keys : ["yk"]);
+    try {
+      const node = window.localStorage.getItem("celestia-jamakkol-node");
+      if (node === "true" || node === "mean") setNodeType(node);
+      const degrees = window.localStorage.getItem("celestia-jamakkol-degrees");
+      if (degrees === "deg" || degrees === "degmin" || degrees === "none") setDegreeFormat(degrees);
+      setShowD9(window.localStorage.getItem("celestia-jamakkol-d9") === "1");
+      const style = window.localStorage.getItem("celestia-jamakkol-d9-style");
+      if (style === "south" || style === "north" || style === "both") setD9Style(style);
+    } catch {
+      // URL-provided settings still apply when local storage is unavailable.
+    }
+
+    if (sharedSettings) {
+      setNodeType(sharedSettings.node);
+      setDegreeFormat(sharedSettings.degrees);
+      setShowD9(sharedSettings.showD9);
+      setD9Style(sharedSettings.d9Style);
+      setLanguage(sharedSettings.language);
+      setMomentMode(sharedSettings.moment);
+      if (sharedChart && sharedSettings.moment !== "chart") {
+        const sharedMoment = { date: sharedChart.d, time: sharedChart.t };
+        setCustomMoment(sharedMoment);
+        setAppliedCustomMoment(sharedMoment);
+      }
+    }
+
+    const urlKeys = params.get("up");
+    let savedKeys: string | null = null;
+    try {
+      savedKeys = window.localStorage.getItem("celestia-jamakkol-upagrahas");
+    } catch {
+      // URL settings remain usable when browser storage is disabled.
+    }
+    const keys = (sharedSettings
+      ? sharedSettings.upagrahas
+      : urlKeys
+        ? urlKeys.split(",")
+        : savedKeys
+          ? savedKeys.split(",")
+          : ["yk"]).filter((key) => valid.has(key));
+    setUpagrahaSelection(sharedSettings ? keys : keys.length ? keys : ["yk"]);
+    setInitialUrlSettingsLoaded(true);
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem("celestia-jamakkol-upagrahas", upagrahaSelection.join(","));
+    if (!initialUrlSettingsLoaded) return;
+    try {
+      window.localStorage.setItem("celestia-jamakkol-upagrahas", upagrahaSelection.join(","));
+    } catch {
+      // Sharing and chart calculations do not depend on local storage.
+    }
     const params = new URLSearchParams(window.location.search);
     if (upagrahaSelection.join(",") === "yk") params.delete("up");
     else params.set("up", upagrahaSelection.join(","));
-    window.history.replaceState({}, "", `${window.location.pathname}?${params.toString()}`);
-  }, [upagrahaSelection]);
+    const query = params.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+  }, [initialUrlSettingsLoaded, upagrahaSelection]);
 
   useEffect(() => {
     let active = true;
@@ -327,7 +371,7 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
       .then(async ({ fetchTimeUpagrahas }) => {
         const values = await fetchTimeUpagrahas({
           date: jamaDateTime.date,
-          time: jamaDateTime.time,
+          time: jamaDateTime.time.length === 5 ? `${jamaDateTime.time}:00` : jamaDateTime.time,
           lat: profile.lat,
           lng: profile.lng,
           timezone: profile.timezone,
@@ -370,7 +414,7 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
     };
   }, [jamaDateTime.date, jamaDateTime.time, profile.lat, profile.lng, profile.timezone, ayanamsa, zodiacMode, customAyanamsaDegrees, nodeType]);
 
-  const active = useMemo(() => {
+  const activeEphemeris = useMemo(() => {
     const matchesInput = (ephemeris: EphemerisResponse | null) => ephemeris !== null &&
       ephemeris.input.date === jamaDateTime.date &&
       (ephemeris.input.time.length === 5 ? `${ephemeris.input.time}:00` : ephemeris.input.time) ===
@@ -379,9 +423,12 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
       ephemeris.input.lng === profile.lng &&
       ephemeris.input.timezone === profile.timezone &&
       (ephemeris.input.nodeType ?? "true") === nodeType;
-    const jamaEphemeris = [jamaData, data].find(matchesInput);
-    if (!jamaEphemeris) return null;
-    const planets = Object.fromEntries(jamaEphemeris.planets.map((planet) => [planet.name, planet.longitude]));
+    return [jamaData, data].find(matchesInput) ?? null;
+  }, [data, jamaData, jamaDateTime.date, jamaDateTime.time, profile.lat, profile.lng, profile.timezone, nodeType]);
+
+  const active = useMemo(() => {
+    if (!activeEphemeris) return null;
+    const planets = Object.fromEntries(activeEphemeris.planets.map((planet) => [planet.name, planet.longitude]));
     const required = ["Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
     if (required.some((name) => typeof planets[name] !== "number")) return null;
     return jamakkol({
@@ -391,16 +438,74 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
       lat: profile.lat,
       lon: profile.lng,
       place: profile.city,
-      ascendant: jamaEphemeris.ascendant.longitude,
-      mc: jamaEphemeris.mc?.longitude ?? null,
-      ayanamsa: jamaEphemeris.ayanamsa.degrees,
+      ascendant: activeEphemeris.ascendant.longitude,
+      mc: activeEphemeris.mc?.longitude ?? null,
+      ayanamsa: activeEphemeris.ayanamsa.degrees,
       planets: planets as { Mars: number; Mercury: number; Jupiter: number; Venus: number; Saturn: number; Sun?: number; Moon?: number; Rahu?: number },
-      retrograde: Object.fromEntries(jamaEphemeris.planets.filter((planet) => ["Mars", "Mercury", "Jupiter", "Venus", "Saturn"].includes(planet.name)).map((planet) => [planet.name, planet.motion === "R"])),
+      retrograde: Object.fromEntries(activeEphemeris.planets.filter((planet) => ["Mars", "Mercury", "Jupiter", "Venus", "Saturn"].includes(planet.name)).map((planet) => [planet.name, planet.motion === "R"])),
       upagrahas: computedUpagrahas
         .filter((upagraha) => upagrahaSelection.includes(upagraha.key))
         .map((upagraha) => ({ name: upagraha.name, short: upagraha.abbr, longitude: upagraha.longitude })),
     });
-  }, [data, jamaData, jamaDateTime.date, jamaDateTime.time, profile, computedUpagrahas, upagrahaSelection, nodeType]);
+  }, [activeEphemeris, jamaDateTime.date, jamaDateTime.time, profile, computedUpagrahas, upagrahaSelection]);
+
+  const shareInput: ShareChartInput = {
+    name: profile.name || "Jamakkol Chart",
+    sex: profile.sex,
+    date: jamaDateTime.date,
+    time: jamaDateTime.time,
+    city: profile.city,
+    lat: profile.lat,
+    lng: profile.lng,
+    timezone: profile.timezone,
+    zodiacMode,
+    ayanamsa,
+    houseSystem,
+    chartStyle,
+    varga: 9,
+    referenceLagna: "ascendant",
+    lagnaSign: activeEphemeris?.ascendant.signName,
+    moonSign: activeEphemeris?.planets.find((planet) => planet.name.toLowerCase() === "moon")?.signName,
+    nakshatra: activeEphemeris?.planets.find((planet) => planet.name.toLowerCase() === "moon")?.nakshatraName,
+  };
+  const buildJamakkolLink = (input: ShareChartInput) => {
+    const url = new URL("/jamakkol", "https://jyotishi.tech");
+    url.searchParams.set("s", encodeSharePayload(input));
+    url.searchParams.set("j", encodeJamakkolShareSettings({
+      moment: momentMode,
+      node: nodeType,
+      degrees: degreeFormat,
+      showD9,
+      d9Style,
+      language,
+      upagrahas: upagrahaSelection,
+    }));
+    url.searchParams.set("kind", "jamakkol");
+    return url.toString();
+  };
+  const createJamakkolImageInput = (anonymous: boolean): KundaliExportInput | null => {
+    const primarySvg = d1ImageRef.current?.querySelector("svg");
+    const companionSvg = d9ImageRef.current?.querySelector("svg");
+    if (!activeEphemeris || !primarySvg || !companionSvg) return null;
+    const name = anonymous ? "Anonymous Chart" : profile.name || "Jamakkol Chart";
+    return {
+      primarySvg,
+      companionSvg,
+      chartName: name,
+      chartMode: "birth",
+      profile: { ...profile, name, date: jamaDateTime.date, time: jamaDateTime.time, notes: "" },
+      activeData: activeEphemeris,
+      birthData: activeEphemeris,
+      primaryChartTitle: "Jamakkol D1",
+      companionChartTitle: "Jamakkol D9 · Navamsa",
+      primaryReference: "Udayam",
+      companionReference: "D9 Udayam",
+      houseCusps: "Jamakkol",
+      overlayTransits: false,
+      transitTimestamp: "",
+      kharaPoints: [],
+    };
+  };
 
   if (!active) {
     return (
@@ -430,6 +535,11 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
     : `${copy.calculatedFor}: ${jamaCalculation.weekday}, ${String(day).padStart(2, "0")}-${monthName}-${year} ${displayTime} (${profile.city}, ${profile.timezone}) — ${jamaCalculation.half} Jamam #${jamaCalculation.jamam}`;
 
   return (
+    <>
+    <div aria-hidden="true" className="pointer-events-none fixed left-[-10000px] top-0 w-[620px] opacity-0">
+      <div ref={d1ImageRef} className="aspect-square w-full [&>svg]:block [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: renderJamakkolChart(active, { size: 620, language, degreeFormat, varga: 1, subtitle: nodeType === "mean" ? "Mean node" : "True node" }) }} />
+      <div ref={d9ImageRef} className="aspect-square w-full [&>svg]:block [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: renderJamakkolChart(active, { size: 620, language, degreeFormat, varga: 9, subtitle: "D9 · Navamsa" }) }} />
+    </div>
     <div className="space-y-4 pt-4">
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
         <h2 className="text-base font-semibold">{copy.heading}</h2>
@@ -453,6 +563,7 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
             </label>
           )}
           <JamakkolLanguageSelector language={language} onChange={setLanguage} />
+          <ShareChartMenu input={shareInput} disabled={!activeEphemeris} imageInput={createJamakkolImageInput} buildLink={buildJamakkolLink} />
         </div>
       </section>
       <section className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3 text-xs shadow-sm" aria-label="Jamakkol moment">
@@ -530,5 +641,6 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
         <PanchangCard result={active} language={language} />
       </div>
     </div>
+    </>
   );
 }
