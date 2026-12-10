@@ -104,6 +104,13 @@ describe("share-link codec", () => {
     expect(twitter.searchParams.get("text")).toContain("#VedicAstrology #Jyotish");
   });
 
+  it("uses a share-friendly title for current transit charts", () => {
+    const url = buildShareUrl("https://jyotishi.tech", input);
+    const whatsapp = buildWhatsAppShareText({ ...input, name: "Current transit" }, url);
+
+    expect(whatsapp).toMatch(/^Shared Chart\n1992-03-14 · 16:35:12 · Pune, India/);
+  });
+
   it("round-trips only public Jamakkol view settings", () => {
     const settings = {
       moment: "custom" as const,

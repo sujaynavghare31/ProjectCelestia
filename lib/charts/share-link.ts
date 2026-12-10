@@ -202,7 +202,12 @@ export function buildShareUrl(origin: string, input: ShareChartInput): string {
 }
 
 function shareSummary(input: ShareChartInput) {
-  const name = input.anonymous ? "Anonymous Chart" : input.name?.trim() || "Vedic Birth Chart";
+  const chartName = input.name?.trim();
+  const name = input.anonymous
+    ? "Anonymous Chart"
+    : chartName === "Current transit"
+      ? "Shared Chart"
+      : chartName || "Vedic Birth Chart";
   const system = input.zodiacMode === "sidereal"
     ? `Vedic · Nirayana · ${input.ayanamsa ?? "Lahiri"}`
     : "Tropical · Sayana";
