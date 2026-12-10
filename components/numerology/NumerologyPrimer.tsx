@@ -61,7 +61,7 @@ export default function NumerologyPrimer() {
         onClick={(event) => {
           if (event.target === event.currentTarget) closePrimer();
         }}
-        className="fixed inset-y-0 right-0 m-0 ml-auto h-dvh max-h-dvh w-full max-w-[min(100%,30rem)] border-0 bg-transparent p-0 text-foreground shadow-2xl [&::backdrop]:bg-[#46332B]/40 [&::backdrop]:backdrop-blur-sm"
+        className="fixed inset-y-0 right-0 m-0 ml-auto h-dvh max-h-dvh w-full max-w-[min(100%,30rem)] border-0 bg-transparent p-0 text-foreground shadow-2xl [&::backdrop]:bg-[#46332B]/40"
       >
         <aside className="flex h-full flex-col border-l border-border bg-background/95 shadow-xl backdrop-blur-xl">
           <header className="flex items-start justify-between gap-5 border-b border-border px-6 py-6">

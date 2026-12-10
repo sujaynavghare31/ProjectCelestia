@@ -138,7 +138,7 @@ export function ChartSettingsDrawer({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex justify-end bg-[#46332B]/40 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[100] flex justify-end bg-[#46332B]/40"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -148,7 +148,7 @@ export function ChartSettingsDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="chart-settings-title"
-        className="flex h-full w-full flex-col border-l border-border bg-background text-foreground shadow-2xl sm:max-w-md xl:max-w-xl"
+        className="flex h-dvh max-h-dvh w-full flex-col border-l border-border bg-background text-foreground shadow-2xl sm:max-w-md xl:max-w-xl"
         style={{
           paddingTop: "max(1rem, env(safe-area-inset-top, 0px))",
           paddingRight: "max(1rem, env(safe-area-inset-right, 0px))",
@@ -424,7 +424,7 @@ export function SaveChartDialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-[#46332B]/45 p-3 backdrop-blur-[2px] sm:p-6"
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-[#46332B]/45 p-3 sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !saving) onClose();
       }}
@@ -433,7 +433,7 @@ export function SaveChartDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="save-chart-dialog-title"
-        className="w-full max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-card text-card-foreground shadow-2xl sm:max-w-lg"
+        className="max-h-[calc(100dvh-1.5rem)] w-full max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-border bg-card text-card-foreground shadow-2xl sm:max-h-[calc(100dvh-3rem)] sm:max-w-lg"
       >
         <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
           <div>
@@ -566,7 +566,7 @@ export function SavedChartsDialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[105] flex items-center justify-center bg-[#46332B]/45 p-3 backdrop-blur-[2px] sm:p-6"
+      className="fixed inset-0 z-[105] flex items-center justify-center bg-[#46332B]/45 p-3 sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -575,7 +575,7 @@ export function SavedChartsDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="saved-charts-dialog-title"
-        className="flex max-h-[min(720px,calc(100vh-1.5rem))] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl sm:max-h-[min(760px,calc(100vh-3rem))]"
+        className="flex max-h-[min(720px,calc(100dvh-1.5rem))] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl sm:max-h-[min(760px,calc(100dvh-3rem))]"
       >
         <header className="flex items-start justify-between gap-4 border-b border-[#E8D3C5] bg-[#FCE9DC] px-5 py-4 text-[#563528] dark:border-[#59443B] dark:bg-[#382D29] dark:text-[#F7E5D9] sm:px-6">
           <div>

@@ -106,6 +106,14 @@ describe("North Indian chart geometry", () => {
     }
   });
 
+  it("separates outer-triangle sign labels from the Arudha label rows", () => {
+    for (const house of [2, 6, 8, 12]) {
+      const signY = NORTH_SIGN_POSITIONS[house][1];
+      const arudhaY = NORTH_ARUDHA_POSITIONS[house][1];
+      expect(Math.abs(signY - arudhaY), `house ${house} sign/Arudha spacing`).toBeGreaterThanOrEqual(17);
+    }
+  });
+
   it("keeps Arudha anchors inside their houses and central-diamond anchors clear of planet stacks", () => {
     const centralPlanetCenters: Record<number, readonly number[]> = {
       1: [200, 100],

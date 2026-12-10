@@ -35,6 +35,10 @@ const SecondaryProgressionTab = dynamic(() => import("@/components/dashboard-tab
   ssr: false,
   loading: () => <CelestiaLoader label="Calculating secondary progressions…" sublabel="Preparing progressed and natal charts…" tone="dashboard" />,
 });
+const ReturnsTab = dynamic(() => import("@/components/returns/ReturnsTab"), {
+  ssr: false,
+  loading: () => <CelestiaLoader label="Opening returns…" sublabel="Preparing Tithi Pravesh, Tajik and solar return…" tone="dashboard" />,
+});
 const JamakkolTab = dynamic(() => import("@/components/dashboard-tabs/jamakkol-tab"), {
   ssr: false,
   loading: () => (
@@ -205,6 +209,9 @@ export default function SecondaryTabsHost({
             ChartRenderer={SvgChart}
           />
         )}
+      </RetainedTab>
+      <RetainedTab active={dashboardTab === "returns"} retained={visitedTabs.has("returns")}>
+        {visitedTabs.has("returns") && <ReturnsTab />}
       </RetainedTab>
       <RetainedTab active={dashboardTab === "jamakkol"} retained={visitedTabs.has("jamakkol")}>
         {visitedTabs.has("jamakkol") && (

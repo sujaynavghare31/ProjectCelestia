@@ -1,6 +1,7 @@
 import type { CelestialLanguage } from "@/lib/kundali-types";
 import { signName } from "@/lib/astrology/localization";
 import { SIGNS } from "@/components/charts/chart-display-helpers";
+import TwinInfoStrip from "@/components/dashboard/twin-info-strip";
 
 type KharaPoints = {
   name: string;
@@ -11,35 +12,57 @@ type KharaPoints = {
 };
 
 export default function KharaStrip({ points, language }: { points: KharaPoints[]; language: CelestialLanguage }) {
+  const cells = points.flatMap((point) => [
+    {
+      label: "64th D9",
+      group: point.name,
+      derivation: `64th Navamsha: 4th from ${signName(SIGNS[point.navamsaSign], language)} D9`,
+      sign: point.sixtyFourthNavamsaSign,
+    },
+    {
+      label: "22nd D3",
+      group: point.name,
+      derivation: `22nd Drekkana: 8th from ${signName(SIGNS[point.drekkanaSign], language)} D3`,
+      sign: point.twentySecondDrekkanaSign,
+    },
+  ]);
+
   return (
-    <section aria-label="Khara positions" className="mx-3 mb-2 rounded-lg border border-stone-200/70 bg-stone-50/80 px-3 py-1.5 dark:border-stone-700 dark:bg-stone-900/40">
-      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-        <h2 className="text-[11px] font-semibold text-stone-800 dark:text-stone-200">Khara positions</h2>
-        <p className="text-[9px] text-muted-foreground">64th Navamsha &amp; 22nd Drekkana</p>
+    <TwinInfoStrip
+      ariaLabel="Khara positions"
+      title="Khara Positions"
+      meta={<span className="whitespace-nowrap text-[11px] font-medium text-stone-500">64th Navamsha · 22nd Drekkana</span>}
+    >
+      <div className="grid min-h-9 grid-cols-2 sm:grid-cols-4 sm:divide-x sm:divide-stone-200/80">
+        {cells.map(({ group, label, derivation, sign }, index) => {
+          const signLabel = signName(SIGNS[sign], language);
+          const mobileDividerClass = [
+            "border-r border-b border-stone-200/80 sm:border-0",
+            "border-b border-stone-200/80 sm:border-b-0",
+            "border-r border-stone-200/80 sm:border-0",
+            "",
+          ][index];
+          const paddingClass = [
+            "pl-0 pr-3 sm:pl-0",
+            "pl-3 pr-2",
+            "pl-0 pr-3 sm:pl-3",
+            "pl-3 pr-0",
+          ][index];
+
+          return (
+            <div
+              key={`${group}-${label}`}
+              title={derivation}
+              aria-label={`${group} ${label}: ${signLabel}. ${derivation}`}
+              className={`flex min-w-0 flex-col justify-center ${paddingClass} ${mobileDividerClass}`}
+            >
+              <span className="text-[11px] font-medium uppercase leading-[14px] tracking-wide text-stone-500">{group}</span>
+              <span className="truncate text-sm font-semibold leading-tight text-stone-900" title={derivation}>{signLabel}</span>
+              <span className="text-[11px] font-normal leading-4 text-stone-500">{label}</span>
+            </div>
+          );
+        })}
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        {points.map((point) => (
-          <div key={point.name} className="min-w-0">
-            <h3 className="mb-0.5 text-[10px] font-semibold text-stone-700 dark:text-stone-300">{point.name}</h3>
-            <dl className="space-y-0.5">
-              {[
-                { label: "64th Navamsha", source: `4th from ${signName(SIGNS[point.navamsaSign], language)} D9`, sign: point.sixtyFourthNavamsaSign },
-                { label: "22nd Drekkana", source: `8th from ${signName(SIGNS[point.drekkanaSign], language)} D3`, sign: point.twentySecondDrekkanaSign },
-              ].map(({ label, source, sign }) => (
-                <div key={label} className="flex min-w-0 items-center justify-between gap-1">
-                  <div className="min-w-0">
-                    <dt className="truncate text-[9px] font-medium leading-tight text-stone-700 dark:text-stone-300">{label}</dt>
-                    <dd className="truncate text-[8px] leading-tight text-muted-foreground" title={source}>{source}</dd>
-                  </div>
-                  <dd className="inline-flex shrink-0 rounded-full bg-[#FBE9E1] px-2 py-0.5 text-[9px] font-semibold text-[#A9472A] dark:bg-[#C05A3A]/15 dark:text-orange-200">
-                    {signName(SIGNS[sign], language)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ))}
-      </div>
-    </section>
+    </TwinInfoStrip>
   );
 }

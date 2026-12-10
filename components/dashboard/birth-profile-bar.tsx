@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Orbit, Save } from "lucide-react";
+import { ChevronDown, Clock3, Orbit, Save } from "lucide-react";
 import { AstroDateSelect, AstroTimeSelect } from "@/components/ui/astro-date-time-select";
 import KundaliDashboardProfileFields, { ChartNotesButton } from "@/components/kundali-dashboard-profile-fields";
 import { formatBirthDate } from "@/components/charts/chart-display-helpers";
@@ -268,12 +268,28 @@ export default function BirthProfileBar({
                 updateDraft({ date });
               }} />
             </label>
-            <label className="flex min-w-0 flex-col text-xs font-medium text-slate-700 dark:text-slate-300">Birth time
+            <div className="min-w-0">
+              <div className="flex h-5 min-w-0 items-center justify-between gap-1">
+                <label htmlFor="birth-time" className="truncate text-xs font-medium text-slate-700 dark:text-slate-300">Birth time</label>
+                <button
+                  type="button"
+                  title="Set to current live moment"
+                  onClick={() => {
+                    const current = getCurrentBirthDateTime(new Date(), draftProfile.timezone);
+                    onClearBtrOffset();
+                    updateDraft(current);
+                  }}
+                  className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-stone-200/80 bg-stone-50 px-2 text-[10px] font-semibold text-stone-600 transition-colors hover:border-[#C05A3A]/40 hover:bg-[#FDF2EC] hover:text-[#A9472A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300"
+                >
+                  <Clock3 aria-hidden="true" className="size-3" />
+                  Now
+                </button>
+              </div>
               <AstroTimeSelect id="birth-time" value={draftProfile.time} required className="mt-1 w-full" onChange={(time) => {
                 onClearBtrOffset();
                 updateDraft({ time });
               }} />
-            </label>
+            </div>
             <div className="min-w-0">
               <div className="flex h-5 min-w-0 items-center justify-between gap-1">
                 <span className="truncate text-xs font-medium text-slate-700 dark:text-slate-300">

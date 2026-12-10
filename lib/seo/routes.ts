@@ -11,7 +11,6 @@ export const NAV_PATHS: Record<string, string> = {
   numerology: "/numerology",
   jamakkol: "/jamakkol",
   match: "/kundali-milan",
-  returns: "/varshaphal",
   about: "/about",
   help: "/help",
 };
@@ -22,6 +21,7 @@ export const DASHBOARD_PATHS: Record<string, string> = {
   kp: "/kp-astrology",
   jaimini: "/jaimini",
   "secondary-progression": "/secondary-progression",
+  returns: "/varshaphal",
   nadi: "/nadi-btr",
   dasha: "/dasha",
   medical: "/prediction",

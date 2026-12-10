@@ -27,7 +27,6 @@ import {
   // DARK MODE TEMPORARILY DISABLED — kept commented for future re-enable
   // Moon,
   Orbit,
-  RotateCcw,
   PanelTop,
   Sparkles,
   // Sun,
@@ -89,22 +88,20 @@ const EMPTY_NUMEROLOGY: NumerologyDashboardData = {
 };
 
 const navigationItems = [
-  { id: "panchang", label: "Panchang & Muhurat", icon: CalendarDays },
   { id: "kundali", label: "Kundali", icon: Compass },
+  { id: "panchang", label: "Panchang & Muhurat", icon: CalendarDays },
   { id: "numerology", label: "Numerology", icon: Sparkles },
   { id: "jamakkol", label: "Jamakkol", icon: Orbit },
   { id: "match", label: "Match Making", icon: Heart },
-  { id: "returns", label: "Returns", icon: RotateCcw },
   { id: "about", label: "About", icon: Info },
   { id: "help", label: "Help & FAQ", icon: CircleHelp },
 ] as const;
 const mobileNavigationItems = [
-  { id: "panchang", label: "Panchang & Muhurat", icon: CalendarDays },
   { id: "kundali", label: "Kundali", icon: Compass },
+  { id: "panchang", label: "Panchang & Muhurat", icon: CalendarDays },
   { id: "numerology", label: "Numerology", icon: Sparkles },
   { id: "jamakkol", label: "Jamakkol", icon: Orbit },
   { id: "match", label: "Match Making", icon: Heart },
-  { id: "returns", label: "Returns", icon: RotateCcw },
 ] as const;
 
 function NumerologyTabLoading() {
@@ -132,10 +129,6 @@ const NumerologyCalculator = dynamic(
   () => import("@/components/numerology/numerology-calculator").then((module) => module.NumerologyCalculator),
   { ssr: false, loading: () => null },
 );
-const ReturnsTab = dynamic(() => import("@/components/returns/ReturnsTab"), {
-  ssr: false,
-  loading: () => <CelestiaLoader label="Opening returns…" sublabel="Preparing Tithi Pravesh, Tajik and solar return…" tone="dashboard" />,
-});
 const MatchTab = dynamic(() => import("@/components/match/MatchTab"), {
   ssr: false,
   loading: () => <CelestiaLoader label="Opening match making…" sublabel="Preparing Kundli Milan analysis…" tone="dashboard" />,
@@ -323,7 +316,7 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
   });
   return (
     <main className="relative z-0 flex min-h-screen min-w-0 flex-col overflow-x-clip bg-background text-foreground">
-      <header className="sticky top-0 z-[70] shrink-0 border-b border-stone-200/70 bg-white/95 backdrop-blur dark:border-slate-700/70 dark:bg-slate-950/95">
+      <header className="sticky top-0 z-[70] shrink-0 border-b border-stone-200/70 bg-white dark:border-slate-700/70 dark:bg-slate-950">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
           <a href="#kundali-charts" onClick={(event) => { event.preventDefault(); navigate("kundali"); }} className="flex min-w-0 items-center gap-2" aria-label="Project Celestia Kundali dashboard">
             <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
@@ -432,7 +425,7 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
         </div>
 
         {mobileMenuOpen && (
-          <div className="fixed inset-0 z-[90] pt-[calc(6.25rem+env(safe-area-inset-top,0px))] md:hidden">
+          <div className="fixed inset-0 z-[90] bottom-[env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px))] pt-[calc(6.25rem+env(safe-area-inset-top,0px))] md:hidden">
             <button type="button" aria-label="Close menu" onClick={() => setMobileMenuOpen(false)} className="absolute inset-0 bg-slate-950/30" />
             <section id="mobile-menu-drawer" role="dialog" aria-modal="true" aria-labelledby="mobile-menu-title" className="relative z-10 max-h-[calc(100dvh-6.25rem)] w-full overflow-y-auto rounded-b-2xl border border-border bg-card p-4 text-card-foreground shadow-xl sm:px-5">
               <div className="mb-4 flex items-center justify-between gap-3 border-b border-border pb-3">
@@ -505,7 +498,6 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
                 <TabsTrigger value="kundali"><Compass className="size-3.5" /> Kundali &amp; Charts</TabsTrigger>
                 <TabsTrigger value="numerology"><Sparkles className="size-3.5" /> Numerology</TabsTrigger>
                 <TabsTrigger value="match"><Heart className="size-3.5" /> Match Making</TabsTrigger>
-                <TabsTrigger value="returns"><RotateCcw className="size-3.5" /> Returns</TabsTrigger>
                 <TabsTrigger value="about"><Info className="size-3.5" /> About</TabsTrigger>
                 <TabsTrigger value="help"><CircleHelp className="size-3.5" /> Help</TabsTrigger>
               </TabsList>
@@ -801,7 +793,6 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
               <TabsContent value="kundali" className="mt-3 focus-visible:outline-none"><KundaliDashboard navigationRequest={dashboardNavigationRequest} isSignedIn={isSignedIn} /></TabsContent>
               <TabsContent value="panchang" className="mt-6 focus-visible:outline-none"><PanchangAndMuhurat /></TabsContent>
               <TabsContent value="match" className="mt-3 focus-visible:outline-none"><MatchTab /></TabsContent>
-              <TabsContent value="returns" className="mt-3 focus-visible:outline-none">{activeTab === "returns" && <ReturnsTab />}</TabsContent>
               <TabsContent value="about" className="mt-0 focus-visible:outline-none"><About /></TabsContent>
               <TabsContent value="help" className="mt-0 focus-visible:outline-none">{activeTab === "help" && <HelpCenter />}</TabsContent>
             </Tabs>

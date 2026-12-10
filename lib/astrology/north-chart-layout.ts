@@ -81,17 +81,17 @@ export const NORTH_HOUSE_POLYGONS: Record<number, readonly NorthChartPoint[]> = 
 
 export const NORTH_SIGN_POSITIONS: Record<number, NorthChartPoint> = {
   1: [200, 24],
-  2: [100, 84],
+  2: [100, 88],
   3: [24, 40],
   4: [24, 200],
   5: [24, 360],
-  6: [100, 316],
+  6: [100, 312],
   7: [200, 376],
-  8: [300, 316],
+  8: [300, 312],
   9: [376, 360],
   10: [376, 200],
   11: [376, 40],
-  12: [300, 84],
+  12: [300, 88],
 };
 
 export const NORTH_ARUDHA_POSITIONS: Record<number, NorthChartPoint> = {

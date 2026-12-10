@@ -1,8 +1,9 @@
 import { PLANET_ORDER } from "./engines/midpoints";
 import type { MidpointMode } from "./engines/midpoints";
-import type { ArudhaPadaMode, CarterZodiac, ChartStyle, CuspSystem, HouseSystem, MidpointPreferences } from "@/lib/kundali-types";
+import type { ArudhaPadaMode, CarterZodiac, ChartStyle, CuspSystem, HouseSystem, MidpointPreferences, ZodiacMode } from "@/lib/kundali-types";
 
 const STORAGE_KEY = "celestia-analysis-preferences";
+const DEFAULTS_VERSION = 2;
 const MIDPOINT_MODES: MidpointMode[] = ["conjunction", "conjOpp", "hard", "hard45"];
 const CUSP_RECEIVERS: MidpointPreferences["cuspReceivers"][] = ["axes", "all", "none"];
 
@@ -44,24 +45,30 @@ function readMidpointPreferences(value: unknown, fallback: MidpointPreferences):
   };
 }
 
-export function readAnalysisPreferences(fallback: AnalysisPreferences): AnalysisPreferences | null {
+export function readAnalysisPreferences(fallback: AnalysisPreferences, zodiacMode: ZodiacMode): AnalysisPreferences | null {
   if (typeof window === "undefined") return null;
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (!stored) return null;
     const parsed: unknown = JSON.parse(stored);
     if (!isRecord(parsed)) throw new Error("Stored analysis preferences must be an object.");
+    const hasCurrentDefaults = typeof parsed.defaultsVersion === "number" && parsed.defaultsVersion >= DEFAULTS_VERSION;
+    const migrateLegacySiderealDefaults = !hasCurrentDefaults && zodiacMode === "sidereal";
+    const savedHouseSystem = ["placidus", "carter", "equal"].includes(parsed.houseSystem as string)
+      ? parsed.houseSystem as HouseSystem
+      : fallback.houseSystem;
+    const savedCuspSystem = ["placidus", "kp", "sripati", "equal", "carter"].includes(parsed.cuspSystem as string)
+      ? parsed.cuspSystem as CuspSystem
+      : fallback.cuspSystem;
     return {
-      houseSystem: parsed.houseSystem === "carter" || parsed.houseSystem === "placidus" ? parsed.houseSystem : fallback.houseSystem,
+      houseSystem: migrateLegacySiderealDefaults && savedHouseSystem === "placidus" ? "equal" : savedHouseSystem,
       carterZodiac: parsed.carterZodiac === "sayana" || parsed.carterZodiac === "nirayanaA" || parsed.carterZodiac === "nirayanaB"
         ? parsed.carterZodiac
         : fallback.carterZodiac,
       chartStyle: ["diamond", "south", "east", "placidus", "bhava"].includes(parsed.chartStyle as string)
         ? parsed.chartStyle as ChartStyle
         : fallback.chartStyle,
-      cuspSystem: ["placidus", "kp", "sripati", "equal", "carter"].includes(parsed.cuspSystem as string)
-        ? parsed.cuspSystem as CuspSystem
-        : fallback.cuspSystem,
+      cuspSystem: migrateLegacySiderealDefaults && savedCuspSystem === "placidus" ? "equal" : savedCuspSystem,
       midpointPreferences: readMidpointPreferences(parsed.midpointPreferences, fallback.midpointPreferences),
       showArudhaPadas: typeof parsed.showArudhaPadas === "boolean" ? parsed.showArudhaPadas : fallback.showArudhaPadas,
       arudhaPadaMode: parsed.arudhaPadaMode === "all" || parsed.arudhaPadaMode === "al_ul_only"
@@ -77,7 +84,7 @@ export function readAnalysisPreferences(fallback: AnalysisPreferences): Analysis
 export function writeAnalysisPreferences(preferences: AnalysisPreferences): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...preferences, defaultsVersion: DEFAULTS_VERSION }));
   } catch (error) {
     console.error("[kundali] Unable to save analysis preferences.", error);
   }

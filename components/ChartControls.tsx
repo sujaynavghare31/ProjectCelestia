@@ -125,12 +125,12 @@ export default function ChartControls({
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between lg:flex-nowrap">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 lg:flex-nowrap lg:gap-x-2">
           <div className="min-w-0">
-            <p className="text-sm font-semibold">Primary chart · D1</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{chartMode === "transit" ? "Live moment chart" : "Birth chart"}</p>
+            <p className="whitespace-nowrap text-sm font-semibold" title="Primary chart · D1">D1 · Rashi</p>
+            <p className="mt-0.5 whitespace-nowrap text-xs text-muted-foreground" title={chartMode === "transit" ? "Live moment chart" : "Birth chart"}>{chartMode === "transit" ? "Live" : "Birth"}</p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground lg:shrink-0">
+          <span aria-label={ascendantLabel} title={ascendantLabel} className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-primary/30 bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground lg:shrink-0">
             <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
-            {ascendantLabel}
+            <span className="max-w-[92px] truncate whitespace-nowrap">{ascendantLabel}</span>
           </span>
         </div>
         <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 sm:w-auto sm:shrink-0 sm:justify-end">
@@ -185,15 +185,6 @@ export default function ChartControls({
           </fieldset>
           <button
             type="button"
-            onClick={onMaximize}
-            aria-label="Expand chart to fullscreen"
-            title="Expand chart to fullscreen"
-            className="grid size-11 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:size-9"
-          >
-            <Maximize2 className="size-4" />
-          </button>
-          <button
-            type="button"
             onClick={onOpenSettings}
             aria-label="Chart settings"
             title="Customize Zodiac system, House cusps, Upagrahas & chart labels"
@@ -202,13 +193,22 @@ export default function ChartControls({
             <Settings aria-hidden="true" className="size-4 shrink-0" />
             Chart settings
           </button>
+          <button
+            type="button"
+            onClick={onMaximize}
+            aria-label="Expand chart to fullscreen"
+            title="Expand chart to fullscreen"
+            className="grid size-11 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:size-9"
+          >
+            <Maximize2 className="size-4" />
+          </button>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-2 lg:min-h-9 lg:pt-1">
         <fieldset className="min-w-0">
           <legend className="sr-only">Chart style</legend>
-          <div role="radiogroup" aria-label="Chart style" className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-2xl bg-background/70 p-0.5">
+          <div role="radiogroup" aria-label="Chart style" className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-2xl bg-background/70 p-0.5 lg:gap-0">
             {CHART_STYLES.map(({ value, label }) => (
               <button
                 key={value}
@@ -223,7 +223,7 @@ export default function ChartControls({
                   if (value === "bhava") onChartStylePrefetch();
                 }}
                 onClick={() => onChartStyleChange(value)}
-                className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:min-h-9 ${chartStyle === value ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:min-h-9 lg:gap-1 lg:px-1 ${chartStyle === value ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
               >
                 <ChartStyleIcon style={value} />
                 {label}
@@ -233,7 +233,7 @@ export default function ChartControls({
         </fieldset>
 
         {chartStyle === "bhava" && (
-          <label className="flex h-11 min-w-0 items-center gap-2 rounded-xl border border-input bg-card px-3 text-xs font-medium text-muted-foreground lg:h-9">
+          <label className="flex h-11 min-w-0 items-center gap-2 rounded-xl border border-input bg-card px-3 text-xs font-medium text-muted-foreground lg:h-9 lg:w-[150px] lg:flex-none">
             <span className="shrink-0">Cusps:</span>
             <select
               aria-label="Bhava cusp system"
@@ -250,9 +250,9 @@ export default function ChartControls({
           </label>
         )}
 
-        <div className="w-full min-w-[160px] max-w-[210px] sm:w-auto">
-          <Select value={chartStyle === "bhava" ? "Ascendant" : referenceName} onValueChange={onReferenceNameChange}>
-            <SelectTrigger aria-label="D1 reference lagna" className="h-11 w-full rounded-full bg-card pr-9 text-xs lg:h-9" title={chartStyle === "bhava" ? "Bhava Cusps charts are counted from the Ascendant." : undefined}>
+        {chartStyle !== "bhava" && <div className="w-full min-w-[160px] max-w-[210px] sm:w-auto xl:w-[160px] xl:max-w-[160px]">
+          <Select value={referenceName} onValueChange={onReferenceNameChange}>
+            <SelectTrigger aria-label="D1 reference lagna" className="h-11 w-full rounded-full bg-card pr-9 text-xs lg:h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="z-[110] !bg-card !text-foreground shadow-md">
@@ -262,20 +262,19 @@ export default function ChartControls({
               </SelectGroup>
               <SelectGroup>
                 <SelectLabel>Planet reference</SelectLabel>
-                <SelectItem value="Sun" disabled={chartStyle === "bhava"}>Sun</SelectItem>
-                <SelectItem value="Moon" disabled={chartStyle === "bhava"}>Moon</SelectItem>
-                <SelectItem value="Jupiter" disabled={chartStyle === "bhava"}>Jupiter</SelectItem>
+                <SelectItem value="Sun">Sun</SelectItem>
+                <SelectItem value="Moon">Moon</SelectItem>
+                <SelectItem value="Jupiter">Jupiter</SelectItem>
               </SelectGroup>
               <SelectGroup>
                 <SelectLabel>House reference</SelectLabel>
                 {Array.from({ length: 12 }, (_, index) => (
-                  <SelectItem key={index} value={`house:${index + 1}`} disabled={chartStyle === "bhava"}>House {index + 1}</SelectItem>
+                  <SelectItem key={index} value={`house:${index + 1}`}>House {index + 1}</SelectItem>
                 ))}
               </SelectGroup>
             </SelectContent>
           </Select>
-          {chartStyle === "bhava" && <p className="mt-1 px-2 text-[10px] text-muted-foreground">Bhava Cusps charts are counted from the Ascendant.</p>}
-        </div>
+        </div>}
       </div>
 
     </div>

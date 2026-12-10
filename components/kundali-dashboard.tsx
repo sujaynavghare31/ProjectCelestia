@@ -4,12 +4,11 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransit
 import { useOptionalAuth } from "@/lib/auth-client";
 import { POINT_CATALOG } from "@/src/lib/points/catalog";
 import { useAvailablePointKeys, usePointPositions } from "@/src/lib/points/client";
-import { OTHER_VARGA_KEYS, vargaDefinition, vargaShortLabel, type VargaKey } from "@/src/lib/vargas/engine";
+import { OTHER_VARGA_KEYS, vargaDefinition, type VargaKey } from "@/src/lib/vargas/engine";
 import {
   Activity,
   AlertCircle,
   ChevronDown,
-  Clock3,
   Crosshair,
   Info,
   LoaderCircle,
@@ -55,6 +54,9 @@ import { calculateCarterCusps, getCarterPlacementCusps, placeInCarterHouses } fr
 import { CUSP_SIGNS, cuspLabels } from "@/lib/astrology/cusp-labels";
 import { calculateKharaPoints } from "@/lib/astrology/khara-points";
 import KharaStrip from "@/components/dashboard/khara-strip";
+import D1SnapshotStrip from "@/components/dashboard/d1-snapshot-strip";
+import ChartExportMenu from "@/components/dashboard/chart-export-menu";
+import { exportKundaliPdf, exportKundaliPng } from "@/lib/charts/export-kundali-report";
 import { buildChartViewModel } from "@/src/lib/chart/bhava";
 import { northChartViewBox } from "@/lib/astrology/north-chart-layout";
 import dynamic from "next/dynamic";
@@ -311,7 +313,6 @@ export function KundaliDashboard({
   const customAyanamsaDegrees = useKundaliStore((state) => state.customAyanamsaDegrees);
   const language = useKundaliStore((state) => state.language);
   const viewPreferences = useKundaliStore((state) => state.viewPreferences);
-  const setHoveredPlanet = useKundaliStore((state) => state.setHoveredPlanet);
   const setProfile = useKundaliStore((state) => state.setProfile);
   const handleDraftChange = useCallback((draft: BirthProfile, validation: BirthProfileDraftValidation) => {
     draftProfileRef.current = draft;
@@ -340,7 +341,9 @@ export function KundaliDashboard({
   const [error, setError] = useState<string | null>(null);
   const [transitError, setTransitError] = useState<string | null>(null);
   const [referenceName, setReferenceName] = useState("Ascendant");
-  const [cuspSystem, setCuspSystem] = useState<CuspSystem>("placidus");
+  const [cuspSystem, setCuspSystem] = useState<CuspSystem>(
+    () => useKundaliStore.getState().zodiacMode === "sidereal" ? "equal" : "placidus",
+  );
   const [cuspCalculator, setCuspCalculator] = useState<CuspCalculator | null>(null);
   const [cuspModuleError, setCuspModuleError] = useState<string | null>(null);
   const [kpCuspResult, setKpCuspResult] = useState<KpCuspResponse | null>(null);
@@ -348,6 +351,10 @@ export function KundaliDashboard({
   const [overlayTransits, setOverlayTransits] = useState(false);
   const [transitRefreshKey, setTransitRefreshKey] = useState(0);
   const [chartMaximized, setChartMaximized] = useState<"primary" | "auxiliary" | null>(null);
+  const [chartExportError, setChartExportError] = useState<string | null>(null);
+  const [chartExporting, setChartExporting] = useState<"pdf" | "png" | null>(null);
+  const primaryChartExportRef = useRef<HTMLDivElement>(null);
+  const companionChartExportRef = useRef<HTMLDivElement>(null);
   const closeChartSettings = useCallback(() => setChartSettingsOpen(false), []);
   const applyChartSettings = useCallback((settings: ChartSettings) => {
     setChartSettings({
@@ -447,11 +454,11 @@ export function KundaliDashboard({
       houseSystem: state.houseSystem,
       carterZodiac: state.carterZodiac,
       chartStyle: state.chartStyle,
-      cuspSystem: "placidus",
+      cuspSystem: state.zodiacMode === "sidereal" ? "equal" : "placidus",
       midpointPreferences: state.midpointPreferences,
       showArudhaPadas: state.viewPreferences.showArudhaPadas,
       arudhaPadaMode: state.viewPreferences.arudhaPadaMode,
-    });
+    }, state.zodiacMode);
     if (saved) {
       setHouseSystem(saved.houseSystem);
       setCarterZodiac(saved.carterZodiac);
@@ -1127,7 +1134,6 @@ export function KundaliDashboard({
   const primaryChartLoading = chartStyle === "bhava"
     ? !primaryChartData && !primaryChartError
     : displayLoading;
-  const primaryChartWarning = chartStyle === "bhava" ? bhavaCalculation?.warning : null;
   const primaryChartPreferences: ViewPreferences = chartStyle === "bhava"
     ? { ...viewPreferences, showSignNumbers: false, useSignIcons: false, showBhavaCusps: true }
     : chartStyle === "placidus"
@@ -1255,8 +1261,59 @@ export function KundaliDashboard({
           ? "Tajika"
           : "Progressions";
   const auxiliaryVarga: VargaKey | number = auxiliaryType === "divisional" ? auxiliaryChartId === "BHAVA" ? 1 : auxiliaryChartId : 1;
-  const solarReturnUtc = data?.solarReturn?.utc;
   const currentTransitLabel = transitData ? `${transitData.input.date} ${transitData.input.time}` : "—";
+  const exportTransitTimestamp = transitData
+    ? `${formatBirthDate(transitData.input.date)} · ${formatBtrTime(transitData.input.time)}`
+    : `${formatBirthDate(transitDate)} · ${formatBtrTime(transitTime)}`;
+  const handleFullChartExport = async (format: "pdf" | "png") => {
+    setChartExportError(null);
+    const primarySvg = primaryChartExportRef.current?.querySelector("svg");
+    const companionSvg = companionChartExportRef.current?.querySelector("svg");
+    if (!displayData || !primarySvg || !companionSvg) {
+      setChartExportError("Both active charts must finish calculating before they can be exported.");
+      return;
+    }
+
+    setChartExporting(format);
+    const cuspLabel = chartStyle === "bhava"
+      ? CUSP_SYSTEM_LABELS[cuspSystem]
+      : houseSystem === "carter"
+        ? "Carter (Poli-Equatorial)"
+        : houseSystem === "equal"
+          ? "Equal"
+          : "Placidus";
+    const reportInput = {
+      primarySvg,
+      companionSvg,
+      chartName: chartMode === "transit" ? "Live Moment Chart" : activeBirthProfile.name || "Birth Chart",
+      chartMode,
+      profile: activeBirthProfile,
+      activeData: displayData,
+      birthData: data,
+      primaryChartTitle: `D1 · ${chartStyle === "diamond" ? "North" : chartStyle === "bhava" ? "Bhava Cusps" : `${chartStyle[0].toUpperCase()}${chartStyle.slice(1)}`}`,
+      companionChartTitle: auxiliaryChartTitle,
+      primaryReference: referenceLabel,
+      companionReference: auxiliaryReferenceLabel,
+      houseCusps: cuspLabel,
+      overlayTransits,
+      transitTimestamp: exportTransitTimestamp,
+      kharaPoints,
+    };
+
+    try {
+      if (format === "pdf") {
+        const { jsPDF } = await import("jspdf");
+        await exportKundaliPdf(reportInput, jsPDF);
+      } else {
+        await exportKundaliPng(reportInput);
+      }
+    } catch (error) {
+      console.error(`[kundali] Unable to export full chart ${format.toUpperCase()} report.`, error);
+      setChartExportError(error instanceof Error ? error.message : `The chart ${format.toUpperCase()} report could not be exported.`);
+    } finally {
+      setChartExporting(null);
+    }
+  };
   const primaryTransitPlanets = overlayTransits
     ? chartMode === "transit" ? primaryChartData?.planets : transitData?.planets
     : undefined;
@@ -1425,43 +1482,51 @@ export function KundaliDashboard({
                   </span>
                 )}
               </div>
-              <div role="group" aria-label="Birth time adjustment" className="flex shrink-0 items-center gap-2">
-                <div className="inline-flex h-8 items-center divide-x divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-stone-50/60 dark:divide-stone-700 dark:border-stone-700 dark:bg-stone-900">
-                  {([
-                    { seconds: -300, label: "-5m", title: "Subtract 5 minutes" },
-                    { seconds: -60, label: "-1m", title: "Subtract 1 minute" },
-                    { seconds: 60, label: "+1m", title: "Add 1 minute" },
-                    { seconds: 300, label: "+5m", title: "Add 5 minutes" },
-                  ]).map(({ seconds, label, title }) => (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <div role="group" aria-label="Birth time adjustment" className="flex shrink-0 items-center gap-2">
+                  <div className="inline-flex h-8 items-center divide-x divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-stone-50/60 dark:divide-stone-700 dark:border-stone-700 dark:bg-stone-900">
+                    {([
+                      { seconds: -300, label: "-5m", title: "Subtract 5 minutes" },
+                      { seconds: -60, label: "-1m", title: "Subtract 1 minute" },
+                      { seconds: 60, label: "+1m", title: "Add 1 minute" },
+                      { seconds: 300, label: "+5m", title: "Add 5 minutes" },
+                    ]).map(({ seconds, label, title }) => (
+                      <button
+                        key={seconds}
+                        type="button"
+                        onClick={() => adjustBirthTime(seconds)}
+                        disabled={!activeBirthProfile.date || !activeBirthProfile.time}
+                        title={title}
+                        aria-label={title}
+                        className="h-8 px-2.5 text-xs font-semibold tabular-nums text-foreground transition-colors hover:bg-stone-100 active:bg-[#FDF2EC] active:text-[#B44E2F] focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C05A3A]/50 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-stone-800 dark:active:bg-[#C05A3A]/15 dark:active:text-orange-200"
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {btrOffsetSeconds !== 0 && (
                     <button
-                      key={seconds}
                       type="button"
-                      onClick={() => adjustBirthTime(seconds)}
-                      disabled={!activeBirthProfile.date || !activeBirthProfile.time}
-                      title={title}
-                      aria-label={title}
-                      className="h-8 px-2.5 text-xs font-semibold tabular-nums text-foreground transition-colors hover:bg-stone-100 active:bg-[#FDF2EC] active:text-[#B44E2F] focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C05A3A]/50 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-stone-800 dark:active:bg-[#C05A3A]/15 dark:active:text-orange-200"
+                      onClick={() => adjustBirthTime(-btrOffsetSeconds)}
+                      className="h-8 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     >
-                      {label}
+                      Reset
                     </button>
-                  ))}
+                  )}
                 </div>
-                {btrOffsetSeconds !== 0 && (
-                  <button
-                    type="button"
-                    onClick={() => adjustBirthTime(-btrOffsetSeconds)}
-                    className="h-8 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                  >
-                    Reset
-                  </button>
-                )}
+                <ChartExportMenu
+                  busy={chartExporting}
+                  disabled={!displayData || !primaryChartData || !auxiliaryAscendant || !auxiliaryPlanets}
+                  onExport={(format) => void handleFullChartExport(format)}
+                />
               </div>
             </div>
           </div>
+          {chartExportError && <p role="alert" className="mt-2 text-xs text-destructive">{chartExportError}</p>}
         </section>
 
-        <div id="kundali-charts" className="grid w-full grid-cols-1 items-stretch gap-4 scroll-mt-4 lg:grid-cols-2 lg:gap-6">
-          <div className="flex min-h-0 min-w-0 lg:col-start-1">
+        <div id="kundali-charts" className="grid w-full grid-cols-1 items-stretch gap-4 scroll-mt-4 xl:grid-cols-2 xl:gap-6">
+          <div className="flex min-h-0 min-w-0">
             <section className="relative flex h-full min-h-0 w-full flex-col rounded-xl border border-border bg-card text-card-foreground shadow-sm md:rounded-2xl md:border-stone-200/80 md:shadow-[0_1px_3px_rgba(15,23,42,0.04)]" aria-label="Primary D1 chart">
               <ChartControls
                 chartMode={chartMode}
@@ -1485,7 +1550,7 @@ export function KundaliDashboard({
                 onTransitModeChange={handleTransitModeChange}
               />
               <div className="flex w-full min-w-0 flex-col items-center justify-start bg-card px-3 pt-4 pb-3">
-                <div className="relative mx-auto aspect-square w-full max-w-[540px]">
+                <div ref={primaryChartExportRef} className="relative mx-auto aspect-square w-full max-w-[540px]">
                   {primaryChartData && primaryChartAscendant ? <SvgChart hideExpandButton style={chartStyle} ascendant={primaryChartAscendant} planets={primaryChartData.planets} points={chartAsteroids.length ? [...primaryChartData.points, ...chartAsteroids] : primaryChartData.points} houseCusps={primaryChartCusps} varga={1} referenceHouse={primaryReferenceHouseNumber} overlay={chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={chartMode === "transit" && overlayTransits} transitRingActive={overlayTransits} sharedNorthViewBox={sharedNorthViewBox} language={primaryChartLanguage} preferences={primaryChartPreferences} /> : primaryChartLoading ? <EphemerisLoader title={cuspSystem === "kp" && chartStyle === "bhava" ? "Calculating KP cusps" : "Calculating birth chart"} description="Finding planetary positions and house cusps…" detail={`${profile.city || "Birth chart"} · Swiss Ephemeris`} activity="Calculating chart" tone="dashboard" compact /> : <div role="alert" className="grid aspect-square w-full place-items-center px-6 text-center text-xs text-destructive">{primaryChartError ?? "Chart unavailable"}</div>}
                   {overlayTransits && transitLoading && (
                     <div role="status" aria-live="polite" className="absolute right-5 top-5 z-10 inline-flex items-center gap-2 rounded-full border border-stone-300 bg-card/95 px-3 py-1.5 text-xs font-medium text-stone-700 shadow-sm dark:border-stone-700 dark:text-stone-300">
@@ -1494,27 +1559,12 @@ export function KundaliDashboard({
                     </div>
                   )}
                 </div>
+                <D1SnapshotStrip data={data} language={language} onViewDasha={() => selectDashboardTab("dasha")} />
               </div>
-              <footer className="mt-auto">
-                <div className="mx-2 mt-3 flex flex-none flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 pb-3 text-[11px] text-slate-600 dark:text-slate-400 sm:text-xs">
-                  <span className="flex items-center gap-1.5"><span className={`size-2 rounded-full ${overlayTransits && chartMode === "transit" ? "bg-[#6D28D9] dark:bg-[#C4B5FD]" : "bg-amber-600 dark:bg-amber-400"}`} /> {overlayTransits && chartMode === "transit" ? `Transit · ${currentTransitLabel}` : chartMode === "transit" ? "Current chart" : "Birth chart"}</span>
-                  {overlayTransits && <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#6D28D9] dark:bg-[#C4B5FD]" /> Transit</span>}
-                  <button type="button" className="flex items-center gap-1.5 rounded px-1 transition hover:bg-[hsl(var(--input))]/50" onMouseEnter={() => setHoveredPlanet("Vargottama")} onMouseLeave={() => setHoveredPlanet(null)} onFocus={() => setHoveredPlanet("Vargottama")} onBlur={() => setHoveredPlanet(null)}><span className="inline-block size-3 rounded-full border border-[#C05A3A]" /> Vargottama</button>
-                  <span title="Retrograde Motion"><span className="font-bold text-rose-700 dark:text-rose-300">R</span> = retrograde</span>
-                  <span className="col-span-2 min-w-0 break-words text-right sm:col-span-1" title={chartStyle === "placidus" ? `${referenceLabel} at 9 o’clock` : referenceLabel}>{chartStyle === "placidus" ? `${referenceLabel} at 9 o’clock` : referenceLabel}</span>
-                </div>
-                <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[10px] text-slate-600 dark:text-slate-400">
-                  <span>{overlayTransits ? chartMode === "transit" ? transitLoading ? "Refreshing current sky…" : transitError ?? "Live transit positions" : transitLoading ? "Refreshing transit sky…" : transitError ?? `Transit positions · ${currentTransitLabel}` : chartMode === "transit" ? "Current chart positions" : "Birth chart positions"}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>House cusps: {chartStyle === "bhava" ? CUSP_SYSTEM_LABELS[cuspSystem] : houseSystem === "carter" ? "Carter (Poli-Equatorial)" : CUSP_SYSTEM_LABELS[houseSystem]} · planetary houses: {chartStyle === "bhava" ? "selected cusps" : houseSystem === "carter" ? "Carter" : "Whole Sign"}</span>
-                  {primaryChartWarning && <span role="status">{primaryChartWarning}</span>}
-                  {data && <span className="inline-flex items-center gap-1"><Clock3 aria-hidden="true" className="size-3" /> Calculated {new Date(data.calculatedAt).toLocaleTimeString()}</span>}
-                </p>
-              </footer>
             </section>
           </div>
 
-          <div className="flex min-h-0 min-w-0 lg:col-start-2 lg:row-start-1">
+          <div className="flex min-h-0 min-w-0 xl:col-start-2 xl:row-start-1">
             <section id="auxiliary-chart" className="relative flex h-full min-h-0 w-full flex-col rounded-xl border border-border bg-card text-card-foreground shadow-sm md:rounded-2xl md:border-stone-200/80 md:shadow-[0_1px_3px_rgba(15,23,42,0.04)]" aria-label="Auxiliary chart viewer">
               <div className="flex flex-col justify-between gap-2 border-b border-border bg-muted/10 p-2.5 lg:min-h-[104px] lg:gap-2 lg:px-3 lg:py-1">
               <div className="flex min-w-0 items-center justify-between gap-2">
@@ -1605,28 +1655,24 @@ export function KundaliDashboard({
               )}
               </div>
               <div className="flex w-full min-w-0 flex-col items-center justify-start bg-card px-3 pt-4 pb-3">
-                <div className="relative mx-auto aspect-square w-full max-w-[540px]">
+                <div ref={companionChartExportRef} className="relative mx-auto aspect-square w-full max-w-[540px]">
                   {auxiliaryAscendant && auxiliaryPlanets
                     ? <SvgChart hideExpandButton style={chartStyle} ascendant={auxiliaryAscendant} planets={auxiliaryPlanets} points={auxiliaryPoints ?? []} houseCusps={auxiliaryCusps ?? []} varga={auxiliaryVarga} houseBasedPlacement={isBhavaChalitChart} referenceHouse={auxiliaryReferenceHouseNumber} referencePosition={auxiliaryReferencePosition} overlay={auxiliaryType === "divisional" && chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={auxiliaryType === "divisional" && chartMode === "transit" && overlayTransits} transitRingActive={auxiliaryType === "divisional" && overlayTransits} sharedNorthViewBox={auxiliaryType === "divisional" ? sharedNorthViewBox : undefined} language={language} preferences={viewPreferences} />
                     : displayLoading ? <EphemerisLoader title="Preparing chart view" description="Applying the selected chart settings…" detail={selectedAuxiliaryChart.label} activity="Updating chart" tone="dashboard" compact /> : <div className="grid aspect-square w-full place-items-center px-6 text-center text-xs text-muted-foreground">Auxiliary chart unavailable</div>}
                 </div>
+                <KharaStrip points={kharaPoints} language={language} />
               </div>
-              <footer className="mt-auto">
-                {kharaPoints.length > 0 && <KharaStrip points={kharaPoints} language={language} />}
-                {auxiliaryType === "solar" || auxiliaryType === "tajika"
-                  ? <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">Exact sidereal solar return · {solarReturnUtc ? `${new Date(solarReturnUtc ?? "").toLocaleString()} UTC` : "Awaiting calculation"} · {auxiliaryReferenceLabel} reference</p>
-                  : auxiliaryType === "transit" ? <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">Transit sky at chart coordinates · {currentTransitLabel} · {auxiliaryReferenceLabel} reference</p>
-                    : auxiliaryType === "progressions" ? <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Progression controls are saved in this view, but progression calculations are not yet provided by the ephemeris engine. Reference lagna: {auxiliaryReferenceLabel}.</p>
-                      : <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{auxiliaryChartId === "BHAVA" ? "Bhava Chalit" : vargaShortLabel(auxiliaryChartId)} divisional placements · whole-sign houses · {auxiliaryReferenceLabel} reference</p>}
-                <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-[hsl(var(--muted-foreground))]">
-                  {auxiliaryType === "divisional" && overlayTransits && <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#6D28D9] dark:bg-[#C4B5FD]" /> Transit</span>}
-                  <button type="button" className="flex items-center gap-1.5 rounded px-1 transition hover:bg-[hsl(var(--input))]/50" onMouseEnter={() => setHoveredPlanet("Vargottama")} onMouseLeave={() => setHoveredPlanet(null)} onFocus={() => setHoveredPlanet("Vargottama")} onBlur={() => setHoveredPlanet(null)}><span className="inline-block size-3 rounded-full border border-[#C05A3A]" /> Vargottama</button>
-                  <span title="Retrograde Motion"><span className="font-bold text-rose-700 dark:text-rose-300">R</span> = retrograde</span>
-                </div>
-              </footer>
             </section>
           </div>
 
+          {overlayTransits && (
+            <div className="flex justify-end xl:col-span-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[10px] font-medium text-violet-800">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-violet-600" />
+                Transit · {exportTransitTimestamp}
+              </span>
+            </div>
+          )}
 
           <section className={`${PANEL_CLASS} order-3 min-w-0 xl:col-span-2 xl:row-start-2`}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -1727,10 +1773,10 @@ export function KundaliDashboard({
         />
       )}
       {chartMaximized && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#2A211E]/85 p-3 backdrop-blur-md sm:p-6" onMouseDown={(event) => {
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#2A211E]/85 p-3 sm:p-6" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setChartMaximized(null);
         }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="maximized-chart-title" className="flex max-h-full w-full max-w-[min(96vw,1100px)] flex-col rounded-2xl border border-border bg-card p-3 shadow-2xl sm:p-5">
+          <section role="dialog" aria-modal="true" aria-labelledby="maximized-chart-title" className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[min(96vw,1100px)] flex-col rounded-2xl border border-border bg-card p-3 shadow-2xl sm:max-h-[calc(100dvh-3rem)] sm:p-5">
             <header className="mb-2 flex items-center justify-between gap-3">
               <div><h2 id="maximized-chart-title" className="text-sm font-semibold">{chartMaximized === "primary" ? `D1 ${chartMode === "transit" ? "Transit" : "Birth"} · ${referenceLabel}` : `${auxiliaryChartTitle} · ${auxiliaryReferenceLabel}`}</h2><p className="text-xs text-muted-foreground">{chartMode === "transit" ? `${currentTransitLabel} · ${profile.city}` : `${activeBirthProfile.name} · ${formatBirthDate(activeBirthProfile.date)} · ${activeBirthProfile.city}`}</p></div>
               <button type="button" onClick={() => setChartMaximized(null)} aria-label="Close maximized chart" className="grid size-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><Minimize2 className="size-4" /></button>

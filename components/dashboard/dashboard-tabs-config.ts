@@ -6,6 +6,7 @@ export type DashboardTab =
   | "nadi"
   | "kp"
   | "jaimini"
+  | "returns"
   | "dasha"
   | "aspects"
   | "midpoints"
@@ -46,6 +47,7 @@ export const DASHBOARD_TABS: Array<{ id: DashboardTab; label: string }> = [
   { id: "medical", label: "Prediction" },
   { id: "kp", label: "KP Astrology" },
   { id: "jaimini", label: "Jaimini" },
+  { id: "returns", label: "Returns" },
   { id: "secondary-progression", label: "Secondary Progression" },
   { id: "nadi", label: "Nadi & BTR" },
   { id: "vedic-horary", label: "Vedic Horary (Prashna)" },
@@ -64,7 +66,7 @@ const PRIMARY_DASHBOARD_TAB_IDS = new Set<DashboardTab>([
   "transit-calendar",
   "kp",
   "jaimini",
-  "secondary-progression",
+  "returns",
 ]);
 
 export const PRIMARY_DASHBOARD_TABS = DASHBOARD_TABS.filter(({ id }) =>
@@ -92,6 +94,7 @@ export const ADVANCED_ANALYSIS_GROUPS: Array<{
       { id: "vedic-horary", subtitle: "Prashna chart analysis" },
       { id: "sbc", subtitle: "SBC chakra & vedha grid" },
       { id: "solar-arc", subtitle: "Solar arc progressions" },
+      { id: "secondary-progression", subtitle: "Progressed and natal charts" },
     ],
   },
 ];

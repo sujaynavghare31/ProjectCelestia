@@ -74,10 +74,10 @@ function shiftTime(date: string, time: string, seconds: number) {
   };
 }
 
-export function getCurrentBirthDateTime(now: Date = new Date()) {
+export function getCurrentBirthDateTime(now: Date = new Date(), timezone = "Asia/Kolkata") {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Kolkata",
+      timeZone: timezone,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",

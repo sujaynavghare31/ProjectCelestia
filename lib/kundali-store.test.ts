@@ -100,6 +100,13 @@ describe("getCurrentBirthDateTime", () => {
     });
   });
 
+  it("uses the selected profile timezone when resetting to Now", () => {
+    expect(getCurrentBirthDateTime(new Date("2026-11-08T02:31:40.000Z"), "America/New_York")).toEqual({
+      date: "2026-11-07",
+      time: "21:31:40",
+    });
+  });
+
   it("replaces the pre-existing sample date and time with current Mumbai values", () => {
     expect(getBirthDateTimeDefaults(
       { date: "1996-08-31", time: "09:30:00" },

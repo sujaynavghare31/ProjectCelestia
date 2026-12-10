@@ -1092,7 +1092,7 @@ export default function KpTab({ profile, language, viewPreferences, ChartRendere
 
       {show249 && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 p-4" role="dialog" aria-modal="true" aria-label="KP 249 table">
-          <div className="flex max-h-[80vh] w-full max-w-3xl flex-col rounded-xl bg-white shadow-2xl">
+          <div className="flex max-h-[80dvh] w-full max-w-3xl flex-col rounded-xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3"><h2 className="text-sm font-semibold">KP 249 horary table</h2><button type="button" onClick={() => setShow249(false)} className="h-8 rounded-lg border border-stone-200 px-3 text-xs">Close</button></div>
             <div className="overflow-y-auto p-2"><table className="w-full text-left text-xs"><thead className="sticky top-0 bg-stone-100"><tr><th className="px-3 py-2">No.</th><th className="px-3 py-2">Range</th><th className="px-3 py-2">Sign / Star / Sub</th></tr></thead><tbody>{kp249?.map((row) => <tr key={row.number} className="cursor-pointer border-b border-stone-100 hover:bg-[#FDF2EC]" onClick={() => { setHoraryNumber(String(row.number)); setShow249(false); }}><td className="px-3 py-2 font-semibold">{row.number}</td><td className="px-3 py-2">{row.startText} — {row.endText}</td><td className="px-3 py-2">{row.signLord} / {row.starLord} / {row.subLord}</td></tr>)}</tbody></table></div>
           </div>
