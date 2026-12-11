@@ -7,7 +7,7 @@ import { CUSP_SIGNS } from "@/lib/astrology/cusp-labels";
 import { buildHouseAnalysisRows, PLANET_SHORT_NAMES } from "@/lib/astrology/house-analysis";
 import { getBirthTithiNumber, degreeToDms } from "@/components/charts/chart-display-helpers";
 import { getTithiDisplayName } from "@/lib/astrology/planet-position-summary";
-import { useKundaliStore } from "@/lib/kundali-store";
+import { normalizePlanetHoverCode, setHoveredPlanetHighlight } from "@/lib/charts/hover-highlight";
 
 type HouseSystem = "equal" | "placidus" | "carter";
 
@@ -52,8 +52,6 @@ export default function HouseAnalysisTable({
   referenceHouse: number;
   interceptedSigns: number[];
 }) {
-  const hoveredPlanet = useKundaliStore((state) => state.hoveredPlanet);
-  const setHoveredPlanet = useKundaliStore((state) => state.setHoveredPlanet);
   const tithiNumber = getBirthTithiNumber(data.planets);
   const tithiName = getTithiDisplayName(tithiNumber);
   const dagdhaSigns = useMemo(() => tithiNumber === null ? [] : dagdhaRashis(tithiNumber), [tithiNumber]);
@@ -107,11 +105,12 @@ export default function HouseAnalysisTable({
                     {row.lordPlacement && row.lordHouse ? (
                       <button
                         type="button"
-                        onMouseEnter={() => setHoveredPlanet(row.lord)}
-                        onMouseLeave={() => setHoveredPlanet(null)}
-                        onFocus={() => setHoveredPlanet(row.lord)}
-                        onBlur={() => setHoveredPlanet(null)}
-                        className={`rounded px-1 py-0.5 font-medium tabular-nums hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${hoveredPlanet === row.lord ? "bg-[#FDF2EC]/70" : ""}`}
+                        data-planet={normalizePlanetHoverCode(row.lord)}
+                        onMouseEnter={() => setHoveredPlanetHighlight(row.lord)}
+                        onMouseLeave={() => setHoveredPlanetHighlight(null)}
+                        onFocus={() => setHoveredPlanetHighlight(row.lord)}
+                        onBlur={() => setHoveredPlanetHighlight(null)}
+                        className="rounded px-1 py-0.5 font-medium tabular-nums hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                         title={`${planetName(row.lord)} (Lord of H${row.house}) placed in H${row.lordHouse} · ${CUSP_SIGNS[row.lordPlacement.sign]}`}
                       >
                         {PLANET_SHORT_NAMES[row.lord] ?? row.lord} → H{row.lordHouse}
@@ -128,12 +127,13 @@ export default function HouseAnalysisTable({
                             <button
                               key={planet.id}
                               type="button"
-                              onMouseEnter={() => setHoveredPlanet(planet.name)}
-                              onMouseLeave={() => setHoveredPlanet(null)}
-                              onFocus={() => setHoveredPlanet(planet.name)}
-                              onBlur={() => setHoveredPlanet(null)}
+                              data-planet={normalizePlanetHoverCode(planet.name)}
+                              onMouseEnter={() => setHoveredPlanetHighlight(planet.name)}
+                              onMouseLeave={() => setHoveredPlanetHighlight(null)}
+                              onFocus={() => setHoveredPlanetHighlight(planet.name)}
+                              onBlur={() => setHoveredPlanetHighlight(null)}
                               title={shifted ? `Whole-Sign H${row.house} · Bhava Chalit H${bhavaHouse}` : `${planetName(planet.name)} in Whole-Sign H${row.house}`}
-                              className={`rounded bg-muted px-1.5 py-0.5 font-medium tabular-nums hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${hoveredPlanet === planet.name ? "bg-[#FDF2EC]/70" : ""}`}
+                              className="rounded bg-muted px-1.5 py-0.5 font-medium tabular-nums hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                             >
                               {shortName}{shifted && <sup className="ml-0.5 text-[9px] text-muted-foreground">B{bhavaHouse}</sup>}
                             </button>
@@ -149,12 +149,13 @@ export default function HouseAnalysisTable({
                           <button
                             key={`${planet.id}-${distance}`}
                             type="button"
-                            onMouseEnter={() => setHoveredPlanet(planet.name)}
-                            onMouseLeave={() => setHoveredPlanet(null)}
-                            onFocus={() => setHoveredPlanet(planet.name)}
-                            onBlur={() => setHoveredPlanet(null)}
+                            data-planet={normalizePlanetHoverCode(planet.name)}
+                            onMouseEnter={() => setHoveredPlanetHighlight(planet.name)}
+                            onMouseLeave={() => setHoveredPlanetHighlight(null)}
+                            onFocus={() => setHoveredPlanetHighlight(planet.name)}
+                            onBlur={() => setHoveredPlanetHighlight(null)}
                             title={`${planetName(planet.name)} casts a ${ordinal(distance)} aspect to H${row.house}`}
-                            className={`rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-800 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${hoveredPlanet === planet.name ? "bg-[#FDF2EC]/70" : ""}`}
+                            className="rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-800 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                           >
                             {PLANET_SHORT_NAMES[planet.name] ?? planet.symbol} ({ordinal(distance)})
                           </button>

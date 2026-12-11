@@ -3,7 +3,7 @@
 import { memo } from "react";
 import { Info } from "lucide-react";
 import type { CelestialLanguage, EphemerisResponse, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
-import { useKundaliStore } from "@/lib/kundali-store";
+import { normalizePlanetHoverCode, setHoveredPlanetHighlight } from "@/lib/charts/hover-highlight";
 import { dagdhaRashis } from "@/lib/astrology/dagdha-rashi";
 import { CUSP_SIGNS } from "@/lib/astrology/cusp-labels";
 import {
@@ -91,8 +91,6 @@ function PlanetTableComponent({
   houseSystem?: "equal" | "placidus" | "carter";
   referenceSignIndex: number;
 }) {
-  const hoveredPlanet = useKundaliStore((state) => state.hoveredPlanet);
-  const setHoveredPlanet = useKundaliStore((state) => state.setHoveredPlanet);
   const tithiNumber = getBirthTithiNumber(data.planets);
   const dagdhaSigns = tithiNumber === null ? [] : dagdhaRashis(tithiNumber);
   const signConditions = buildSignConditionSummary(tithiNumber, referenceSignIndex, interceptedSigns, data.planets);
@@ -154,9 +152,9 @@ function PlanetTableComponent({
             const vargottama = position.name !== "Ascendant" && position.sign === getVargaSign(position, 9);
             const badges = getSignConditionBadges(position.sign, dagdhaSigns, interceptedSigns);
             const detailedAvastha = data.avasthaReport?.planets.find((report) => report.planet === position.name);
-            const rowTone = hoveredPlanet === position.name ? "bg-[#FDF2EC]/70" : PLANETARY_ROW_ZEBRA[index % PLANETARY_ROW_ZEBRA.length];
+            const rowTone = PLANETARY_ROW_ZEBRA[index % PLANETARY_ROW_ZEBRA.length];
             return (
-              <tr key={position.id} onMouseEnter={() => setHoveredPlanet(position.name)} onMouseLeave={() => setHoveredPlanet(null)} className={`${rowTone} text-slate-900 transition-colors hover:brightness-[0.98]`}>
+              <tr key={position.id} data-planet={normalizePlanetHoverCode(position.name)} onMouseEnter={() => setHoveredPlanetHighlight(position.name)} onMouseLeave={() => setHoveredPlanetHighlight(null)} className={`${rowTone} text-slate-900 transition-colors hover:brightness-[0.98]`}>
                 <td className={`sticky left-0 z-10 min-w-[108px] px-2 py-1.5 font-semibold xl:px-2.5 ${rowTone}`}>
                   <span className="block whitespace-nowrap">{preferences.usePlanetIcons && <PlanetMark name={position.name} label={position.symbol} enabled />} {planetName(position.name, language, position.name)}</span>
                   {(detailedAvastha?.isCombust || vargottama) && (
@@ -225,10 +223,10 @@ function PlanetTableComponent({
                 const motionLabel = nodeType === "true" && (position.name === "Rahu" || position.name === "Ketu") && position.motion === "D"
                   ? "Direct"
                   : position.motion === "R" ? "Retrograde" : "Direct";
-                const rowTone = hoveredPlanet === position.name ? "bg-[#FDF2EC]/70" : PLANETARY_ROW_ZEBRA[index % PLANETARY_ROW_ZEBRA.length];
+                const rowTone = PLANETARY_ROW_ZEBRA[index % PLANETARY_ROW_ZEBRA.length];
 
                 return (
-                  <tr key={position.id} onMouseEnter={() => setHoveredPlanet(position.name)} onMouseLeave={() => setHoveredPlanet(null)} className={`${rowTone} border-t border-slate-900/5 text-foreground transition-colors hover:brightness-[0.98]`}>
+                  <tr key={position.id} data-planet={normalizePlanetHoverCode(position.name)} onMouseEnter={() => setHoveredPlanetHighlight(position.name)} onMouseLeave={() => setHoveredPlanetHighlight(null)} className={`${rowTone} border-t border-slate-900/5 text-foreground transition-colors hover:brightness-[0.98]`}>
                     <th scope="row" className={`sticky left-0 z-10 min-w-[110px] whitespace-nowrap px-3 py-2 text-left font-semibold ${rowTone}`}>
                       {preferences.usePlanetIcons && <PlanetMark name={position.name} label={position.symbol} enabled />}
                       {planetName(position.name, language, position.name)}

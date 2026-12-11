@@ -1,16 +1,39 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
-// Bundled fonts: the same typefaces in Chrome, Edge, Firefox and Safari (no reliance on OS / browser defaults).
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/500.css";
-import "@fontsource/inter/600.css";
-import "@fontsource/inter/700.css";
-import "@fontsource/noto-serif/400.css";
-import "@fontsource/noto-serif/600.css";
-import "@fontsource/jetbrains-mono/400.css";
 import "./globals.css";
 import { Providers } from "./providers";
 import { SITE_URL } from "@/lib/seo/routes";
+
+const inter = localFont({
+  src: [
+    { path: "../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "../node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-sans-local",
+  display: "swap",
+  adjustFontFallback: "Arial",
+});
+
+const jetbrainsMono = localFont({
+  src: "../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2",
+  variable: "--font-mono-local",
+  weight: "400",
+  display: "swap",
+  adjustFontFallback: "Arial",
+});
+
+const notoSerif = localFont({
+  src: [
+    { path: "../node_modules/@fontsource/noto-serif/files/noto-serif-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../node_modules/@fontsource/noto-serif/files/noto-serif-latin-600-normal.woff2", weight: "600", style: "normal" },
+  ],
+  variable: "--font-serif-local",
+  display: "swap",
+  adjustFontFallback: "Times New Roman",
+});
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -38,7 +61,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jetbrainsMono.variable} ${notoSerif.variable}`}>
       <body className="min-w-0 overflow-x-clip font-sans antialiased">
         <Providers>
           {children}

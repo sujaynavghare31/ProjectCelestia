@@ -23,6 +23,22 @@ afterEach(() => {
 });
 
 describe("browser ephemeris cache", () => {
+  it("passes AbortSignal to fetch and reports abort cleanly", async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const promise = fetchEphemeris(request("03:17:00", "2041-05-06"), controller.signal);
+    controller.abort();
+    await expect(promise).rejects.toMatchObject({ name: "AbortError" });
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/ephemeris"), {
+      signal: controller.signal,
+    });
+  });
   it("defaults houses by zodiac mode and keeps KP requests Placidus", () => {
     const getHouseSystem = (input: EphemerisRequest) =>
       new URL(createEphemerisUrl(input), "http://localhost").searchParams.get("houseSystem");

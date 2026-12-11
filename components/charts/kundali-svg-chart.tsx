@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { memo, useEffect, useMemo, useState } from "react";
 import type { ChartStyle, CelestialLanguage, EphemerisResponse, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
-import { useKundaliStore } from "@/lib/kundali-store";
+import { normalizePlanetHoverCode, setHoveredPlanetHighlight } from "@/lib/charts/hover-highlight";
 import { formatPlanetDegree } from "@/lib/astrology/localization";
 import { splitHouseBodies } from "@/lib/astrology/chart-layout";
 import { cuspLabels, northCuspAnchor } from "@/lib/astrology/cusp-labels";
@@ -186,8 +186,6 @@ function SvgChartComponent({
   preferences?: ViewPreferences;
   sharedNorthViewBox?: NorthChartViewBox;
 }) {
-  const hoveredPlanet = useKundaliStore((state) => state.hoveredPlanet);
-  const setHoveredPlanet = useKundaliStore((state) => state.setHoveredPlanet);
   const {
     ascSign,
     isRashiVarga,
@@ -309,10 +307,6 @@ function SvgChartComponent({
   }, [ascendant, planets, points, varga, houseBasedPlacement, referenceHouse, referencePosition, overlay, showTransitLabels, overlayTag, houseCusps, style, preferences]);
   const hasTransitRing = transitRingActive ?? Boolean(overlay?.length || showTransitLabels);
   const isVargottama = (body: PlanetPosition & { isTransit?: boolean }) => !body.isTransit && vargottamaIds.has(body.id);
-  const spotlightActive = hoveredPlanet !== null;
-  const isHighlighted = (body: PlanetPosition, vargottama: boolean) =>
-    !spotlightActive || body.name === hoveredPlanet || (hoveredPlanet === "Vargottama" && vargottama);
-  const onBodyEnter = (body: PlanetPosition) => setHoveredPlanet(body.name);
   const cuspLabelResult = useMemo(() => {
     if (!isRashiVarga || houseCusps.length !== 12) return null;
     return cuspLabels(
@@ -400,7 +394,7 @@ function SvgChartComponent({
                 const labelWidth = Math.min(estimatedLabelWidth, crowded ? maxLabelWidth : estimatedLabelWidth);
                 const vargottama = isVargottama(body);
                 return (
-                  <g key={body.id} opacity={isHighlighted(body, vargottama) ? 1 : 0.4} filter={isHighlighted(body, vargottama) && hoveredPlanet !== null ? "drop-shadow(0 0 6px hsl(var(--foreground)))" : undefined} onMouseEnter={() => onBodyEnter(body)} onMouseLeave={() => setHoveredPlanet(null)}>
+                  <g key={body.id} data-planet={normalizePlanetHoverCode(body.name)} onMouseEnter={() => setHoveredPlanetHighlight(body.name)} onMouseLeave={() => setHoveredPlanetHighlight(null)}>
                     <title>{`${body.name} · ${formatPlanetDegree(getVargaDegree(body, varga))}${body.motion === "R" ? " · Retrograde" : ""}`}</title>
                     {vargottama && <rect x={bodyX - labelWidth / 2} y={bodyBaseline - 9} width={labelWidth} height="11" rx="4" fill="none" stroke="#C05A3A" strokeWidth="1" />}
                     <text x={bodyX} y={bodyBaseline} fontSize={fontSize} fontWeight="400" textAnchor="middle">
@@ -568,7 +562,7 @@ function SvgChartComponent({
               const pillWidth = Math.min(estimatedWidth, maxWidth - padX * 2);
               const compressed = textWidth < labelTextWidth;
               return (
-                <g key={body.id} opacity={isHighlighted(body, vargottama) ? 1 : 0.4} filter={isHighlighted(body, vargottama) && hoveredPlanet !== null ? "drop-shadow(0 0 6px hsl(var(--foreground)))" : undefined} onMouseEnter={() => onBodyEnter(body)} onMouseLeave={() => setHoveredPlanet(null)}>
+                <g key={body.id} data-planet={normalizePlanetHoverCode(body.name)} onMouseEnter={() => setHoveredPlanetHighlight(body.name)} onMouseLeave={() => setHoveredPlanetHighlight(null)}>
                   <title>{`${body.name} · ${formatPlanetDegree(getVargaDegree(body, varga))}${body.motion === "R" ? " · Retrograde" : ""}${vargottama ? " · Vargottama" : ""}${body.name === "Ascendant" && bhavaPlacement && body.chartHouse !== 1 ? " · Ascendant falls before cusp 1 in this house system" : ""}`}</title>
                   {vargottama && <rect x={x - pillWidth / 2 - padX} y={y - 10 - padY} width={pillWidth + padX * 2} height={13 + padY * 2} rx="7" fill="none" stroke="#C05A3A" strokeWidth="1" />}
                   <text x={x} y={y} fontSize={fontSize} fontWeight="400" textAnchor="middle">
@@ -684,10 +678,9 @@ function SvgChartComponent({
               return (
                 <g
                   key={body.id}
-                  opacity={isHighlighted(body, false) ? 1 : 0.4}
-                  filter={isHighlighted(body, false) && hoveredPlanet !== null ? "drop-shadow(0 0 6px hsl(var(--foreground)))" : undefined}
-                  onMouseEnter={() => onBodyEnter(body)}
-                  onMouseLeave={() => setHoveredPlanet(null)}
+                data-planet={normalizePlanetHoverCode(body.name)}
+                onMouseEnter={() => setHoveredPlanetHighlight(body.name)}
+                onMouseLeave={() => setHoveredPlanetHighlight(null)}
                 >
                   <title>{`${body.name} · ${formatPlanetDegree(getVargaDegree(body, varga))}${body.motion === "R" ? " · Retrograde" : ""}`}</title>
                   <text
@@ -719,7 +712,7 @@ const SvgChartInner = memo(SvgChartComponent);
 type SvgChartProps = Parameters<typeof SvgChartComponent>[0] & { expandable?: boolean; expandTitle?: string; hideExpandButton?: boolean };
 
 /** Any chart: a small ⤢ button opens it large in a dialog on the same page (Esc / ✕ / backdrop closes). */
-export function SvgChart({ expandable = true, hideExpandButton = false, expandTitle, ...props }: SvgChartProps) {
+export const SvgChart = memo(function SvgChart({ expandable = true, hideExpandButton = false, expandTitle, ...props }: SvgChartProps) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -748,4 +741,4 @@ export function SvgChart({ expandable = true, hideExpandButton = false, expandTi
       )}
     </div>
   );
-}
+});

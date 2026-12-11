@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import type { CelestialLanguage, EphemerisResponse, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
-import { useKundaliStore } from "@/lib/kundali-store";
+import { normalizePlanetHoverCode, setHoveredPlanetHighlight } from "@/lib/charts/hover-highlight";
 import { formatPlanetDegree, planetChartDisplayName, planetChartName, signName } from "@/lib/astrology/localization";
 import { cuspLabels } from "@/lib/astrology/cusp-labels";
 import { calculateArudhaPadas, type ArudhaPada } from "@/lib/astrology/arudha-padas";
@@ -171,8 +171,6 @@ function PlacidusWheel({
   language: CelestialLanguage;
   preferences: ViewPreferences;
 }) {
-  const hoveredPlanet = useKundaliStore((state) => state.hoveredPlanet);
-  const setHoveredPlanet = useKundaliStore((state) => state.setHoveredPlanet);
   const {
     referenceLongitude,
     arudhaPadas,
@@ -417,7 +415,6 @@ function PlacidusWheel({
       })}
 
       {aspectLines.map((aspect) => {
-        const highlighted = hoveredPlanet === null || hoveredPlanet === aspect.firstName || hoveredPlanet === aspect.secondName;
         return (
           <line
             key={aspect.key}
@@ -426,8 +423,8 @@ function PlacidusWheel({
             x2={aspect.to.x}
             y2={aspect.to.y}
             stroke={aspect.color}
-            strokeWidth={highlighted ? (aspect.tight ? 2.2 : 1.8) : 1}
-            strokeOpacity={hoveredPlanet === null ? (aspect.tight ? 0.95 : 0.48) : highlighted ? 1 : 0.12}
+            strokeWidth={aspect.tight ? 2.2 : 1.8}
+            strokeOpacity={aspect.tight ? 0.95 : 0.48}
             strokeDasharray={aspect.tight ? undefined : "5 4"}
             pointerEvents="stroke"
           >
@@ -443,22 +440,19 @@ function PlacidusWheel({
         const display = `${body.transit ? `${body.tag ?? "T"} ` : ""}${displayName} · ${formatPlanetDegree(body.degree)}`;
         const retrograde = body.motion === "R";
         const vargottama = body.name !== "Ascendant" && body.sign === getNavamsaSign(body);
-        const highlighted = hoveredPlanet === null
-          || body.name === hoveredPlanet
-          || (hoveredPlanet === "Vargottama" && vargottama);
         const glyphSize = glyph.length > 2 ? 10 : 17;
 
         return (
           <g
             key={`${body.id}-${body.transit ? "transit" : "natal"}-${index}`}
-            opacity={highlighted ? 1 : 0.35}
+            data-planet={normalizePlanetHoverCode(body.name)}
             tabIndex={0}
             role="img"
             aria-label={display}
-            onMouseEnter={() => setHoveredPlanet(body.name)}
-            onMouseLeave={() => setHoveredPlanet(null)}
-            onFocus={() => setHoveredPlanet(body.name)}
-            onBlur={() => setHoveredPlanet(null)}
+            onMouseEnter={() => setHoveredPlanetHighlight(body.name)}
+            onMouseLeave={() => setHoveredPlanetHighlight(null)}
+            onFocus={() => setHoveredPlanetHighlight(body.name)}
+            onBlur={() => setHoveredPlanetHighlight(null)}
           >
             <title>{`${display}${retrograde ? " · Retrograde" : ""}${vargottama ? " · Vargottama" : ""}`}</title>
             <line

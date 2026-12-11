@@ -30,9 +30,28 @@ const ayanamsas: Record<string, number> = {
 
 // Ephemeris data is local: ./ephe (asteroid files from `npm run fetch-ephe`) and the
 // main files shipped inside the swisseph package (seas_18 = Chiron, Pholus, Ceres, Pallas, Juno, Vesta).
-const EPHE_DIRS = [join(process.cwd(), "ephe"), join(process.cwd(), "node_modules", "swisseph", "ephe")];
-const ephePathList = EPHE_DIRS.filter((dir) => existsSync(dir)).join(delimiter);
-const fileAvailable = (file: string) => EPHE_DIRS.some((dir) => existsSync(join(dir, file)));
+const EPHE_DIRS = ["ephe", "node_modules/swisseph/ephe"] as const;
+const ephePathList = EPHE_DIRS.filter((dir) => existsSync(/*turbopackIgnore: true*/ dir)).join(delimiter);
+const AVAILABLE_ASTEROID_FILES = new Set([
+  "seas_18.se1",
+  "semo_18.se1",
+  "ast7/se07066s.se1",
+  "ast1/se01181s.se1",
+  "ast0/se00433s.se1",
+  "ast0/se00016s.se1",
+  "ast0/se00010s.se1",
+  "ast0/se00005s.se1",
+  "ast0/se00019s.se1",
+  "ast136/s136199s.se1",
+  "ast90/s090377s.se1",
+  "ast136/s136472s.se1",
+  "ast136/s136108s.se1",
+  "ast50/s050000s.se1",
+  "ast90/s090482s.se1",
+]);
+const fileAvailable = (file: string) =>
+  AVAILABLE_ASTEROID_FILES.has(file)
+  && EPHE_DIRS.some((dir) => existsSync(/*turbopackIgnore: true*/ join(dir, file)));
 
 const normalize = (value: number) => ((value % 360) + 360) % 360;
 const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];

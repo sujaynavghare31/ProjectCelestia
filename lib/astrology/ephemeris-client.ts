@@ -55,7 +55,7 @@ export function createEphemerisUrl(input: EphemerisRequest) {
   return `/api/ephemeris?${query.toString()}`;
 }
 
-export function fetchEphemeris(input: EphemerisRequest): Promise<EphemerisResponse> {
+export function fetchEphemeris(input: EphemerisRequest, signal?: AbortSignal): Promise<EphemerisResponse> {
   const url = createEphemerisUrl(input);
   const cached = responseCache.get(url);
   if (cached) {
@@ -68,9 +68,13 @@ export function fetchEphemeris(input: EphemerisRequest): Promise<EphemerisRespon
   }
 
   const existing = inFlightRequests.get(url);
-  if (existing) return existing;
+  if (existing) {
+    if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+    return existing;
+  }
+  if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
 
-  const request = fetch(url)
+  const request = fetch(url, { signal })
     .then(async (response) => {
       const payload: unknown = await response.json();
       if (!response.ok || typeof payload !== "object" || payload === null || !("ascendant" in payload)) {

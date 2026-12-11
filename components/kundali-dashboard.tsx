@@ -44,20 +44,19 @@ import PlanetTable from "@/components/charts/planet-positions-table";
 import HouseAnalysisTable from "@/components/charts/house-analysis-table";
 import { PanchangStrip } from "@/components/dashboard/panchang-strip";
 import { SIGNS, chartPlanetVisible, chartPointVisible, degreeToDms, formatBirthDate, formatBtrTime, getReferenceHouse, getSignHouse, getVargaSign, normalizeDegrees, normalizeSign, planetAtLongitude } from "@/components/charts/chart-display-helpers";
-import { getBirthDateTimeDefaults, getCurrentBirthDateTime, useKundaliStore, type BirthProfile } from "@/lib/kundali-store";
+import { formatBtrOffset, getBirthDateTimeDefaults, getCurrentBirthDateTime, useKundaliStore, type BirthProfile } from "@/lib/kundali-store";
 import { PROFILE_DRAFT_STORAGE_KEY } from "@/lib/astrology/profile-draft";
 import { formatPlanetDegree, nakshatraName, planetName, signName } from "@/lib/astrology/localization";
 import { getBirthDateTimeError } from "@/lib/astrology/ephemeris-input";
-import { readSavedAstrologyConfig } from "@/lib/astrology/config-storage";
-import { createEphemerisUrl, fetchEphemeris } from "@/lib/astrology/ephemeris-client";
+import { fetchEphemeris } from "@/lib/astrology/ephemeris-client";
 import { calculateCarterCusps, getCarterPlacementCusps, placeInCarterHouses } from "@/lib/astrology/carter-chart";
 import { CUSP_SIGNS, cuspLabels } from "@/lib/astrology/cusp-labels";
 import { calculateKharaPoints } from "@/lib/astrology/khara-points";
 import KharaStrip from "@/components/dashboard/khara-strip";
 import D1SnapshotStrip from "@/components/dashboard/d1-snapshot-strip";
-import { exportKundaliPdf, exportKundaliPng } from "@/lib/charts/export-kundali-report";
+import type { KundaliExportInput } from "@/lib/charts/export-kundali-report";
 import ShareChartMenu from "@/components/dashboard/share-chart-menu";
-import { decodeSharePayload, type ShareChartInput } from "@/lib/charts/share-link";
+import type { ShareChartInput } from "@/lib/charts/share-link";
 import { buildChartViewModel } from "@/src/lib/chart/bhava";
 import { northChartViewBox } from "@/lib/astrology/north-chart-layout";
 import dynamic from "next/dynamic";
@@ -66,11 +65,9 @@ import { createMidpointReport, visibleMidpointRows, visibleMidpointTrees } from 
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import EphemerisLoader from "@/components/dashboard-tabs/ephemeris-loader";
 import CelestiaLoader from "@/components/ui/CelestiaLoader";
+import { useEphemerisSync } from "@/components/dashboard/hooks/use-ephemeris-sync";
+import { useDashboardUrlHydration } from "@/components/dashboard/hooks/use-dashboard-url-hydration";
 import {
-  clearCachedSavedProfiles,
-  consumeSelectedSavedProfileHandoff,
-  fetchSavedProfile,
-  getCachedSavedProfiles,
   updateCachedSavedProfile,
   type SavedProfile,
 } from "@/lib/saved-profiles-cache";
@@ -150,19 +147,6 @@ type DashboardNavigationRequest = { tab: string; id: number };
 
 const midpointReportCache = new Map<string, ReturnType<typeof createMidpointReport>>();
 
-export function formatBtrOffset(seconds: number): string {
-  if (seconds === 0) return "";
-  const sign = seconds > 0 ? "+" : "-";
-  const absolute = Math.abs(seconds);
-  const days = Math.floor(absolute / 86400);
-  const remaining = absolute % 86400;
-  const minutes = remaining / 60;
-  const parts: string[] = [];
-  if (days) parts.push(`${days} day${days === 1 ? "" : "s"}`);
-  if (remaining) parts.push(`${minutes} min`);
-  return `${sign}${parts.join(" ")}`;
-}
-
 function transitChartHouses({
   planets,
   ascendant,
@@ -238,10 +222,6 @@ const CUSP_SYSTEM_LABELS: Record<CuspSystem, string> = {
   carter: "Carter",
 };
 
-function isCuspSystem(value: string | null): value is CuspSystem {
-  return value !== null && CUSP_SYSTEMS.includes(value as CuspSystem);
-}
-
 async function readProfileApiResponse<T>(response: Response): Promise<T> {
   try {
     return await response.json() as T;
@@ -251,37 +231,6 @@ async function readProfileApiResponse<T>(response: Response): Promise<T> {
       : `The saved charts service returned an invalid response (${response.status}).`;
     throw new Error(message);
   }
-}
-
-function parseProfileDraft(value: string): BirthProfile | null {
-  const parsed: unknown = JSON.parse(value);
-  if (typeof parsed !== "object" || parsed === null) return null;
-  const draft = parsed as Record<string, unknown>;
-  if (
-    typeof draft.name !== "string"
-    || (draft.sex !== "male" && draft.sex !== "female" && draft.sex !== "not-applicable")
-    || typeof draft.date !== "string"
-    || typeof draft.time !== "string"
-    || typeof draft.lat !== "number"
-    || typeof draft.lng !== "number"
-    || typeof draft.timezone !== "string"
-    || typeof draft.city !== "string"
-    || typeof draft.notes !== "string"
-    || getBirthDateTimeError(draft.date, draft.time)
-  ) return null;
-
-  return {
-    id: typeof draft.id === "string" ? draft.id : "",
-    name: draft.name,
-    sex: draft.sex,
-    date: draft.date,
-    time: draft.time,
-    lat: draft.lat,
-    lng: draft.lng,
-    timezone: draft.timezone,
-    city: draft.city,
-    notes: draft.notes,
-  };
 }
 
 export function KundaliDashboard({
@@ -342,7 +291,6 @@ export function KundaliDashboard({
   const setChartSettings = useKundaliStore((state) => state.setChartSettings);
   const setViewPreference = useKundaliStore((state) => state.setViewPreference);
   const adjustTime = useKundaliStore((state) => state.adjustTime);
-  const [data, setData] = useState<EphemerisResponse | null>(null);
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>("core");
   const [positionWorkspaceTab, setPositionWorkspaceTab] = useState<"planets" | "houses">("planets");
   const [selectedDashboardTab, setSelectedDashboardTab] = useState<DashboardTab>("core");
@@ -351,11 +299,6 @@ export function KundaliDashboard({
   const [isTabTransitionPending, startTabTransition] = useTransition();
   const [isWorkspaceTransitionPending, startWorkspaceTransition] = useTransition();
   const [submittedProfile, setSubmittedProfile] = useState<BirthProfile | null>(null);
-  const [transitData, setTransitData] = useState<EphemerisResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [transitLoading, setTransitLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [transitError, setTransitError] = useState<string | null>(null);
   const [referenceName, setReferenceName] = useState("Ascendant");
   const [cuspSystem, setCuspSystem] = useState<CuspSystem>(
     () => useKundaliStore.getState().zodiacMode === "sidereal" ? "equal" : "placidus",
@@ -409,9 +352,45 @@ export function KundaliDashboard({
   const cuspCalculatorPromise = useRef<Promise<CuspCalculator> | null>(null);
   const initialProfileSubmitted = useRef(false);
   const immediateChartRequest = useRef(true);
+  const btrFetchDebounce = useRef(false);
   const openedSavedProfileId = useRef<string | null>(null);
   const sharedChartHandled = useRef(false);
   const jaiminiAutoloadKey = useRef<string | null>(null);
+
+  const {
+    data,
+    setData,
+    transitData,
+    setTransitData,
+    loading,
+    setLoading,
+    transitLoading,
+    setTransitLoading,
+    error,
+    setError,
+    transitError,
+    setTransitError,
+  } = useEphemerisSync({
+    profile,
+    submittedProfile,
+    ayanamsa,
+    zodiacMode,
+    customAyanamsaDegrees,
+    nodeType,
+    houseSystem,
+    auxiliaryType,
+    targetAge,
+    ageMode,
+    chartMode,
+    overlayTransits,
+    dashboardTab,
+    transitMode,
+    transitDate,
+    transitTime,
+    transitRefreshKey,
+    immediateChartRequest,
+    btrFetchDebounce,
+  });
 
   useEffect(() => () => {
     if (saveToastTimeout.current) clearTimeout(saveToastTimeout.current);
@@ -438,6 +417,35 @@ export function KundaliDashboard({
       setCuspModuleError("Bhava Cusps calculations could not be loaded. Refresh the page and try again.");
     }
   }, []);
+
+  useDashboardUrlHydration({
+    clerkUserId,
+    setProfile,
+    setProfileSyncRevision,
+    setSubmittedProfile,
+    setDashboardTab,
+    setSelectedDashboardTab,
+    setVisitedTabs,
+    startTabTransition,
+    setChartStyle,
+    setCuspSystem,
+    setReferenceName,
+    setAuxiliaryType,
+    setAuxiliaryChartId,
+    setBtrOffsetSeconds,
+    setSavedProfileId,
+    setChartMode,
+    setProfileActionError,
+    setProfileActionMessage,
+    setSharedChartName,
+    setSharedChartDismissed,
+    immediateChartRequest,
+    initialProfileSubmitted,
+    sharedChartHandled,
+    openedSavedProfileId,
+    loadCuspCalculator,
+    previousSavedProfilesUserId,
+  });
 
   const replaceChartUrl = useCallback((style: ChartStyle, system: CuspSystem) => {
     const url = new URL(window.location.href);
@@ -491,16 +499,6 @@ export function KundaliDashboard({
   }, [setChartStyle, setHouseSystem, setCarterZodiac, setMidpointPreferences, setViewPreference]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("chart") !== "bhava") return;
-    setChartStyle("bhava");
-    const requestedSystem = params.get("cusps");
-    if (isCuspSystem(requestedSystem)) setCuspSystem(requestedSystem);
-    setReferenceName("Ascendant");
-    void loadCuspCalculator();
-  }, [loadCuspCalculator, setChartStyle]);
-
-  useEffect(() => {
     if (!analysisPreferencesLoaded) return;
     writeAnalysisPreferences({
       houseSystem,
@@ -516,28 +514,6 @@ export function KundaliDashboard({
   useEffect(() => {
     if (chartStyle === "bhava") void loadCuspCalculator();
   }, [chartStyle, loadCuspCalculator]);
-
-  useEffect(() => {
-    const syncTab = () => {
-      const { tab: nextTab, replacementSearch } = dashboardTabFromLocation(
-        window.location.pathname,
-        window.location.search,
-      );
-      if (replacementSearch !== null) {
-        window.history.replaceState(
-          window.history.state,
-          "",
-          `${window.location.pathname}${replacementSearch}${window.location.hash}`,
-        );
-      }
-      setSelectedDashboardTab(nextTab);
-      setVisitedTabs((visited) => retainRecentTabs(visited, nextTab));
-      startTabTransition(() => setDashboardTab(nextTab));
-    };
-    syncTab();
-    window.addEventListener("popstate", syncTab);
-    return () => window.removeEventListener("popstate", syncTab);
-  }, []);
 
   useEffect(() => {
     if (!navigationRequest) return;
@@ -556,152 +532,6 @@ export function KundaliDashboard({
   }, [profile.date, profile.time, setProfile]);
 
   useEffect(() => {
-    const token = new URLSearchParams(window.location.search).get("s");
-    if (!token) return;
-    const payload = decodeSharePayload(token);
-    if (!payload) return;
-
-    sharedChartHandled.current = true;
-    const birthProfile: BirthProfile = {
-      id: "",
-      name: payload.n ?? "Anonymous Chart",
-      sex: payload.s === "F" ? "female" : "male",
-      date: payload.d,
-      time: payload.t,
-      lat: payload.la,
-      lng: payload.ln,
-      timezone: payload.tz,
-      city: payload.c,
-      notes: "",
-    };
-    const store = useKundaliStore.getState();
-    store.setProfile(birthProfile);
-    store.setZodiacMode(payload.z);
-    if (payload.ay) store.setAyanamsa(payload.ay);
-    store.setHouseSystem(payload.hs);
-    store.setChartStyle(payload.st);
-    store.setVarga(payload.vg);
-    setAuxiliaryType("divisional");
-    setAuxiliaryChartId(`D${payload.vg}`);
-    setReferenceName(payload.rl === "moon" ? "Moon" : payload.rl === "sun" ? "Sun" : "Ascendant");
-    setCuspSystem(payload.hs);
-    setProfileSyncRevision((revision) => revision + 1);
-    setSubmittedProfile(birthProfile);
-    setSavedProfileId(null);
-    setBtrOffsetSeconds(0);
-    setSharedChartName(birthProfile.name);
-    setSharedChartDismissed(false);
-    initialProfileSubmitted.current = true;
-    immediateChartRequest.current = true;
-    setChartMode("birth");
-  }, []);
-
-  useEffect(() => {
-    const chartId = new URLSearchParams(window.location.search).get("chartId");
-    if (sharedChartHandled.current || !chartId || !clerkUserId || openedSavedProfileId.current === chartId) return;
-
-    let isMounted = true;
-    const openSavedProfile = async () => {
-      let savedProfile = consumeSelectedSavedProfileHandoff(clerkUserId, chartId)
-        ?? getCachedSavedProfiles(clerkUserId)?.find(({ id }) => id === chartId)
-        ?? null;
-
-      if (!savedProfile) {
-        savedProfile = await fetchSavedProfile(clerkUserId, chartId);
-      }
-      if (!isMounted) return;
-      if (!savedProfile) {
-        setProfileActionError("That chart is no longer in your saved library. Choose another chart and try again.");
-        return;
-      }
-
-      openedSavedProfileId.current = chartId;
-      const birthProfile: BirthProfile = {
-        id: savedProfile.id,
-        name: savedProfile.chartName || savedProfile.fullName,
-        sex: savedProfile.sex,
-        date: savedProfile.dateOfBirth,
-        time: savedProfile.timeOfBirth,
-        lat: savedProfile.latitude,
-        lng: savedProfile.longitude,
-        timezone: savedProfile.timezone,
-        city: savedProfile.city ?? "",
-        notes: savedProfile.notes,
-      };
-
-      setProfile(birthProfile);
-      setProfileSyncRevision((revision) => revision + 1);
-      setBtrOffsetSeconds(0);
-      setSavedProfileId(savedProfile.id);
-      initialProfileSubmitted.current = true;
-      immediateChartRequest.current = true;
-      setSubmittedProfile({ ...birthProfile, name: birthProfile.name.trim() || "Birth chart" });
-      setChartMode("birth");
-      setSelectedDashboardTab("core");
-      setVisitedTabs((visited) => retainRecentTabs(visited, "core"));
-      startTabTransition(() => setDashboardTab("core"));
-      setProfileActionError(null);
-      setProfileActionMessage(`Loaded ${birthProfile.name || "saved chart"}. Choose Update chart to save changes.`);
-      window.requestAnimationFrame(() => {
-        document.getElementById("kundali-charts")?.scrollIntoView({ block: "start", behavior: "smooth" });
-      });
-
-      const nextUrl = new URL(window.location.href);
-      nextUrl.searchParams.delete("chartId");
-      window.history.replaceState(
-        window.history.state,
-        "",
-        `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`,
-      );
-    };
-
-    void openSavedProfile().catch((requestError: unknown) => {
-      if (isMounted) {
-        setProfileActionError(
-          requestError instanceof Error ? requestError.message : "The saved chart could not be opened.",
-        );
-      }
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [clerkUserId, setProfile]);
-
-  useEffect(() => {
-    if (sharedChartHandled.current) return;
-    let draft: BirthProfile | null = null;
-    try {
-      const value = window.sessionStorage.getItem(PROFILE_DRAFT_STORAGE_KEY);
-      if (!value) return;
-      draft = parseProfileDraft(value);
-      if (!draft) throw new Error("Saved chart details are invalid.");
-      window.sessionStorage.removeItem(PROFILE_DRAFT_STORAGE_KEY);
-    } catch {
-      setProfileActionError("Your chart details could not be restored. Please re-enter them before saving.");
-      return;
-    }
-
-    setProfile(draft);
-    setProfileSyncRevision((revision) => revision + 1);
-    setBtrOffsetSeconds(0);
-    setSavedProfileId(draft.id || null);
-    initialProfileSubmitted.current = true;
-    immediateChartRequest.current = true;
-    setSubmittedProfile({ ...draft, name: draft.name.trim() || "Birth chart" });
-    setChartMode("birth");
-    setSelectedDashboardTab("core");
-    setVisitedTabs((visited) => retainRecentTabs(visited, "core"));
-    startTabTransition(() => setDashboardTab("core"));
-    setProfileActionMessage(draft.id
-      ? `Loaded ${draft.name || "saved chart"}. Choose Update chart to save changes.`
-      : "Your chart details were restored. Choose Save chart to add them to your account.");
-    window.requestAnimationFrame(() => {
-      document.getElementById("kundali-charts")?.scrollIntoView({ block: "start", behavior: "smooth" });
-    });
-  }, [setProfile]);
-
-  useEffect(() => {
     if (initialProfileSubmitted.current || !profile.date || !profile.time || !profile.timezone) return;
     if (!Number.isFinite(profile.lat) || !Number.isFinite(profile.lng)) return;
     initialProfileSubmitted.current = true;
@@ -714,162 +544,6 @@ export function KundaliDashboard({
     setSubmittedProfile(initialTransitProfile);
     setChartMode("transit");
   }, [profile.date, profile.time, profile.lat, profile.lng, profile.timezone, profile.name, profile.sex, setProfile]);
-
-  useEffect(() => {
-    const previousUserId = previousSavedProfilesUserId.current;
-    if (previousUserId && previousUserId !== clerkUserId) {
-      clearCachedSavedProfiles(previousUserId);
-      setProfileActionError(null);
-    }
-    previousSavedProfilesUserId.current = clerkUserId ?? null;
-  }, [clerkUserId, isSignedIn]);
-
-  useEffect(() => {
-    if (!submittedProfile?.date || !submittedProfile.time) {
-      setData(null);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-
-    let isMounted = true;
-    setLoading(true);
-    setError(null);
-    const requestDelay = immediateChartRequest.current ? 0 : 100;
-    const timeout = window.setTimeout(async () => {
-      immediateChartRequest.current = false;
-      try {
-        const input = {
-          date: submittedProfile.date,
-          time: submittedProfile.time,
-          lat: submittedProfile.lat,
-          lng: submittedProfile.lng,
-          timezone: submittedProfile.timezone,
-          ayanamsa,
-          zodiacMode,
-          customAyanamsaDegrees,
-          nodeType,
-          houseSystem,
-          dashaSeed: "moon" as const,
-          avasthaConfig: readSavedAstrologyConfig()?.avastha,
-          ...(auxiliaryType === "solar" || auxiliaryType === "tajika" ? { targetAge, ageMode } : {}),
-        };
-        const chartName = submittedProfile.name.trim();
-        const nameFirstLetter = chartName && chartName !== "Current transit"
-          ? Array.from(chartName)[0]
-          : undefined;
-        const result = await fetchEphemeris({
-          ...input,
-          ...(nameFirstLetter ? { nameFirstLetter, gender: submittedProfile.sex } : {}),
-        });
-        if (!isMounted) return;
-        setData(result);
-      } catch (requestError) {
-        if (!isMounted) return;
-        setError(requestError instanceof Error ? requestError.message : "Unable to calculate this chart.");
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    }, requestDelay);
-    return () => {
-      isMounted = false;
-      window.clearTimeout(timeout);
-    };
-  }, [submittedProfile, ayanamsa, zodiacMode, customAyanamsaDegrees, nodeType, houseSystem, auxiliaryType, targetAge, ageMode]);
-
-  useEffect(() => {
-    let isMounted = true;
-    const shouldFetchTransit = chartMode === "transit" || overlayTransits || dashboardTab === "transit-calendar";
-    if (!shouldFetchTransit) {
-      setTransitLoading(false);
-      return () => {
-        isMounted = false;
-      };
-    }
-
-    setTransitLoading(true);
-    setTransitError(null);
-    const selectedTransit = transitMode === "specific"
-      ? { date: transitDate, time: transitTime }
-      : submittedProfile?.name === "Current transit"
-        ? { date: submittedProfile.date, time: submittedProfile.time }
-        : getCurrentBirthDateTime();
-    const sharedRequestOptions = {
-      lat: profile.lat,
-      lng: profile.lng,
-      timezone: profile.timezone,
-      ayanamsa,
-      zodiacMode,
-      customAyanamsaDegrees,
-      nodeType,
-      houseSystem,
-      dashaSeed: "moon" as const,
-      avasthaConfig: readSavedAstrologyConfig()?.avastha,
-    };
-    const submittedName = submittedProfile?.name.trim() ?? "";
-    const nameFirstLetter = submittedName && submittedName !== "Current transit"
-      ? Array.from(submittedName)[0]
-      : undefined;
-    const sameSubmittedMoment = submittedProfile
-      && createEphemerisUrl({
-        ...sharedRequestOptions,
-        date: selectedTransit.date,
-        time: selectedTransit.time,
-      }) === createEphemerisUrl({
-        ...sharedRequestOptions,
-        date: submittedProfile.date,
-        time: submittedProfile.time,
-      });
-    const transitInput = {
-      ...sharedRequestOptions,
-      date: selectedTransit.date,
-      time: selectedTransit.time,
-      ...(sameSubmittedMoment && nameFirstLetter
-        ? { nameFirstLetter, gender: submittedProfile.sex }
-        : {}),
-    };
-    const birthInput = submittedProfile ? {
-      ...sharedRequestOptions,
-      date: submittedProfile.date,
-      time: submittedProfile.time,
-      ...(auxiliaryType === "solar" || auxiliaryType === "tajika" ? { targetAge, ageMode } : {}),
-      ...(nameFirstLetter ? { nameFirstLetter, gender: submittedProfile.sex } : {}),
-    } : null;
-    const sharesBirthRequest = birthInput
-      ? createEphemerisUrl(birthInput) === createEphemerisUrl(transitInput)
-      : false;
-    if (sharesBirthRequest) {
-      if (data && createEphemerisUrl(data.input) === createEphemerisUrl(transitInput)) {
-        setTransitData(data);
-        setTransitLoading(false);
-        return () => {
-          isMounted = false;
-        };
-      }
-      if (loading) {
-        return () => {
-          isMounted = false;
-        };
-      }
-    }
-
-    const timeout = window.setTimeout(async () => {
-      try {
-        const result = await fetchEphemeris(transitInput);
-        if (!isMounted) return;
-        setTransitData(result);
-      } catch (requestError) {
-        if (!isMounted) return;
-        setTransitError(requestError instanceof Error ? requestError.message : "Unable to calculate current transits.");
-      } finally {
-        if (isMounted) setTransitLoading(false);
-      }
-    }, 100);
-    return () => {
-      isMounted = false;
-      window.clearTimeout(timeout);
-    };
-  }, [profile.lat, profile.lng, profile.timezone, submittedProfile, transitDate, transitTime, transitMode, ayanamsa, zodiacMode, customAyanamsaDegrees, nodeType, houseSystem, auxiliaryType, targetAge, ageMode, transitRefreshKey, chartMode, overlayTransits, dashboardTab, data, loading]);
 
   const handleTransitOverlayChange = useCallback((checked: boolean) => {
     setOverlayTransits(checked);
@@ -1045,6 +719,7 @@ export function KundaliDashboard({
     });
     setProfileSyncRevision((revision) => revision + 1);
     setBtrOffsetSeconds((current) => current + seconds);
+    btrFetchDebounce.current = true;
     setChartMode("birth");
   };
   const handleSaveDraft = (draft: BirthProfile, validation: BirthProfileDraftValidation) => {
@@ -1327,7 +1002,7 @@ export function KundaliDashboard({
   const exportTransitTimestamp = transitData
     ? `${formatBirthDate(transitData.input.date)} · ${formatBtrTime(transitData.input.time)}`
     : `${formatBirthDate(transitDate)} · ${formatBtrTime(transitTime)}`;
-  const createFullChartExportInput = (): import("@/lib/charts/export-kundali-report").KundaliExportInput | null => {
+  const createFullChartExportInput = (): KundaliExportInput | null => {
     const primarySvg = primaryChartExportRef.current?.querySelector("svg") ?? primaryChartExportRef.current;
     const companionSvg = companionChartExportRef.current?.querySelector("svg") ?? companionChartExportRef.current;
     if (!displayData || !primarySvg || !companionSvg) return null;
@@ -1394,7 +1069,7 @@ export function KundaliDashboard({
     };
   };
 
-  const handleFullChartExport = async (format: "pdf" | "png", reportInputOverride?: import("@/lib/charts/export-kundali-report").KundaliExportInput) => {
+  const handleFullChartExport = async (format: "pdf" | "png", reportInputOverride?: KundaliExportInput) => {
     setChartExportError(null);
     const reportInput = reportInputOverride ?? createFullChartExportInput();
     if (!reportInput) {
@@ -1406,8 +1081,10 @@ export function KundaliDashboard({
     try {
       if (format === "pdf") {
         const { jsPDF } = await import("jspdf");
+        const { exportKundaliPdf } = await import("@/lib/charts/export-kundali-report");
         await exportKundaliPdf(reportInput, jsPDF);
       } else {
+        const { exportKundaliPng } = await import("@/lib/charts/export-kundali-report");
         await exportKundaliPng(reportInput);
       }
     } catch (error) {
@@ -1670,7 +1347,7 @@ export function KundaliDashboard({
           {chartExportError && <p role="alert" className="mt-2 text-xs text-destructive">{chartExportError}</p>}
         </section>
 
-        <div id="kundali-charts" className="grid w-full grid-cols-1 items-stretch gap-4 scroll-mt-4 xl:grid-cols-2 xl:gap-6">
+        <div id="kundali-charts" data-core-dashboard-workspace className="grid w-full grid-cols-1 items-stretch gap-4 scroll-mt-4 xl:grid-cols-2 xl:gap-6">
           <div className="flex min-h-0 min-w-0">
             <section className="relative flex h-full min-h-0 w-full flex-col rounded-xl border border-border bg-card text-card-foreground shadow-sm md:rounded-2xl md:border-stone-200/80 md:shadow-[0_1px_3px_rgba(15,23,42,0.04)]" aria-label="Primary D1 chart">
               <ChartControls

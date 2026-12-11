@@ -155,7 +155,7 @@ export default function BirthProfileBar({
     return [...zonesByOffset.entries()]
       .sort(([left], [right]) => left - right)
       .map(([offsetMinutes, timezone]) => ({ timezone, label: timezoneOffsetLabel(offsetMinutes / 60) }));
-  }, [coordinateDraft.timezone, draftProfile.date, draftProfile.time, timezoneOffsetFallback]);
+  }, [draftProfile.date]);
   const profilePlace = useMemo<Place>(() => {
     if (
       draftProfile.city === "Mumbai"

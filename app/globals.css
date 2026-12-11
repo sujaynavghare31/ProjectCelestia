@@ -22,9 +22,9 @@
 }
 
 @theme inline {
-  --font-sans: "Inter", "Noto Sans Devanagari", "Noto Sans Symbols 2", "Segoe UI Symbol", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Noto Serif", "Noto Sans Devanagari", Georgia, serif;
-  --font-mono: "JetBrains Mono", "Noto Sans Symbols 2", ui-monospace, Consolas, monospace;
+  --font-sans: var(--font-sans-local, "Inter"), "Noto Sans Devanagari", "Noto Sans Symbols 2", "Segoe UI Symbol", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif-local, "Noto Serif"), "Noto Sans Devanagari", Georgia, serif;
+  --font-mono: var(--font-mono-local, "JetBrains Mono"), "Noto Sans Symbols 2", ui-monospace, Consolas, monospace;
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-card: hsl(var(--card));
@@ -259,6 +259,32 @@ html {
 }
 body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 svg text { font-family: var(--font-sans); }
+
+/* Imperative cross-highlight: hover updates only a workspace DOM attribute. */
+[data-core-dashboard-workspace][data-hovered-planet="As"] [data-planet="As"],
+[data-core-dashboard-workspace][data-hovered-planet="Su"] [data-planet="Su"],
+[data-core-dashboard-workspace][data-hovered-planet="Mo"] [data-planet="Mo"],
+[data-core-dashboard-workspace][data-hovered-planet="Ma"] [data-planet="Ma"],
+[data-core-dashboard-workspace][data-hovered-planet="Me"] [data-planet="Me"],
+[data-core-dashboard-workspace][data-hovered-planet="Ju"] [data-planet="Ju"],
+[data-core-dashboard-workspace][data-hovered-planet="Ve"] [data-planet="Ve"],
+[data-core-dashboard-workspace][data-hovered-planet="Sa"] [data-planet="Sa"],
+[data-core-dashboard-workspace][data-hovered-planet="Ra"] [data-planet="Ra"],
+[data-core-dashboard-workspace][data-hovered-planet="Ke"] [data-planet="Ke"],
+[data-core-dashboard-workspace][data-hovered-planet="Ur"] [data-planet="Ur"],
+[data-core-dashboard-workspace][data-hovered-planet="Ne"] [data-planet="Ne"],
+[data-core-dashboard-workspace][data-hovered-planet="Pl"] [data-planet="Pl"],
+[data-core-dashboard-workspace][data-hovered-planet="Ch"] [data-planet="Ch"],
+[data-core-dashboard-workspace][data-hovered-planet="Ph"] [data-planet="Ph"],
+[data-core-dashboard-workspace][data-hovered-planet="Ce"] [data-planet="Ce"],
+[data-core-dashboard-workspace][data-hovered-planet="Pa"] [data-planet="Pa"],
+[data-core-dashboard-workspace][data-hovered-planet="Jn"] [data-planet="Jn"],
+[data-core-dashboard-workspace][data-hovered-planet="Vs"] [data-planet="Vs"] {
+  background: rgba(253, 242, 236, 0.78);
+  color: #9f452c;
+  filter: drop-shadow(0 0 5px rgba(192, 90, 58, 0.28));
+  text-decoration-thickness: 1px;
+}
 /* In the base layer so Tailwind text-* utilities still win. */
 @layer base {
   input, select, textarea, button { font-family: inherit; letter-spacing: inherit; }

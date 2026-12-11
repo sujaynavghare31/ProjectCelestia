@@ -8,7 +8,7 @@ import {
   buildWhatsAppShareText,
   type ShareChartInput,
 } from "@/lib/charts/share-link";
-import { renderKundaliPngBlob, type KundaliExportInput } from "@/lib/charts/export-kundali-report";
+import type { KundaliExportInput } from "@/lib/charts/export-kundali-report";
 
 const ANONYMOUS_SESSION_KEY = "celestia-share-hide-name";
 const ANONYMOUS_CHANGE_EVENT = "celestia-share-hide-name-change";
@@ -141,6 +141,7 @@ export default function ShareChartMenu({ input, disabled, imageInput, buildLink,
   const createImage = async () => {
     const report = imageInput(anonymous);
     if (!report) throw new Error("Both charts must finish calculating before an image can be created.");
+    const { renderKundaliPngBlob } = await import("@/lib/charts/export-kundali-report");
     return renderKundaliPngBlob(report);
   };
 
@@ -172,6 +173,7 @@ export default function ShareChartMenu({ input, disabled, imageInput, buildLink,
       const text = buildWhatsAppShareText(shareInput, shareUrl);
       const report = imageInput(anonymous);
       if (report) {
+        const { renderKundaliPngBlob } = await import("@/lib/charts/export-kundali-report");
         const blob = await renderKundaliPngBlob(report);
         const file = new File([blob], "kundali-chart.png", { type: "image/png" });
         if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {

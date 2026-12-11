@@ -94,11 +94,17 @@ const TransitCalendarTab = dynamic(() => import("@/components/dashboard-tabs/tra
   loading: () => <CelestiaLoader label="Loading Transit Calendar…" sublabel="Preparing planetary transit windows…" tone="calendar" />,
 });
 
+export function retainedTabPropsEqual(previous: { active: boolean; retained: boolean }, next: { active: boolean; retained: boolean }) {
+  if (!previous.active && !next.active) return true;
+  if (!previous.active && next.active) return false;
+  return previous.active === next.active && previous.retained === next.retained;
+}
+
 export const RetainedTab = memo(
   function RetainedTab({ active, retained, children }: { active: boolean; retained: boolean; children: ReactNode }) {
     return <div hidden={!active}>{retained && <TabErrorBoundary>{children}</TabErrorBoundary>}</div>;
   },
-  (previous, next) => !next.active && previous.active === next.active && previous.retained === next.retained,
+  retainedTabPropsEqual,
 );
 
 export type SecondaryTabsAnalysisContext = {
