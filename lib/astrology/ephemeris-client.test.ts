@@ -23,21 +23,30 @@ afterEach(() => {
 });
 
 describe("browser ephemeris cache", () => {
-  it("passes AbortSignal to fetch and reports abort cleanly", async () => {
-    const controller = new AbortController();
-    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
-      return new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
-      });
-    });
+  it("cancels one subscriber without aborting a shared request", async () => {
+    let resolveResponse!: (value: Response) => void;
+    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => {
+      resolveResponse = resolve;
+    }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const promise = fetchEphemeris(request("03:17:00", "2041-05-06"), controller.signal);
-    controller.abort();
-    await expect(promise).rejects.toMatchObject({ name: "AbortError" });
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/ephemeris"), {
-      signal: controller.signal,
-    });
+    const firstController = new AbortController();
+    const secondController = new AbortController();
+    const input = request("03:17:00", "2041-05-06");
+    const first = fetchEphemeris(input, firstController.signal);
+    const second = fetchEphemeris(input, secondController.signal);
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/ephemeris"));
+    firstController.abort();
+    await expect(first).rejects.toMatchObject({ name: "AbortError" });
+
+    resolveResponse(response());
+    await expect(second).resolves.toMatchObject({ ascendant: {}, planets: [] });
+
+    const alreadyAborted = new AbortController();
+    alreadyAborted.abort();
+    await expect(fetchEphemeris(input, alreadyAborted.signal)).rejects.toMatchObject({ name: "AbortError" });
   });
   it("defaults houses by zodiac mode and keeps KP requests Placidus", () => {
     const getHouseSystem = (input: EphemerisRequest) =>

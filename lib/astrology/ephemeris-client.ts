@@ -5,6 +5,31 @@ const RESPONSE_CACHE_LIMIT = 96;
 const inFlightRequests = new Map<string, Promise<EphemerisResponse>>();
 const responseCache = new Map<string, { expiresAt: number; value: EphemerisResponse }>();
 
+function withAbortSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+
+  return new Promise<T>((resolve, reject) => {
+    const cleanup = () => signal.removeEventListener("abort", onAbort);
+    const onAbort = () => {
+      cleanup();
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        cleanup();
+        resolve(value);
+      },
+      (error: unknown) => {
+        cleanup();
+        reject(error);
+      },
+    );
+    if (signal.aborted) onAbort();
+  });
+}
+
 function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   if (typeof value === "object" && value !== null) {
@@ -56,6 +81,7 @@ export function createEphemerisUrl(input: EphemerisRequest) {
 }
 
 export function fetchEphemeris(input: EphemerisRequest, signal?: AbortSignal): Promise<EphemerisResponse> {
+  if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
   const url = createEphemerisUrl(input);
   const cached = responseCache.get(url);
   if (cached) {
@@ -68,13 +94,9 @@ export function fetchEphemeris(input: EphemerisRequest, signal?: AbortSignal): P
   }
 
   const existing = inFlightRequests.get(url);
-  if (existing) {
-    if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
-    return existing;
-  }
-  if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+  if (existing) return withAbortSignal(existing, signal);
 
-  const request = fetch(url, { signal })
+  const request = fetch(url)
     .then(async (response) => {
       const payload: unknown = await response.json();
       if (!response.ok || typeof payload !== "object" || payload === null || !("ascendant" in payload)) {
@@ -96,5 +118,5 @@ export function fetchEphemeris(input: EphemerisRequest, signal?: AbortSignal): P
     });
 
   inFlightRequests.set(url, request);
-  return request;
+  return withAbortSignal(request, signal);
 }
