@@ -9,6 +9,7 @@ import { POINT_CATALOG, type PointCatalogItem } from "@/src/lib/points/catalog";
 import { fetchPointPositions, useAvailablePointKeys } from "@/src/lib/points/client";
 import { findPatterns, PATTERN_INFO } from "@/src/lib/aspects/patterns";
 import { ElementModalityGrid } from "@/components/dashboard-tabs/element-grid";
+import { DRISHTI_GRAHAS, grahaDrishtiDistances } from "@/lib/astrology/graha-drishti";
 
 
 const DEFAULT_PLANETS = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"];
@@ -88,18 +89,6 @@ function SignDrishtiTable({ planets, language }: { planets: PlanetPosition[]; la
       <p className="mt-1 text-[11px] text-muted-foreground">● own sign · <span className="text-blue-700 dark:text-blue-300">7</span> = full 7th aspect (every graha) · <span className="text-amber-700 dark:text-amber-300">4/8, 5/9, 3/10</span> = special aspects of Mars, Jupiter, Saturn. Jaimini rashi drishti: movable signs aspect fixed signs (not the adjacent one), fixed aspect movable (not adjacent), dual aspect the other duals.</p>
     </div>
   );
-}
-
-const DRISHTI_GRAHAS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"];
-
-/** Sign-based graha drishti (counted inclusively from the aspecting planet's sign). */
-export function grahaDrishtiDistances(name: string, includeNodeAspects: boolean) {
-  if (name === "Mars") return [4, 7, 8];
-  if (name === "Jupiter") return [5, 7, 9];
-  if (name === "Saturn") return [3, 7, 10];
-  if ((name === "Rahu" || name === "Ketu") && includeNodeAspects) return [5, 7, 9];
-  if (name === "Rahu" || name === "Ketu") return [];
-  return [7];
 }
 
 function GrahaDrishtiMatrix({ planets, language }: { planets: PlanetPosition[]; language: CelestialLanguage }) {

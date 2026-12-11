@@ -33,6 +33,10 @@ export function getSignLord(signIndex: number) {
   return lords.length === 1 ? lords[0] : null;
 }
 
+export function getClassicalSignLord(signIndex: number) {
+  return SIGN_LORDS[normalizeSign(signIndex)][0];
+}
+
 export function getStrongerLord(
   planetA: string,
   planetB: string,

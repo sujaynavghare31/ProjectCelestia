@@ -9,7 +9,6 @@ import {
   Activity,
   AlertCircle,
   ChevronDown,
-  Crosshair,
   Info,
   LoaderCircle,
   Maximize2,
@@ -42,6 +41,7 @@ import ChartControls, { CoreCalculationControls } from "@/components/ChartContro
 import { SvgChart } from "@/components/charts/kundali-svg-chart";
 export { SvgChart } from "@/components/charts/kundali-svg-chart";
 import PlanetTable from "@/components/charts/planet-positions-table";
+import HouseAnalysisTable from "@/components/charts/house-analysis-table";
 import { PanchangStrip } from "@/components/dashboard/panchang-strip";
 import { SIGNS, chartPlanetVisible, chartPointVisible, degreeToDms, formatBirthDate, formatBtrTime, getReferenceHouse, getSignHouse, getVargaSign, normalizeDegrees, normalizeSign, planetAtLongitude } from "@/components/charts/chart-display-helpers";
 import { getBirthDateTimeDefaults, getCurrentBirthDateTime, useKundaliStore, type BirthProfile } from "@/lib/kundali-store";
@@ -344,10 +344,12 @@ export function KundaliDashboard({
   const adjustTime = useKundaliStore((state) => state.adjustTime);
   const [data, setData] = useState<EphemerisResponse | null>(null);
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>("core");
+  const [positionWorkspaceTab, setPositionWorkspaceTab] = useState<"planets" | "houses">("planets");
   const [selectedDashboardTab, setSelectedDashboardTab] = useState<DashboardTab>("core");
   const [myDashboardEnabled, setMyDashboardEnabled] = useState(false);
   const [visitedTabs, setVisitedTabs] = useState<Set<DashboardTab>>(() => new Set(["core"]));
   const [isTabTransitionPending, startTabTransition] = useTransition();
+  const [isWorkspaceTransitionPending, startWorkspaceTransition] = useTransition();
   const [submittedProfile, setSubmittedProfile] = useState<BirthProfile | null>(null);
   const [transitData, setTransitData] = useState<EphemerisResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1212,9 +1214,6 @@ export function KundaliDashboard({
   const chartAsteroids = useMemo(() => pointState.positions.filter((position) => !position.error), [pointState.positions]);
   const unavailableAsteroids = pointState.positions.filter((position) => position.error).map((position) => position.name);
   const tableData = useMemo(() => (displayData && chartAsteroids.length ? { ...displayData, points: [...displayData.points, ...chartAsteroids] } : displayData), [displayData, chartAsteroids]);
-  const cuspDetailData = chartStyle === "bhava" ? primaryChartData : displayData;
-  const cuspDetailCusps = chartStyle === "bhava" ? primaryChartCusps : displayData?.houseCusps ?? [];
-  const cuspDetailAscendant = chartStyle === "bhava" ? primaryChartAscendant : displayData?.ascendant ?? null;
   const kharaPoints = useMemo(() => {
     if (dashboardTab !== "core" || !displayData) return [];
     const references = [
@@ -1228,17 +1227,6 @@ export function KundaliDashboard({
       ...calculateKharaPoints(position),
     }));
   }, [dashboardTab, displayData]);
-  const displayCuspLabels = useMemo(() => {
-    if (!cuspDetailAscendant || cuspDetailCusps.length !== 12) return null;
-    return cuspLabels(
-      cuspDetailCusps.map((cusp) => cusp.longitude),
-      {
-        signStyle: viewPreferences.cuspLabelSignStyle,
-        degreeFormat: viewPreferences.cuspLabelDegreeFormat,
-      },
-      cuspDetailAscendant.longitude,
-    );
-  }, [cuspDetailAscendant, cuspDetailCusps, viewPreferences.cuspLabelDegreeFormat, viewPreferences.cuspLabelSignStyle]);
   const midpointReport = useMemo(() => {
     if (dashboardTab !== "midpoints" || !displayData) return null;
     const cacheKey = JSON.stringify([
@@ -1280,6 +1268,21 @@ export function KundaliDashboard({
   const activeBirthProfile = submittedProfile ?? profile;
   const referenceHouseNumber = getReferenceHouse(referenceName, displayData?.planets ?? []);
   const primaryReferenceHouseNumber = chartStyle === "bhava" ? 1 : referenceHouseNumber;
+  const tableReferenceSignIndex = displayData
+    ? chartStyle !== "bhava" && ["Sun", "Moon", "Jupiter"].includes(referenceName)
+      ? displayData.planets.find((planet) => planet.name === referenceName)?.sign ?? displayData.ascendant.sign
+      : normalizeSign(displayData.ascendant.sign + primaryReferenceHouseNumber - 1)
+    : 0;
+  const tableHouseSystemName = houseSystem === "carter" ? "Carter" : houseSystem === "equal" ? "Equal" : "Placidus";
+  const tableInterceptedSigns = useMemo(() => {
+    const cuspSource = houseSystem === "equal" ? sourceDisplayData : displayData;
+    if (!cuspSource || cuspSource.houseCusps.length !== 12) return [];
+    return cuspLabels(
+      cuspSource.houseCusps.map((cusp) => cusp.longitude),
+      { signStyle: "full" },
+      cuspSource.ascendant.longitude,
+    ).boxes.filter((box) => box.intercepted).map((box) => box.signIndex);
+  }, [displayData, houseSystem, sourceDisplayData]);
   const referenceLabel = chartStyle === "bhava" || referenceName === "Ascendant"
     ? "Ascendant"
     : ["Sun", "Moon", "Jupiter"].includes(referenceName)
@@ -1817,71 +1820,100 @@ export function KundaliDashboard({
           )}
 
           <section className={`${PANEL_CLASS} order-3 min-w-0 xl:col-span-2 xl:row-start-2`}>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div><p className="text-xs font-semibold">Planetary positions</p><p className="mt-0.5 text-xs uppercase tracking-wider text-slate-600 dark:text-slate-400">Swiss Ephemeris · {zodiacMode === "tropical" ? "Sayana (Tropical)" : "Nirayana (Sidereal)"} · Jaimini karakas</p></div>
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">Node
-                  <span className="relative inline-flex">
-                    <select aria-label="Rahu Ketu node mode" value={nodeType} onChange={(event) => setNodeType(event.target.value as "true" | "mean")} className={`${CONTROL_CLASS} h-8 appearance-none pr-8 text-xs`}><option value="true">True Node</option><option value="mean">Mean Node</option></select>
-                    <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-                  </span>
-                </label>
-                <details className="relative text-xs">
-                  <summary className={`${CONTROL_CLASS} flex h-8 cursor-pointer list-none items-center gap-1`} aria-label="Asteroids and points on the chart">
-                    Asteroids{chartAsteroidKeys.length ? ` (${chartAsteroidKeys.length})` : ""}<ChevronDown aria-hidden="true" className="size-3.5 text-slate-400" />
-                  </summary>
-                  <div className="absolute right-0 z-40 mt-1 w-64 rounded-lg border border-border bg-card p-2 shadow-lg">
-                    <p className="mb-1 text-[11px] text-muted-foreground">Shown on the birth chart and in this table (with declination).</p>
-                    <div className="mb-1 flex gap-1">
-                      <button type="button" onClick={() => updateChartAsteroids(["chiron", "ceres", "pallas", "juno", "vesta", "lilith-mean"])} className="rounded border border-border px-2 py-0.5">Core</button>
-                      <button type="button" onClick={() => updateChartAsteroids([])} className="rounded border border-border px-2 py-0.5">Clear</button>
-                    </div>
-                    <div className="max-h-56 overflow-y-auto">
-                      {POINT_CATALOG.filter((item) => !availablePointKeys || availablePointKeys.includes(item.key)).map((item) => (
-                        <label key={item.key} className="flex cursor-pointer items-center gap-2 py-0.5" title={item.meaning}>
-                          <input type="checkbox" checked={chartAsteroidKeys.includes(item.key)} onChange={() => updateChartAsteroids(chartAsteroidKeys.includes(item.key) ? chartAsteroidKeys.filter((key) => key !== item.key) : [...chartAsteroidKeys, item.key].slice(0, 20))} />
-                          <span className="w-4 text-center text-muted-foreground">{item.glyph}</span>{item.name}
-                        </label>
-                      ))}
-                    </div>
-                    {pointState.loading && <p className="mt-1 text-[11px] text-muted-foreground">Calculating…</p>}
-                    {pointState.error && <p className="mt-1 text-[11px] text-destructive">{pointState.error}</p>}
-                    {unavailableAsteroids.length > 0 && <p className="mt-1 text-[11px] text-amber-700">Not available (ephemeris file missing): {unavailableAsteroids.join(", ")}</p>}
-                  </div>
-                </details>
+            <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold">Planetary positions</p>
+                  <p className="mt-0.5 text-xs uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    {positionWorkspaceTab === "planets"
+                      ? `Swiss Ephemeris · ${zodiacMode === "tropical" ? "Sayana (Tropical)" : "Nirayana (Sidereal)"} · Jaimini karakas`
+                      : `Whole-Sign Bhavas · ${tableHouseSystemName} cusps · SAV & KP sub-lords`}
+                  </p>
+                </div>
+                <div role="tablist" aria-label="Planetary positions workspace" className="flex shrink-0 rounded-lg bg-muted p-1">
+                  <button
+                    id="planetary-planets-tab"
+                    type="button"
+                    role="tab"
+                    aria-selected={positionWorkspaceTab === "planets"}
+                    aria-controls="planetary-workspace-panel"
+                    onClick={() => startWorkspaceTransition(() => setPositionWorkspaceTab("planets"))}
+                    className={`min-h-11 rounded-md px-3 py-1.5 text-xs sm:min-h-8 ${positionWorkspaceTab === "planets" ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    Planets
+                  </button>
+                  <button
+                    id="planetary-houses-tab"
+                    type="button"
+                    role="tab"
+                    aria-selected={positionWorkspaceTab === "houses"}
+                    aria-controls="planetary-workspace-panel"
+                    onClick={() => startWorkspaceTransition(() => setPositionWorkspaceTab("houses"))}
+                    className={`min-h-11 rounded-md px-3 py-1.5 text-xs sm:min-h-8 ${positionWorkspaceTab === "houses" ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    Houses <span className="ml-1 text-[10px] opacity-70">12</span>
+                  </button>
+                </div>
+              </div>
+              <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
+                {positionWorkspaceTab === "planets" && (
+                  <>
+                    <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">Node
+                      <span className="relative inline-flex">
+                        <select aria-label="Rahu Ketu node mode" value={nodeType} onChange={(event) => setNodeType(event.target.value as "true" | "mean")} className={`${CONTROL_CLASS} h-8 appearance-none pr-8 text-xs`}><option value="true">True Node</option><option value="mean">Mean Node</option></select>
+                        <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                      </span>
+                    </label>
+                    <details className="relative text-xs">
+                      <summary className={`${CONTROL_CLASS} flex h-8 cursor-pointer list-none items-center gap-1`} aria-label="Asteroids and points on the chart">
+                        Asteroids{chartAsteroidKeys.length ? ` (${chartAsteroidKeys.length})` : ""}<ChevronDown aria-hidden="true" className="size-3.5 text-slate-400" />
+                      </summary>
+                      <div className="absolute right-0 z-40 mt-1 w-64 rounded-lg border border-border bg-card p-2 shadow-lg">
+                        <p className="mb-1 text-[11px] text-muted-foreground">Shown on the birth chart and in this table (with declination).</p>
+                        <div className="mb-1 flex gap-1">
+                          <button type="button" onClick={() => updateChartAsteroids(["chiron", "ceres", "pallas", "juno", "vesta", "lilith-mean"])} className="rounded border border-border px-2 py-0.5">Core</button>
+                          <button type="button" onClick={() => updateChartAsteroids([])} className="rounded border border-border px-2 py-0.5">Clear</button>
+                        </div>
+                        <div className="max-h-56 overflow-y-auto">
+                          {POINT_CATALOG.filter((item) => !availablePointKeys || availablePointKeys.includes(item.key)).map((item) => (
+                            <label key={item.key} className="flex cursor-pointer items-center gap-2 py-0.5" title={item.meaning}>
+                              <input type="checkbox" checked={chartAsteroidKeys.includes(item.key)} onChange={() => updateChartAsteroids(chartAsteroidKeys.includes(item.key) ? chartAsteroidKeys.filter((key) => key !== item.key) : [...chartAsteroidKeys, item.key].slice(0, 20))} />
+                              <span className="w-4 text-center text-muted-foreground">{item.glyph}</span>{item.name}
+                            </label>
+                          ))}
+                        </div>
+                        {pointState.loading && <p className="mt-1 text-[11px] text-muted-foreground">Calculating…</p>}
+                        {pointState.error && <p className="mt-1 text-[11px] text-destructive">{pointState.error}</p>}
+                        {unavailableAsteroids.length > 0 && <p className="mt-1 text-[11px] text-amber-700">Not available (ephemeris file missing): {unavailableAsteroids.join(", ")}</p>}
+                      </div>
+                    </details>
+                  </>
+                )}
                 <div role="group" aria-label="Longitude display format" className="flex rounded-lg bg-muted p-1">
                   {([["dms", false], ["decimal", true]] as const).map(([label, decimal]) => <button key={label} type="button" aria-pressed={decimalDegrees === decimal} onClick={() => setDecimalDegrees(decimal)} className={`rounded-md px-2 py-1.5 text-xs ${decimalDegrees === decimal ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}>{label === "dms" ? "DMS" : "Decimal"}</button>)}
                 </div>
               </div>
             </div>
             <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
-              {tableData ? (tableData.input.zodiacMode === "tropical" ? <TropicalPlanetTable data={tableData} rows={[tableData.ascendant, ...(tableData.mc ? [{ ...tableData.mc, name: "MC", id: "tropical-mc" }] : []), ...tableData.planets.filter((planet) => chartPlanetVisible(planet, viewPreferences)), ...tableData.points.filter((point) => chartPointVisible(point, viewPreferences))]} /> : <PlanetTable data={tableData} decimal={decimalDegrees} language={language} preferences={viewPreferences} nodeType={nodeType} interceptedSigns={tableData.interceptedSigns} houseSystem={houseSystem} />) : <div className="grid h-60 place-items-center text-xs text-muted-foreground">{displayLoading ? <span className="inline-flex items-center gap-2"><LoaderCircle className="size-4 animate-spin text-primary" /> Calculating positions</span> : "No planetary data"}</div>}
+              <div id="planetary-workspace-panel" role="tabpanel" aria-labelledby={positionWorkspaceTab === "planets" ? "planetary-planets-tab" : "planetary-houses-tab"} aria-busy={isWorkspaceTransitionPending}>
+                {positionWorkspaceTab === "planets" ? (
+                  tableData
+                    ? tableData.input.zodiacMode === "tropical"
+                      ? <TropicalPlanetTable data={tableData} rows={[tableData.ascendant, ...(tableData.mc ? [{ ...tableData.mc, name: "MC", id: "tropical-mc" }] : []), ...tableData.planets.filter((planet) => chartPlanetVisible(planet, viewPreferences)), ...tableData.points.filter((point) => chartPointVisible(point, viewPreferences))]} />
+                      : <PlanetTable data={tableData} decimal={decimalDegrees} language={language} preferences={viewPreferences} nodeType={nodeType} interceptedSigns={tableInterceptedSigns} houseSystem={houseSystem} referenceSignIndex={tableReferenceSignIndex} />
+                    : <div className="grid h-60 place-items-center text-xs text-muted-foreground">{displayLoading ? <span className="inline-flex items-center gap-2"><LoaderCircle className="size-4 animate-spin text-primary" /> Calculating positions</span> : "No planetary data"}</div>
+                ) : tableData ? (
+                  <HouseAnalysisTable
+                    data={tableData}
+                    decimal={decimalDegrees}
+                    houseSystem={houseSystem}
+                    referenceSign={tableReferenceSignIndex}
+                    referenceHouse={primaryReferenceHouseNumber}
+                    interceptedSigns={tableInterceptedSigns}
+                  />
+                ) : <div className="grid h-60 place-items-center text-xs text-muted-foreground">{displayLoading ? "Preparing house analysis…" : "No planetary data"}</div>}
+              </div>
             </div>
-            {cuspDetailData && (
-              <details className="group mt-3 rounded-lg border border-border bg-muted dark:bg-muted/40">
-                <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-xs marker:content-none">
-                  <Crosshair className="size-3.5 text-amber-700 dark:text-amber-300" />
-                  <span className="font-medium">{chartStyle === "bhava" ? "Selected Bhava cusps" : houseSystem === "carter" ? "Carter house cusps" : "Bhava Chalit cusps"}</span><span className="text-slate-600">· {chartStyle === "bhava" ? CUSP_SYSTEM_LABELS[cuspSystem] : displayData?.houseCuspSystem}</span>
-                  <ChevronDown className="ml-auto size-3.5 text-slate-600 transition group-open:rotate-180" />
-                </summary>
-                <div className="grid grid-cols-2 gap-1.5 border-t border-slate-200 p-2 sm:grid-cols-3 lg:grid-cols-4 dark:border-slate-800">
-                  {cuspDetailCusps.map((cusp, index) => {
-                    const next = cuspDetailCusps[(index + 1) % 12];
-                    const span = ((next.longitude - cusp.longitude + 360) % 360).toFixed(2);
-                    return <div key={cusp.house} className="rounded-md bg-card px-2 py-1.5"><p className="text-xs uppercase text-muted-foreground">House {cusp.house}</p><p className="mt-0.5 truncate font-mono text-xs">{cusp.signName} {degreeToDms(((cusp.longitude % 30) + 30) % 30)}</p><p className="mt-0.5 text-[10px] text-muted-foreground">to {next.signName} · {span}° span</p></div>;
-                  })}
-                </div>
-                {displayCuspLabels && (
-                  <div className="border-t border-slate-200 px-3 py-2 text-xs dark:border-slate-800">
-                    <div className="flex flex-wrap gap-x-4 gap-y-1">
-                      <span><strong>Intercepted:</strong> {displayCuspLabels.interceptedSigns.length ? displayCuspLabels.interceptedSigns.join(", ") : "None"}</span>
-                      <span><strong>Double-cusp signs:</strong> {displayCuspLabels.signsWithTwoCusps.length ? displayCuspLabels.signsWithTwoCusps.join(", ") : "None"}</span>
-                    </div>
-                    <p className="mt-1 text-muted-foreground">{chartStyle === "bhava" ? "Each house spans its selected cusp to the next cusp." : "Bhava Chalit comparison is available from the chart selector; cusp houses use the start-to-next-cusp spans shown above."}</p>
-                  </div>
-                )}
-              </details>
-            )}
             {houseSystem === "carter" && (
               <Suspense fallback={<SecondaryTabSkeleton />}>
                 <CarterCuspsPanel
@@ -1926,10 +1958,10 @@ export function KundaliDashboard({
             <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-muted p-2">
               {chartMaximized === "primary"
                 ? primaryChartData && primaryChartAscendant
-                  ? <div className="relative mx-auto flex aspect-square w-full max-w-[min(88vh,1000px)] items-center [&>div]:!max-w-none [&>svg]:!max-w-none"><SvgChart expandable={false} style={chartStyle} ascendant={primaryChartAscendant} planets={primaryChartData.planets} points={primaryChartData.points} houseCusps={primaryChartCusps} varga={1} referenceHouse={primaryReferenceHouseNumber} overlay={chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={chartMode === "transit" && overlayTransits} transitRingActive={overlayTransits} sharedNorthViewBox={sharedNorthViewBox} language={primaryChartLanguage} preferences={primaryChartPreferences} /></div>
+                  ? <div className="relative mx-auto flex aspect-square w-full max-w-[min(100%,calc(100dvh_-_11rem))] items-center [&>div]:!w-full [&>div]:!max-w-none [&>svg]:!max-w-none"><SvgChart expandable={false} style={chartStyle} ascendant={primaryChartAscendant} planets={primaryChartData.planets} points={primaryChartData.points} houseCusps={primaryChartCusps} varga={1} referenceHouse={primaryReferenceHouseNumber} overlay={chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={chartMode === "transit" && overlayTransits} transitRingActive={overlayTransits} sharedNorthViewBox={sharedNorthViewBox} language={primaryChartLanguage} preferences={primaryChartPreferences} /></div>
                   : <div role={primaryChartError ? "alert" : "status"} className="grid min-h-[50vh] place-items-center px-6 text-center text-sm text-muted-foreground">{primaryChartError ?? (primaryChartLoading ? "Calculating chart…" : "Chart is unavailable.")}</div>
                 : auxiliaryAscendant && auxiliaryPlanets
-                  ? <div className="relative mx-auto flex aspect-square w-full max-w-[min(88vh,1000px)] items-center [&>div]:!max-w-none [&>svg]:!max-w-none"><SvgChart expandable={false} style={chartStyle} ascendant={auxiliaryAscendant} planets={auxiliaryPlanets} points={auxiliaryPoints ?? []} houseCusps={auxiliaryCusps ?? []} varga={auxiliaryVarga} houseBasedPlacement={isBhavaChalitChart} referenceHouse={auxiliaryReferenceHouseNumber} referencePosition={auxiliaryReferencePosition} overlay={auxiliaryType === "divisional" && chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={auxiliaryType === "divisional" && chartMode === "transit" && overlayTransits} transitRingActive={auxiliaryType === "divisional" && overlayTransits} sharedNorthViewBox={auxiliaryType === "divisional" ? sharedNorthViewBox : undefined} language={language} preferences={viewPreferences} /></div>
+                  ? <div className="relative mx-auto flex aspect-square w-full max-w-[min(100%,calc(100dvh_-_11rem))] items-center [&>div]:!w-full [&>div]:!max-w-none [&>svg]:!max-w-none"><SvgChart expandable={false} style={chartStyle} ascendant={auxiliaryAscendant} planets={auxiliaryPlanets} points={auxiliaryPoints ?? []} houseCusps={auxiliaryCusps ?? []} varga={auxiliaryVarga} houseBasedPlacement={isBhavaChalitChart} referenceHouse={auxiliaryReferenceHouseNumber} referencePosition={auxiliaryReferencePosition} overlay={auxiliaryType === "divisional" && chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={auxiliaryType === "divisional" && chartMode === "transit" && overlayTransits} transitRingActive={auxiliaryType === "divisional" && overlayTransits} sharedNorthViewBox={auxiliaryType === "divisional" ? sharedNorthViewBox : undefined} language={language} preferences={viewPreferences} /></div>
                   : <div role="status" className="grid min-h-[50vh] place-items-center px-6 text-center text-sm text-muted-foreground">{displayLoading ? "Preparing chart view…" : "Chart is unavailable."}</div>}
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{chartMaximized === "primary" ? chartStyle === "bhava" ? `Bhava Cusps · ${CUSP_SYSTEM_LABELS[cuspSystem]}` : chartStyle === "placidus" ? "Placidus · Ascendant at 9 o’clock · MC above IC" : `${chartStyle} · D1 Rasi` : `${auxiliaryChartTitle} · ${auxiliaryReferenceLabel} reference`}</span><span>{chartMode === "transit" ? "Current transit placements" : overlayTransits ? "Violet placements are current transits" : "Birth chart placements"}</span></div>

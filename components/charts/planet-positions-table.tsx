@@ -5,6 +5,11 @@ import { Info } from "lucide-react";
 import type { CelestialLanguage, EphemerisResponse, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
 import { useKundaliStore } from "@/lib/kundali-store";
 import { dagdhaRashis } from "@/lib/astrology/dagdha-rashi";
+import { CUSP_SIGNS } from "@/lib/astrology/cusp-labels";
+import {
+  buildSignConditionSummary,
+  getSignConditionBadges,
+} from "@/lib/astrology/planet-position-summary";
 import { nakshatraName, planetName, signName } from "@/lib/astrology/localization";
 import {
   chartPlanetVisible,
@@ -75,6 +80,7 @@ function PlanetTableComponent({
   nodeType,
   interceptedSigns,
   houseSystem = "placidus",
+  referenceSignIndex,
 }: {
   data: EphemerisResponse;
   decimal: boolean;
@@ -83,11 +89,13 @@ function PlanetTableComponent({
   nodeType: "true" | "mean";
   interceptedSigns: number[];
   houseSystem?: "equal" | "placidus" | "carter";
+  referenceSignIndex: number;
 }) {
   const hoveredPlanet = useKundaliStore((state) => state.hoveredPlanet);
   const setHoveredPlanet = useKundaliStore((state) => state.setHoveredPlanet);
   const tithiNumber = getBirthTithiNumber(data.planets);
   const dagdhaSigns = tithiNumber === null ? [] : dagdhaRashis(tithiNumber);
+  const signConditions = buildSignConditionSummary(tithiNumber, referenceSignIndex, interceptedSigns, data.planets);
   const rows = [
     data.ascendant,
     ...data.planets.filter((planet) => chartPlanetVisible(planet, preferences)),
@@ -95,24 +103,61 @@ function PlanetTableComponent({
   ];
   return (
     <>
+      <section aria-label="Sign conditions" className="mb-2.5 grid grid-cols-1 gap-2 rounded-xl border border-stone-200/80 bg-stone-50/50 px-4 py-2.5 sm:grid-cols-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-stone-600">Dagdha Rashis (Burnt Signs)</h3>
+            <span className="text-[11px] text-stone-500">{signConditions.tithiName ?? "Tithi unavailable"}</span>
+          </div>
+          {signConditions.dagdha.length ? (
+            <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+              {signConditions.dagdha.map((condition) => (
+                <li key={condition.sign} className={signConditions.intercepted.some(({ sign }) => sign === condition.sign) ? "font-semibold text-[#9F452C]" : "text-stone-800"}>
+                  {CUSP_SIGNS[condition.sign]} (H{condition.house})
+                  <span className="ml-1 text-[11px] text-stone-500">{condition.planets.length ? condition.planets.join(", ") : "Empty"}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-1 text-xs text-stone-500">None</p>}
+        </div>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-stone-600">Intercepted Signs</h3>
+            <span className="text-[11px] text-stone-500">
+              {houseSystem === "equal"
+                ? "Placidus reference · None in Equal"
+                : `${houseSystem === "carter" ? "Carter" : "Placidus"} houses`}
+            </span>
+          </div>
+          {signConditions.intercepted.length ? (
+            <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+              {signConditions.intercepted.map((condition) => (
+                <li key={condition.sign} className={signConditions.dagdha.some(({ sign }) => sign === condition.sign) ? "font-semibold text-[#9F452C]" : "text-stone-800"}>
+                  {CUSP_SIGNS[condition.sign]} (H{condition.house})
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-1 text-xs text-stone-500">None at this Ascendant/latitude</p>}
+        </div>
+      </section>
       <div className="hidden overflow-x-auto md:block">
-      <table className="w-full min-w-[690px] text-left text-xs">
-        <thead className="sticky top-0 bg-card text-xs uppercase tracking-[0.12em] text-[hsl(var(--muted-foreground))]">
-          <tr>{["Graha", "Jaimini karaka", "Sign", "House", "Nakshatra", "Pada", "Longitude", "Motion", "Declination", "Dignity", "STATES (AVASTHAS)"].map((heading, index) => <th key={heading} className={`${index === 0 ? "sticky left-0 z-20 bg-card" : ""} ${[4, 5, 7].includes(index) ? "text-right font-mono tabular-nums" : ""} whitespace-nowrap px-1.5 py-2 font-medium`}>{heading}</th>)}</tr>
+      <table className="w-full min-w-[1000px] table-fixed text-left text-[11px] xl:min-w-0">
+        <colgroup>
+          {[10, 13, 11, 11, 5, 9, 8, 10, 8, 15].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}
+        </colgroup>
+        <thead className="sticky top-0 bg-card text-[10px] uppercase tracking-[0.08em] text-[hsl(var(--muted-foreground))]">
+          <tr>{["Graha", "Jaimini karaka", "Sign", "Nakshatra", "Pada", "Longitude", "Motion", "Declination", "Dignity", "States (Avasthas)"].map((heading, index) => <th key={heading} className={`${index === 0 ? "sticky left-0 z-20 bg-card" : ""} ${[4, 5, 7].includes(index) ? "text-right font-mono tabular-nums" : ""} whitespace-nowrap px-2 py-2 font-medium xl:px-2.5`}>{heading}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-slate-200 dark:divide-slate-800/50">
           {rows.map((position, index) => {
             const isAscendant = position.name === "Ascendant";
             const vargottama = position.name !== "Ascendant" && position.sign === getVargaSign(position, 9);
-            const bhavaPosition = data.bhavChalitPlanets?.find((planet) => planet.name === position.name);
-            const rashiHouse = typeof position.house === "number" ? position.house : 1;
-            const bhavaHouse = bhavaPosition && typeof bhavaPosition.house === "number" ? bhavaPosition.house : rashiHouse;
-            const houseTitle = `Rashi House H${rashiHouse} · Bhava Chalit House H${bhavaHouse}`;
+            const badges = getSignConditionBadges(position.sign, dagdhaSigns, interceptedSigns);
             const detailedAvastha = data.avasthaReport?.planets.find((report) => report.planet === position.name);
             const rowTone = hoveredPlanet === position.name ? "bg-[#FDF2EC]/70" : PLANETARY_ROW_ZEBRA[index % PLANETARY_ROW_ZEBRA.length];
             return (
               <tr key={position.id} onMouseEnter={() => setHoveredPlanet(position.name)} onMouseLeave={() => setHoveredPlanet(null)} className={`${rowTone} text-slate-900 transition-colors hover:brightness-[0.98]`}>
-                <td className={`sticky left-0 z-10 min-w-[108px] px-1.5 py-1.5 font-semibold ${rowTone}`}>
+                <td className={`sticky left-0 z-10 min-w-[108px] px-2 py-1.5 font-semibold xl:px-2.5 ${rowTone}`}>
                   <span className="block whitespace-nowrap">{preferences.usePlanetIcons && <PlanetMark name={position.name} label={position.symbol} enabled />} {planetName(position.name, language, position.name)}</span>
                   {(detailedAvastha?.isCombust || vargottama) && (
                     <div className="mt-0.5 flex flex-wrap items-center gap-1">
@@ -121,34 +166,33 @@ function PlanetTableComponent({
                     </div>
                   )}
                 </td>
-                <td className="whitespace-nowrap px-1.5 py-1.5 font-semibold text-slate-800">{position.jaimini ? <abbr title={JAIMINI_KARAKA_NAMES[position.jaimini] ?? position.jaimini} className="no-underline">{JAIMINI_KARAKA_NAMES[position.jaimini] ?? position.jaimini}</abbr> : "—"}</td>
-                <td className="px-1.5 py-1.5">
+                <td className="whitespace-nowrap px-2 py-1.5 font-semibold text-slate-800 xl:px-2.5">{position.jaimini ? <abbr title={JAIMINI_KARAKA_NAMES[position.jaimini] ?? position.jaimini} className="no-underline">{JAIMINI_KARAKA_NAMES[position.jaimini] ?? position.jaimini}</abbr> : "—"}</td>
+                <td className="min-w-0 px-1 py-1.5">
                   <div className="whitespace-nowrap">
                     {preferences.useSignIcons ? <SignMark sign={position.sign} label={signName(position.signName, language)} enabled /> : signName(position.signName, language)}
                   </div>
-                  {(dagdhaSigns.includes(position.sign) || interceptedSigns.includes(position.sign)) && (
-                    <div className="mt-1 flex flex-col items-start gap-0.5">
-                      {dagdhaSigns.includes(position.sign) && <span title="Dagdha (Burnt) Rashi for the active Tithi" className="cursor-help rounded bg-rose-100 px-1 py-0.5 text-[11px] font-semibold leading-none text-rose-800 dark:bg-rose-400/10 dark:text-rose-300">Dagdha Rashi</span>}
-                      {interceptedSigns.includes(position.sign) && <span title={houseSystem === "equal" ? `No signs are intercepted in Equal houses. ${position.signName} is intercepted under the Placidus house system.` : `Intercepted in ${houseSystem === "carter" ? "Carter" : "Placidus"} houses.`} className={`${houseSystem === "equal" ? "bg-muted text-muted-foreground" : "bg-accent text-accent-foreground"} cursor-help rounded px-1 py-0.5 text-[11px] font-semibold leading-none`}>{houseSystem === "equal" ? "Intercepted (Placidus)" : "Intercepted Sign"}</span>}
+                  {(badges.dagdha || badges.intercepted) && (
+                    <div className="mt-0.5 flex flex-wrap gap-1">
+                      {badges.dagdha && <span title="Dagdha (Burnt) Rashi for the active Tithi" className="cursor-help whitespace-nowrap rounded bg-rose-100 px-1 py-0.5 text-[10px] font-semibold leading-none text-rose-800 dark:bg-rose-400/10 dark:text-rose-300">Dagdha Rashi</span>}
+                      {badges.intercepted && <span title={houseSystem === "equal" ? `No signs are intercepted in Equal houses. ${position.signName} is intercepted under the Placidus house system.` : `Intercepted in ${houseSystem === "carter" ? "Carter" : "Placidus"} houses.`} className={`${houseSystem === "equal" ? "bg-muted text-muted-foreground" : "bg-accent text-accent-foreground"} cursor-help whitespace-nowrap rounded px-1 py-0.5 text-[10px] font-semibold leading-none`}>{houseSystem === "equal" ? "Intercepted (Placidus)" : "Intercepted Sign"}</span>}
                     </div>
                   )}
                 </td>
-                <td title={houseTitle} className="cursor-help px-1.5 py-1.5 text-right font-medium tabular-nums text-stone-700">H{rashiHouse}</td>
-                <td className="whitespace-nowrap px-1.5 py-1.5">{nakshatraName(position.nakshatraName, language)}</td>
-                <td className="px-1.5 py-1.5 text-right font-mono tabular-nums">{position.pada}</td>
-                <td className="whitespace-nowrap px-1.5 py-1.5 text-right text-slate-700"><DegreeValue position={position} decimal={decimal} /></td>
-                <td className="px-1.5 py-1.5">
+                <td className="min-w-0 px-2 py-1.5 xl:px-2.5">{nakshatraName(position.nakshatraName, language)}</td>
+                <td className="px-2 py-1.5 text-right font-mono tabular-nums xl:px-2.5">{position.pada}</td>
+                <td className="whitespace-nowrap px-2 py-1.5 text-right text-slate-700 xl:px-2.5"><DegreeValue position={position} decimal={decimal} /></td>
+                <td className="px-2 py-1.5 xl:px-2.5">
                   {nodeType === "true" && (position.name === "Rahu" || position.name === "Ketu") && position.motion === "D"
                     ? <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium ${motionStyle(position.motion)}`}><span>Direct</span><span role="img" aria-label="Rahu/Ketu is in direct motion for this specific ephemeris calculation time." title="Rahu/Ketu is in direct motion for this specific ephemeris calculation time."><Info className="size-4" /></span></span>
                     : <span className={`inline-flex whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium ${motionStyle(position.motion)}`}>{position.motion === "R" ? "Retrograde" : "Direct"}</span>}
                 </td>
-                <td className={`whitespace-nowrap px-1.5 py-1.5 text-right font-mono text-slate-700 ${Math.abs(position.declination) > 23.45 ? "font-semibold text-[hsl(var(--retrograde-crimson))]" : ""}`} title={Math.abs(position.declination) > 23.45 ? "Out of Bounds: planetary declination exceeds ±23°26'" : undefined}>
+                <td className={`whitespace-nowrap px-2 py-1.5 text-right font-mono text-slate-700 xl:px-2.5 ${Math.abs(position.declination) > 23.45 ? "font-semibold text-[hsl(var(--retrograde-crimson))]" : ""}`} title={Math.abs(position.declination) > 23.45 ? "Out of Bounds: planetary declination exceeds ±23°26'" : undefined}>
                   {declinationToDms(position.declination)}{Math.abs(position.declination) > 23.45 && <span className="ml-1 rounded bg-rose-100 px-1 py-0.5 align-middle text-[9px] font-semibold tracking-normal text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">OOB</span>}
                 </td>
-                <td className="whitespace-nowrap px-1.5 py-1.5"><span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${dignityStyle(position.dignity)}`}>{position.dignity}</span></td>
-                <td className="px-1.5 py-1.5">
+                <td className="whitespace-nowrap px-2 py-1.5 xl:px-2.5"><span className={`inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-medium ${dignityStyle(position.dignity)}`}>{position.dignity}</span></td>
+                <td className="min-w-[220px] whitespace-normal px-2 py-1.5 xl:px-2.5">
                   {detailedAvastha ? (
-                    <div className="flex min-w-36 flex-wrap gap-1 text-[10px] text-slate-600 dark:text-slate-400">
+                    <div className="flex flex-wrap gap-1 text-[10px] text-slate-600 dark:text-slate-400">
                       <AvasthaValue prefix="BAL" value={detailedAvastha.baladi.state} title="Baladi Avastha (age / maturity state of the planet)" />
                       <AvasthaValue prefix="JAG" value={detailedAvastha.jagradadi.state} title="Jagradadi Avastha (alertness state: Jagrat, Swapna, Sushupti)" />
                       {detailedAvastha.shayanadi && <AvasthaValue prefix="SHA" value={detailedAvastha.shayanadi.state} title="Shayanadi Avastha (activity / posture state)" />}
@@ -168,7 +212,7 @@ function PlanetTableComponent({
           <table className="w-full min-w-[980px] text-left text-xs">
             <thead className="sticky top-0 z-20 bg-card text-[10px] uppercase tracking-wide text-muted-foreground">
               <tr>
-                {["Graha", "Jaimini karaka", "Sign", "House", "Nakshatra · Pada", "Longitude", "Motion", "Declination", "Dignity", "States (Avasthas)"].map((heading, index) => (
+                {["Graha", "Jaimini karaka", "Sign", "Nakshatra · Pada", "Longitude", "Motion", "Declination", "Dignity", "States (Avasthas)"].map((heading, index) => (
                   <th key={heading} className={`${index === 0 ? "sticky left-0 z-30 bg-card" : ""} ${[4, 6].includes(index) ? "text-right font-mono tabular-nums" : ""} whitespace-nowrap px-3 py-2 font-semibold`}>{heading}</th>
                 ))}
               </tr>
@@ -177,9 +221,7 @@ function PlanetTableComponent({
               {rows.map((position, index) => {
                 const vargottama = position.name !== "Ascendant" && position.sign === getVargaSign(position, 9);
                 const detailedAvastha = data.avasthaReport?.planets.find((report) => report.planet === position.name);
-                const bhavaPosition = data.bhavChalitPlanets?.find((planet) => planet.name === position.name);
-                const rashiHouse = typeof position.house === "number" ? position.house : 1;
-                const bhavaHouse = bhavaPosition && typeof bhavaPosition.house === "number" ? bhavaPosition.house : rashiHouse;
+                const badges = getSignConditionBadges(position.sign, dagdhaSigns, interceptedSigns);
                 const motionLabel = nodeType === "true" && (position.name === "Rahu" || position.name === "Ketu") && position.motion === "D"
                   ? "Direct"
                   : position.motion === "R" ? "Retrograde" : "Direct";
@@ -200,14 +242,13 @@ function PlanetTableComponent({
                     <td className="whitespace-nowrap px-3 py-2 font-medium">{JAIMINI_KARAKA_NAMES[position.jaimini ?? ""] ?? position.jaimini ?? "—"}</td>
                     <td className="whitespace-nowrap px-3 py-2">
                       {preferences.useSignIcons ? <SignMark sign={position.sign} label={signName(position.signName, language)} enabled /> : signName(position.signName, language)}
-                      {(dagdhaSigns.includes(position.sign) || interceptedSigns.includes(position.sign)) && (
-                        <span className="mt-1 flex gap-1">
-                          {dagdhaSigns.includes(position.sign) && <span title="Dagdha (Burnt) Rashi for the active Tithi" className="cursor-help rounded bg-rose-100 px-1 py-0.5 text-[10px] font-semibold text-rose-800">Dagdha Rashi</span>}
-                          {interceptedSigns.includes(position.sign) && <span title={houseSystem === "equal" ? `No signs are intercepted in Equal houses. ${position.signName} is intercepted under the Placidus house system.` : `Intercepted in ${houseSystem === "carter" ? "Carter" : "Placidus"} houses.`} className="cursor-help rounded bg-white/80 px-1 py-0.5 text-[10px] font-semibold text-slate-800">{houseSystem === "equal" ? "Intercepted (Placidus)" : "Intercepted Sign"}</span>}
+                      {(badges.dagdha || badges.intercepted) && (
+                        <span className="mt-0.5 flex flex-wrap gap-1">
+                          {badges.dagdha && <span title="Dagdha (Burnt) Rashi for the active Tithi" className="cursor-help whitespace-nowrap rounded bg-rose-100 px-1 py-0.5 text-[10px] font-semibold text-rose-800">Dagdha Rashi</span>}
+                          {badges.intercepted && <span title={houseSystem === "equal" ? `No signs are intercepted in Equal houses. ${position.signName} is intercepted under the Placidus house system.` : `Intercepted in ${houseSystem === "carter" ? "Carter" : "Placidus"} houses.`} className="cursor-help whitespace-nowrap rounded bg-white/80 px-1 py-0.5 text-[10px] font-semibold text-slate-800">{houseSystem === "equal" ? "Intercepted (Placidus)" : "Intercepted Sign"}</span>}
                         </span>
                       )}
                     </td>
-                    <td title={`Rashi House H${rashiHouse} · Bhava Chalit House H${bhavaHouse}`} className="cursor-help px-3 py-2 text-right font-medium tabular-nums text-stone-700">H{rashiHouse}</td>
                     <td className="whitespace-nowrap px-3 py-2">{nakshatraName(position.nakshatraName, language)} · {position.pada}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-right font-mono"><DegreeValue position={position} decimal={decimal} /></td>
                     <td className="whitespace-nowrap px-3 py-2">
