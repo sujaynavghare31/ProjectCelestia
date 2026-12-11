@@ -487,25 +487,41 @@ function PlacidusWheel({
               fill={body.transit ? "var(--chart-transit)" : "hsl(var(--foreground))"}
               fillOpacity={1}
               fontSize={glyphSize}
-              fontWeight={body.transit ? "600" : "700"}
               textAnchor="middle"
             >
-              {body.transit ? `${body.tag ?? "T"} ` : ""}{glyph}{retrograde ? <tspan fontSize="6" dy="-6">R</tspan> : null}
+              <tspan fill={body.transit ? "var(--chart-transit)" : "hsl(var(--foreground))"} fontWeight="700">
+                {body.transit ? `${body.tag ?? "T"} ` : ""}{glyph}
+              </tspan>
+              {retrograde ? <tspan fill={body.transit ? "var(--chart-transit)" : "#1C1917"} fontSize="6" fontWeight="600" dy="-6">R</tspan> : null}
             </text>
             <text
               x={point.x}
               y={point.y + 25}
-              fill={body.transit ? "var(--chart-transit)" : "#0F172A"}
-              className={body.transit ? undefined : "dark:fill-slate-100"}
+              fill={body.transit ? "var(--chart-transit)" : "#44403C"}
               fontSize="11"
-              fontWeight={body.transit ? "600" : "800"}
+              fontWeight="400"
               textAnchor="middle"
               stroke="hsl(var(--card))"
               strokeWidth="3"
               paintOrder="stroke"
             >
-              {formatPlanetDegree(body.degree)}
-              {retrograde ? <tspan fill="#DC2626" fontSize="12" dx="3">R</tspan> : null}
+              <tspan
+                fill={body.transit ? "var(--chart-transit)" : "#44403C"}
+                fontWeight="400"
+                style={{ fontVariantNumeric: "tabular-nums" }}
+              >
+                {formatPlanetDegree(body.degree)}
+              </tspan>
+              {retrograde ? (
+                <tspan
+                  fill={body.transit ? "var(--chart-transit)" : "#1C1917"}
+                  fontSize="0.9em"
+                  fontWeight="600"
+                  dx="3"
+                >
+                  R
+                </tspan>
+              ) : null}
             </text>
           </g>
         );

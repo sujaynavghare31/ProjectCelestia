@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { memo, useEffect, useMemo, useState } from "react";
 import type { ChartStyle, CelestialLanguage, EphemerisResponse, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
 import { useKundaliStore } from "@/lib/kundali-store";
-import { formatPlanetDegree, planetChartDisplayName } from "@/lib/astrology/localization";
+import { formatPlanetDegree } from "@/lib/astrology/localization";
 import { splitHouseBodies } from "@/lib/astrology/chart-layout";
 import { cuspLabels, northCuspAnchor } from "@/lib/astrology/cusp-labels";
 import { calculateArudhaPadas, type ArudhaPada } from "@/lib/astrology/arudha-padas";
@@ -26,11 +26,9 @@ import {
   type NorthChartViewBox,
 } from "@/lib/astrology/north-chart-layout";
 import {
-  PLANET_GLYPHS,
   SIGNS,
   SIGN_GLYPHS,
   arudhaPadaLabels,
-  chartPlanetDisplay,
   chartPlanetVisible,
   chartPointVisible,
   chartSignDisplay,
@@ -40,6 +38,7 @@ import {
   getVargaSign,
   northArudhaRows,
   normalizeSign,
+  planetChartLabelParts,
   signFillClass,
   signHtmlFillClass,
   signSvgFill,
@@ -82,6 +81,74 @@ const DEFAULT_CHART_PREFERENCES: ViewPreferences = {
   cuspLabelDegreeFormat: "dms",
   cuspLabelStyle: "line",
 };
+
+function PlanetDegreeTspans({
+  code,
+  degreeText,
+  isRetrograde,
+  transit = false,
+  targetWidth,
+  labelFontSize,
+}: {
+  code: string;
+  degreeText?: string;
+  isRetrograde: boolean;
+  transit?: boolean;
+  targetWidth?: number;
+  labelFontSize?: number;
+}) {
+  const codeColor = transit ? "var(--chart-transit)" : "#1C1917";
+  const widths = degreeText === undefined || labelFontSize === undefined
+    ? null
+    : [
+      code.length * labelFontSize * 0.56,
+      (3 + degreeText.length) * labelFontSize * 0.52 * 0.95,
+      isRetrograde ? 2 * labelFontSize * 0.52 * 0.9 : 0,
+    ];
+  const scale = targetWidth !== undefined && widths
+    ? targetWidth / widths.reduce((total, width) => total + width, 0)
+    : 1;
+  return (
+    <>
+      <tspan
+        fill={codeColor}
+        fontWeight="700"
+        textLength={widths && targetWidth !== undefined ? widths[0] * scale : undefined}
+        lengthAdjust={widths && targetWidth !== undefined ? "spacingAndGlyphs" : undefined}
+      >
+        {code}
+      </tspan>
+      {degreeText !== undefined && (
+        <tspan
+          fill={transit ? "var(--chart-transit)" : "#44403C"}
+          fontWeight="400"
+          fontSize="0.95em"
+          style={{ fontVariantNumeric: "tabular-nums" }}
+          textLength={widths && targetWidth !== undefined ? widths[1] * scale : undefined}
+          lengthAdjust={widths && targetWidth !== undefined ? "spacingAndGlyphs" : undefined}
+        >{` - ${degreeText}`}</tspan>
+      )}
+      {isRetrograde && (
+        <tspan
+          fill={codeColor}
+          fontWeight="600"
+          fontSize="0.9em"
+          textLength={widths && targetWidth !== undefined ? widths[2] * scale : undefined}
+          lengthAdjust={widths && targetWidth !== undefined ? "spacingAndGlyphs" : undefined}
+        >
+          {" R"}
+        </tspan>
+      )}
+    </>
+  );
+}
+
+function estimatePlanetLabelWidth(code: string, degreeText: string, isRetrograde: boolean, fontSize: number) {
+  const regularCharacterWidth = fontSize * 0.52;
+  return code.length * fontSize * 0.56
+    + (3 + degreeText.length) * regularCharacterWidth * 0.95
+    + (isRetrograde ? 2 * regularCharacterWidth * 0.9 : 0);
+}
 
 function SvgChartComponent({
   style,
@@ -308,7 +375,15 @@ function SvgChartComponent({
                 </text>
               ))}
               {contents.map((body, bodyIndex) => {
-                const name = chartPlanetDisplay(body, language, preferences.usePlanetIcons);
+                const parts = planetChartLabelParts(
+                  body,
+                  language,
+                  preferences.usePlanetIcons,
+                  getVargaDegree(body, varga),
+                  body.isTransit ? `${(body as { tag?: string }).tag ?? "T"} ` : "",
+                );
+                const { code, degreeText, isRetrograde } = parts;
+                const fullLabel = `${code} - ${degreeText}${isRetrograde ? " R" : ""}`;
                 const crowded = contents.length >= 5;
                 const row = crowded ? Math.floor(bodyIndex / 2) : bodyIndex;
                 const column = crowded ? bodyIndex % 2 : 0;
@@ -317,15 +392,19 @@ function SvgChartComponent({
                 const maxLabelWidth = narrowHouse ? 24 : 46;
                 const bodyX = x + (crowded ? column === 0 ? -columnOffset : columnOffset : 0);
                 const bodyBaseline = y + row * (crowded ? 7 : 11) + 4;
-                const estimatedLabelWidth = name.length * (crowded ? 3 : 4.2) + (body.isTransit ? 8 : 0) + (body.motion === "R" ? 5 : 0) + 4;
+                const fontSize = crowded ? "5.5" : bhavaPlacement ? (houseNumber >= 9 && houseNumber <= 12 ? "6" : "7") : houseNumber >= 9 && houseNumber <= 12 ? "7" : "8";
+                const estimatedLabelWidth = estimatePlanetLabelWidth(code, degreeText, isRetrograde, Number(fontSize)) + 4;
+                const targetWidth = estimatedLabelWidth > maxLabelWidth && crowded
+                  ? maxLabelWidth
+                  : fullLabel.length > 10 ? 48 : undefined;
                 const labelWidth = Math.min(estimatedLabelWidth, crowded ? maxLabelWidth : estimatedLabelWidth);
                 const vargottama = isVargottama(body);
                 return (
                   <g key={body.id} opacity={isHighlighted(body, vargottama) ? 1 : 0.4} filter={isHighlighted(body, vargottama) && hoveredPlanet !== null ? "drop-shadow(0 0 6px hsl(var(--foreground)))" : undefined} onMouseEnter={() => onBodyEnter(body)} onMouseLeave={() => setHoveredPlanet(null)}>
                     <title>{`${body.name} · ${formatPlanetDegree(getVargaDegree(body, varga))}${body.motion === "R" ? " · Retrograde" : ""}`}</title>
                     {vargottama && <rect x={bodyX - labelWidth / 2} y={bodyBaseline - 9} width={labelWidth} height="11" rx="4" fill="none" stroke="#C05A3A" strokeWidth="1" />}
-                    <text x={bodyX} y={bodyBaseline} fill={body.isTransit ? "var(--chart-transit)" : "hsl(var(--foreground))"} fontSize={crowded ? "5.5" : bhavaPlacement ? (houseNumber >= 9 && houseNumber <= 12 ? "6" : "7") : houseNumber >= 9 && houseNumber <= 12 ? "7" : "8"} fontWeight="600" textAnchor="middle" textLength={estimatedLabelWidth > maxLabelWidth && crowded ? maxLabelWidth : name.length > 10 ? "48" : undefined} lengthAdjust={estimatedLabelWidth > maxLabelWidth && crowded || name.length > 10 ? "spacingAndGlyphs" : undefined}>
-                      {body.isTransit ? `${(body as { tag?: string }).tag ?? "T"} ` : ""}{name}{body.motion === "R" && <tspan fill="hsl(var(--foreground))" fontSize="8" fontWeight="800" dy="-3">ᴿ</tspan>}
+                    <text x={bodyX} y={bodyBaseline} fontSize={fontSize} fontWeight="400" textAnchor="middle">
+                      <PlanetDegreeTspans code={code} degreeText={degreeText} isRetrograde={isRetrograde} transit={body.isTransit} targetWidth={targetWidth} labelFontSize={Number(fontSize)} />
                     </text>
                   </g>
                 );
@@ -371,13 +450,21 @@ function SvgChartComponent({
               )}
               <span className={`${bodies.length >= 5 ? "grid w-full grid-cols-2 justify-items-center gap-x-0.5 gap-y-0 text-[7px] leading-[9px]" : `flex flex-wrap justify-center gap-1 ${bhavaPlacement ? "text-[9.5px] leading-3" : "text-[11px] leading-4"}`}`}>
                 {bodies.map((body) => {
-                  const name = chartPlanetDisplay(body, language, preferences.usePlanetIcons);
+                  const parts = planetChartLabelParts(
+                    body,
+                    language,
+                    preferences.usePlanetIcons,
+                    getVargaDegree(body, varga),
+                    body.isTransit ? `${(body as { tag?: string }).tag ?? "T"} ` : "",
+                  );
                   const vargottama = isVargottama(body);
                   const superscript = ["", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹", "¹⁰", "¹¹", "¹²"][body.chartHouse] ?? "";
-                  const bodyLabel = `${name}${bhavaPlacement ? superscript : ""}`;
+                  const bodyLabel = `${parts.code}${bhavaPlacement ? superscript : ""}`;
                   return (
-                    <span key={body.id} title={`${body.name} · ${formatPlanetDegree(getVargaDegree(body, varga))}${body.name === "Ascendant" && bhavaPlacement && body.chartHouse !== 1 ? " · Ascendant falls before cusp 1 in this house system" : ""}`} style={{ color: body.isTransit ? "var(--chart-transit)" : undefined }} className={`inline-flex items-center gap-0.5 whitespace-nowrap font-semibold ${vargottama ? "rounded-full border border-[#C05A3A] px-1" : ""}`}>
-                      {body.isTransit ? `${(body as { tag?: string }).tag ?? "T"} ` : ""}{bodyLabel}{body.motion === "R" && <span className="font-bold text-foreground">R</span>}
+                    <span key={body.id} title={`${body.name} · ${parts.degreeText}${body.name === "Ascendant" && bhavaPlacement && body.chartHouse !== 1 ? " · Ascendant falls before cusp 1 in this house system" : ""}`} className={`inline-flex items-center gap-0.5 whitespace-nowrap ${vargottama ? "rounded-full border border-[#C05A3A] px-1" : ""}`}>
+                      <span style={{ color: body.isTransit ? "var(--chart-transit)" : "#1C1917", fontWeight: 700 }}>{bodyLabel}</span>
+                      <span style={{ color: body.isTransit ? "var(--chart-transit)" : "#44403C", fontWeight: 400, fontSize: "0.95em", fontVariantNumeric: "tabular-nums" }}>{` - ${parts.degreeText}`}</span>
+                      {parts.isRetrograde && <span style={{ color: body.isTransit ? "var(--chart-transit)" : "#1C1917", fontWeight: 600, fontSize: "0.9em" }}> R</span>}
                     </span>
                   );
                 })}
@@ -401,15 +488,16 @@ function SvgChartComponent({
     const bodies = [...house.bodies]
       .sort((a, b) => getVargaDegree(a, varga) - getVargaDegree(b, varga))
       .map((body) => {
-        const name = `${chartPlanetDisplay(body, language, preferences.usePlanetIcons)}${bhavaPlacement && body.name !== "Ascendant" && body.sign !== house.sign ? ` ${SIGNS[body.sign].slice(0, 2)}` : ""}`;
-        const label = `${name}${body.motion === "R" ? " R" : ""}`;
-        return { body, label, vargottama: isVargottama(body) };
+        const parts = planetChartLabelParts(body, language, preferences.usePlanetIcons, getVargaDegree(body, varga));
+        const code = `${parts.code}${bhavaPlacement && body.name !== "Ascendant" && body.sign !== house.sign ? ` ${SIGNS[body.sign].slice(0, 2)}` : ""}`;
+        return { body, ...parts, code, vargottama: isVargottama(body) };
       });
     const fontSize = northPlanetFontSize(house.house, bodies.length);
     const positions = northPlanetPositions(house.house, bodies.length);
-    const bodyWidths = bodies.map(({ label, vargottama }) =>
-      Math.max(fontSize * 2, label.length * fontSize * 0.52 + 6 + (vargottama ? 6 : 0)),
-    );
+    const bodyWidths = bodies.map(({ code, degreeText, isRetrograde, vargottama }) => {
+      const textWidth = estimatePlanetLabelWidth(code, degreeText, isRetrograde, fontSize);
+      return Math.max(fontSize * 2, textWidth + 6 + (vargottama ? 6 : 0));
+    });
     const arudhaRows = northArudhaRows(house.house, arudhaPadaLabels(arudhaPadas, house.sign));
     return { house, bodies, positions, bodyWidths, fontSize, arudhaRows };
   });
@@ -419,15 +507,15 @@ function SvgChartComponent({
         .filter((body) => body.chartHouse === house.house)
         .sort((a, b) => getVargaDegree(a, varga) - getVargaDegree(b, varga))
         .map((body) => {
-          const name = planetChartDisplayName(
-            body.name,
+          const parts = planetChartLabelParts(
+            body,
             language,
             preferences.usePlanetIcons,
-            PLANET_GLYPHS[body.name] ?? body.symbol,
-            body.name,
+            getVargaDegree(body, varga),
+            "",
           );
-          const label = `${name} ${formatPlanetDegree(getVargaDegree(body, varga))}${body.motion === "R" ? " R" : ""}`;
-          return { body, label };
+          const label = `${parts.code} - ${parts.degreeText}${parts.isRetrograde ? " R" : ""}`;
+          return { body, ...parts, label };
         });
       return { house: house.house, bodies };
     })
@@ -468,22 +556,24 @@ function SvgChartComponent({
                 {cusp.label}
               </text>
             ))}
-            {bodies.map(({ body, label, vargottama }, index) => {
+            {bodies.map(({ body, code, degreeText, isRetrograde, vargottama }, index) => {
               const position = positions[index] ?? [NORTH_CHART_SIZE / 2, NORTH_CHART_SIZE / 2];
               const [x, y] = position;
               const padX = 2.75;
               const padY = house.house >= 2 && [2,6,8,12].includes(house.house) ? 2.5 : 1.5;
               const maxWidth = northMaxLabelWidth(house.house, position, fontSize + 2, 3);
-              const estimatedWidth = bodyWidths[index] ?? label.length * fontSize * 0.52 + 6;
-              const textWidth = Math.max(0, Math.min(label.length * fontSize * 0.52, maxWidth - (vargottama ? 12 : 8)));
-              const pillWidth = Math.min(estimatedWidth, maxWidth);
-              const compressed = textWidth < label.length * fontSize * 0.52;
-              const bodyColor = body.isTransit ? "var(--chart-transit)" : "hsl(var(--foreground))";
+              const labelTextWidth = estimatePlanetLabelWidth(code, degreeText, isRetrograde, fontSize);
+              const estimatedWidth = bodyWidths[index] ?? labelTextWidth + 6 + (vargottama ? 6 : 0);
+              const textWidth = Math.max(0, Math.min(labelTextWidth, maxWidth - (vargottama ? 12 : 8)));
+              const pillWidth = Math.min(estimatedWidth, maxWidth - padX * 2);
+              const compressed = textWidth < labelTextWidth;
               return (
                 <g key={body.id} opacity={isHighlighted(body, vargottama) ? 1 : 0.4} filter={isHighlighted(body, vargottama) && hoveredPlanet !== null ? "drop-shadow(0 0 6px hsl(var(--foreground)))" : undefined} onMouseEnter={() => onBodyEnter(body)} onMouseLeave={() => setHoveredPlanet(null)}>
                   <title>{`${body.name} · ${formatPlanetDegree(getVargaDegree(body, varga))}${body.motion === "R" ? " · Retrograde" : ""}${vargottama ? " · Vargottama" : ""}${body.name === "Ascendant" && bhavaPlacement && body.chartHouse !== 1 ? " · Ascendant falls before cusp 1 in this house system" : ""}`}</title>
                   {vargottama && <rect x={x - pillWidth / 2 - padX} y={y - 10 - padY} width={pillWidth + padX * 2} height={13 + padY * 2} rx="7" fill="none" stroke="#C05A3A" strokeWidth="1" />}
-                  <text x={x} y={y} fill={bodyColor} fontSize={fontSize} fontWeight={body.name === "Ascendant" ? "700" : "600"} textAnchor="middle" textLength={compressed ? textWidth : undefined} lengthAdjust={compressed ? "spacingAndGlyphs" : undefined}>{label}</text>
+                  <text x={x} y={y} fontSize={fontSize} fontWeight="400" textAnchor="middle">
+                    <PlanetDegreeTspans code={code} degreeText={degreeText} isRetrograde={isRetrograde} transit={body.isTransit} targetWidth={compressed ? textWidth : undefined} labelFontSize={fontSize} />
+                  </text>
                   {body.name === "Ascendant" && bhavaPlacement && body.chartHouse !== 1 && (
                     <g transform={`translate(${x + 14} ${y - 7})`}>
                       <title>Ascendant falls before cusp 1 in this house system</title>
@@ -588,7 +678,7 @@ function SvgChartComponent({
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            {bodies.map(({ body, label }, index) => {
+            {bodies.map(({ body, code, degreeText, isRetrograde }, index) => {
               const position = layout.positions[index];
               if (!position) return null;
               return (
@@ -603,12 +693,16 @@ function SvgChartComponent({
                   <text
                     x={position.x}
                     y={position.y}
-                    fill="var(--chart-transit)"
                     fontSize="12"
-                    fontWeight="600"
+                    fontWeight="400"
                     textAnchor={position.textAnchor}
                   >
-                    {label}
+                    <PlanetDegreeTspans
+                      code={code}
+                      degreeText={degreeText}
+                      isRetrograde={isRetrograde}
+                      transit
+                    />
                   </text>
                 </g>
               );

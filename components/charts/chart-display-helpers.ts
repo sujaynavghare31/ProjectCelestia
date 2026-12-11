@@ -46,9 +46,19 @@ export const PLANET_GLYPHS: Record<string, string> = {
 };
 export const SIGN_GLYPHS = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"];
 
-export function chartPlanetDisplay(planet: PlanetPosition, language: CelestialLanguage, useIcons: boolean) {
+export function planetChartLabelParts(
+  planet: PlanetPosition,
+  language: CelestialLanguage,
+  useIcons: boolean,
+  degree = planet.degree,
+  prefix = "",
+) {
   const name = planetChartDisplayName(planet.name, language, useIcons, PLANET_GLYPHS[planet.name] ?? planet.symbol, planet.name);
-  return `${name} - ${formatPlanetDegree(planet.degree)}`;
+  return {
+    code: `${prefix}${name}`,
+    degreeText: formatPlanetDegree(degree),
+    isRetrograde: planet.motion === "R",
+  };
 }
 
 function signDisplay(sign: number, language: CelestialLanguage, useIcons: boolean) {
