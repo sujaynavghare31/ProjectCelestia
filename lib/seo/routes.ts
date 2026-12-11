@@ -306,11 +306,11 @@ export const SEO_PAGES: SeoPage[] = [
   },
   {
     path: "/about",
-    title: "About Project Celestia — Methodology, Accuracy and Authors",
-    description: "How Project Celestia calculates: Swiss Ephemeris positions, ayanamsa options, Hindu sunrise, and validation against Jagannatha Hora and published worksheets. Built by Sujay Navghare and Ashutosh Vashishth.",
+    title: "About Project Celestia — Methodology and Accuracy",
+    description: "How Project Celestia calculates: Swiss Ephemeris positions, ayanamsa options, Hindu sunrise, house systems, and automated validation.",
     h1: "About Project Celestia",
     intro: [
-      "Project Celestia is built by Sujay Navghare and Ashutosh Vashishth to make serious Vedic and modern astrology tools free and easy to use.",
+      "Project Celestia is an independent, non-commercial educational initiative that makes serious Vedic and modern astronomy tools free and easy to use.",
       "Methodology: planetary positions use the Swiss Ephemeris; you can choose Lahiri, True Citra, KP, Raman and many other ayanamsas, or the tropical zodiac. Sunrise-based techniques use the Hindu sunrise (centre of the Sun's disc, without refraction) as Jagannatha Hora does. Special lagnas, Jaimini dashas, Tajik strengths and the Excel-based prediction rules are verified against their reference sources with automated tests.",
     ],
     faqs: COMMON_FAQ,

@@ -47,7 +47,6 @@ export const metadata: Metadata = {
   title: { default: "Project Celestia — Free Vedic Astrology: Kundli, Panchang, KP, Jaimini & Jamakkol", template: "%s | Project Celestia" },
   description: "Free Vedic astrology portal: kundli with all vargas, dashas, KP astrology and horary, Jaimini, Jamakkol prasannam, Nadi birth-time rectification, panchang, muhurat, numerology and kundli milan.",
   applicationName: "Project Celestia",
-  authors: [{ name: "Sujay Navghare" }, { name: "Ashutosh Vashishth" }],
   creator: "Project Celestia",
   openGraph: { type: "website", siteName: "Project Celestia", locale: "en_IN", url: "/" },
   twitter: { card: "summary_large_image" },

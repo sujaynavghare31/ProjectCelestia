@@ -1,68 +1,142 @@
-# Jyotishi — Project Celestia (jyotishi.tech)
+# Project Celestia (jyotishi.tech)
 
-An interactive Vedic + modern astrology portal: Kundali, KP, Jaimini, dashas, Tajik returns, Panchang & Muhurat, numerology, match making and plain-language predictions.
+An open-source, high-precision astronomical calculation and classical chart-analysis platform built with Next.js 16, React 19, TypeScript, and the native C Swiss Ephemeris engine.
+
+> **Independent & non-commercial:** Project Celestia is a free educational and research initiative. It has no paywalls or ads, and chart calculation and analysis do not require a login.
+
+**Live portal:** [https://jyotishi.tech](https://jyotishi.tech)
+
+## Engineering highlights
+
+- **Native ephemeris computation:** Swiss Ephemeris calculations run through Next.js server routes and the `swisseph` native module.
+- **Guest-first access:** Anonymous chart calculations are available without authentication or database access. Clerk and PostgreSQL are used only for optional saved profiles.
+- **Local development mode:** Set `NEXT_PUBLIC_LOCAL_MODE=true` to run the full calculation engine without Clerk or PostgreSQL.
+- **Compact share links:** Chart parameters can be stored in a stateless binary v2 URL token and shared through an immutable OpenGraph chart card.
+- **Deferred computation:** Divisional charts, detailed tables, exports, and heavier analytical views compute or load only when requested.
+- **Dynamic exports:** PNG and PDF export dependencies are loaded only when an export is requested.
+- **Automated verification:** Vitest covers coordinate calculations, chart geometry, Dasha timelines, Varga divisions, URL codecs, store state, and API routes.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser["Browser · Next.js + React"]
+        UI["Interactive charts and tables"]
+        Store["Zustand state"]
+        Export["Lazy PNG and PDF exports"]
+        Codec["Binary v2 share-link codec"]
+    end
+
+    subgraph Edge["Vercel"]
+        Shell["Static app shell"]
+        Share["Share links and chart previews"]
+    end
+
+    subgraph Compute["Serverless calculation"]
+        API["Astrology API routes"]
+        Swe["Native Swiss Ephemeris"]
+    end
+
+    subgraph Optional["Optional persistence"]
+        Clerk["Clerk authentication"]
+        DB["PostgreSQL via Prisma"]
+    end
+
+    Shell --> UI
+    UI --> Store
+    UI --> Export
+    Codec --> Share
+    UI --> API
+    API --> Swe
+    UI -. optional .-> Clerk
+    Clerk -. saved profiles .-> DB
+```
 
 ## Tech stack
 
-- Next.js 16 (App Router), React 19, TypeScript
-- Tailwind CSS v4, Zustand
-- Swiss Ephemeris (`swisseph`, Moshier) for all planetary maths
-- Prisma + PostgreSQL (Supabase) and Clerk sign-in for the online site; a **local mode** needs neither
-- Vitest (unit / golden tests) and Playwright (browser checks)
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 16 App Router, React 19, TypeScript |
+| Styling | Tailwind CSS 4, custom responsive SVG charts |
+| State | Zustand 5 |
+| Astronomy | Native Swiss Ephemeris (`swisseph`) |
+| Database | PostgreSQL, Prisma 7 |
+| Authentication | Clerk with a zero-auth local mode |
+| Exports | Canvas/SVG serialization and lazy-loaded jsPDF |
+| Validation | Zod |
+| Testing | Vitest |
+| Deployment | Vercel |
 
-## Features
+## Calculation modules
 
-- **Kundali**
-  - Core Dashboard (North / South / East / Placidus / Bhava-cusp charts, D1 + any varga, transit overlay, BTR).
-  - My Dashboard (optional, customisable).
-  - Graha Yuddha, Sphutas & Sahams, Sarvatobhadra chakra.
-  - Vargas & Nadi, KP (natal + horary with 174 questions), Jaimini (JHora-matched dashas and special lagnas), dasha systems.
-  - Drishti & aspects, midpoints, Ashtakavarga & strength, Prediction, transit calendar.
-- **Prediction**
-  - Plain-language summary, past / current / upcoming periods and suggestions (including a Fixed stars sub-tab).
-  - Sayana (tropical) charts show essential dignities, decans, the nearest fixed star and the Arabic lunar mansion for every planet and asteroid, instead of Vedic columns.
-  - Topics are read over age windows: marriage and children 21–60, education 5–80, profession 21–65 (with a job vs business balance and labelled career events).
-  - **Nadi** sub-tab: Chandra Kala Nadi nadiamsa of the Lagna and planets for the chosen counting sequence, with rectification candidates and disclaimer.
-  - Covers profession, education, health, marriage, children and longevity (classical category only); the Medical sub-tab keeps the Ayurvedic anatomy view.
-  - Built from four Excel workbooks (vocation calculator, medical rule set, midpoint timing, Mrityu Bhaga), ported into `lib/astrology/prediction`. Each is checked against the workbook's own sample in `lib/astrology/prediction/__tests__`.
-- **Returns:** solar return, Tajik (Varshaphal) with balas, sahams and annual dashas, Tithi Pravesh.
-- **Panchang & Muhurat:** daily panchang plus a muhurat finder (26 activities, Indian rules or electional rules).
-- **Jamakkol:** degrees in every box, MC, all six upagrahas, its own Mean/True node switch and an optional D9 chart (South and/or North Indian style), Vedic exaltation marks.
-- **Vedic Horary (Prashna)** (Kundali tab after Vargas, `/vedic-horary`): Lagna from a number 1–108 or rising Lagna, prashna factors and verdict, Vimshottari from the question Moon over 1–3 years, bhava cusps chart.
-- **Prediction → Longevity:** Jaimini category plus a Hyleg check (Dirgha ayu when Sun/Moon is hyleg with supports). **Prediction → Nadi:** C.S. Patel navamsa eventful-years timeline (on demand).
-- **Progression (Solar Arc)** (Kundali tab): 1° per year directions for D1 and selected vargas (D30 normal and cyclic), with directed-to-natal contacts. **Drishti & Aspects** starts with a triplicity / quadruplicity grid. **Prediction → Quadrant–Hemisphere** gives a hemisphere and quadrant judgement.
-- **More:** Numerology (with asset alignment), Match making.
-- **Help & FAQ** (`/help`): step-by-step tutorials for every module and common questions.
+- Sidereal and tropical positions, configurable ayanamsas, lunar nodes, fixed stars, dignities, avasthas, retrograde status, declination, and combustion.
+- Whole-sign, equal, Placidus, Carter, and other supported house/lagna systems.
+- North, South, East Indian, Placidus, Bhava Chalit, and divisional chart layouts.
+- Vimshottari, Yogini, Chara, Ashtottari, Kalachakra, and annual Dasha systems.
+- Sarvashtakavarga, aspects/drishti, Jaimini karakas and Argala, KP cusps and sub-lords, Nadi, and birth-time rectification.
+- Panchang, Muhurat, Jamakkol, numerology, matchmaking, transits, returns, and secondary progressions.
 
-All pages work on phones: the Kundali tabs become a drop-down, and tables scroll inside their cards.
+## Local development
 
-## Pages, search and help
+### Prerequisites
 
-- Every tool has its own address. The text, titles, FAQs and structured data for search engines are in `lib/seo/routes.ts`, and the Help tutorials are in `lib/seo/help.ts`.
-- `app/sitemap.ts`, `app/robots.ts`, `public/llms.txt` and `app/opengraph-image.tsx` are generated with the site.
-- After deploying:
-  1. Add the site in **Google Search Console** and **Bing Webmaster Tools**.
-  2. Put the verification codes in `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` and `NEXT_PUBLIC_BING_SITE_VERIFICATION` (Vercel → Settings → Environment Variables) and redeploy.
-  3. Submit `https://jyotishi.tech/sitemap.xml`.
-- Set `NEXT_PUBLIC_SITE_URL` if the domain changes.
+- Node.js 26.x
+- npm
+- C/C++ build tools for the native `swisseph` module
 
-## Development
-
-Requires Node.js 26.x and a C/C++ compiler for the Swiss Ephemeris native module.
+### Quick start
 
 ```bash
+git clone https://github.com/sujaynavghare31/ProjectCelestia.git
+cd ProjectCelestia
 npm install
-npm run dev               # http://localhost:3000
-npm test                  # vitest – all unit and golden tests
-npx tsc --noEmit          # type check
-npm run build             # production build
 ```
 
-For local mode without sign-in or a database, set `NEXT_PUBLIC_LOCAL_MODE=true` in `.env.local`. Downloading asteroid ephemeris files is optional: `npm run fetch-ephe`.
+Create `.env.local` for guest-only local mode:
 
-The online site (Vercel) uses Clerk and Supabase keys from its environment settings; never commit `.env*` files.
+```dotenv
+NEXT_PUBLIC_LOCAL_MODE=true
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+```
 
-## Designers
+Start the development server:
 
-- [Sujay](https://www.linkedin.com/in/sujaynavghare/)
-- [Ashutosh Vashishth](https://www.linkedin.com/in/aashutosh-v-09781452/)
+```bash
+npm run dev
+```
+
+### Environment variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_LOCAL_MODE` | Optional | Set to `true` to bypass Clerk and use local profile storage |
+| `NEXT_PUBLIC_SITE_URL` | Optional | Canonical site URL; defaults to `https://jyotishi.tech` |
+| `DATABASE_URL` | Production | Pooled PostgreSQL connection string |
+| `DIRECT_URL` | Migrations | Direct PostgreSQL connection string |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Production | Clerk publishable key |
+| `CLERK_SECRET_KEY` | Production | Clerk secret key |
+| `LOCAL_DATA_DIR` | Optional | Directory for local profile and reading data |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Optional | Google Search Console verification code |
+| `NEXT_PUBLIC_BING_SITE_VERIFICATION` | Optional | Bing Webmaster Tools verification code |
+
+Copy `.env.example` for the database and authentication variables. Never commit real credentials or `.env.local`.
+
+## Commands
+
+```bash
+npm run dev          # Start Next.js development server
+npm test             # Run the Vitest suite
+npx tsc --noEmit     # Strict TypeScript check
+npm run build        # Production build
+npm run fetch-ephe   # Download optional asteroid ephemeris data
+npm run db:generate  # Generate the Prisma client
+npm run db:push      # Push the Prisma schema to PostgreSQL
+```
+
+## Community and disclaimer
+
+Project Celestia is maintained as a free, non-commercial educational and research initiative supported by open-source engineering contributions.
+
+Charts and analytical outputs are provided for astronomical study, learning, and personal reflection. They are not a substitute for professional advice.
+
+For feedback or bug reports, open a GitHub issue or email [celestia.helpdesk@gmail.com](mailto:celestia.helpdesk@gmail.com).

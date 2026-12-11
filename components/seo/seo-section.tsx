@@ -28,7 +28,7 @@ export function structuredData(page: SeoPage, faqs = page.faqs) {
   ];
   if (faqs.length) graph.push({ "@type": "FAQPage", mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) });
   if (page.path === "/") {
-    graph.push({ "@type": "Organization", "@id": `${SITE_URL}#org`, name: SITE_NAME, alternateName: "Project Celestia", url: SITE_URL, founder: [{ "@type": "Person", name: "Sujay Navghare" }, { "@type": "Person", name: "Ashutosh Vashishth" }] });
+    graph.push({ "@type": "Organization", "@id": `${SITE_URL}#org`, name: SITE_NAME, alternateName: "Project Celestia", url: SITE_URL, nonprofitStatus: "NonProfit" });
     graph.push({ "@type": "WebSite", "@id": `${SITE_URL}#website`, name: SITE_NAME, alternateName: "Project Celestia", url: SITE_URL, inLanguage: "en" });
   }
   return { "@context": "https://schema.org", "@graph": graph };

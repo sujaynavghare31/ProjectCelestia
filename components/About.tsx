@@ -3,76 +3,68 @@ export default function About() {
     <article className="mx-auto max-w-4xl py-8 prose dark:prose-invert">
       <h1>Project Celestia</h1>
       <p className="text-xl font-medium leading-relaxed text-slate-700 dark:text-slate-200">
-        Where Technology Meets the Wisdom of Astrology
+        Where Astronomical Precision Meets Classical Study
       </p>
       <p className="text-base italic text-slate-600 dark:text-slate-300">
-        Built with Technology. Inspired by Astrology. Designed for Every Astrologer.
+        Built with Modern Engineering. Grounded in Ephemeris Accuracy. Free for Every Learner.
       </p>
 
-      <h2>Our Story</h2>
+      <h2>About the Initiative</h2>
       <p>
-        Project Celestia is the vision of Sujay Sukumar Navghare and Ashutosh Vashishth, two professionals from the Information Technology (IT) field who share a deep passion for astrology, astronomical calculations, and the exploration of astrological knowledge.
+        Project Celestia is an independent, free, non-commercial educational platform created to bring high-precision astronomical calculations and classical analytical systems together in one unified workspace.
       </p>
       <p>
-        Coming from the world of technology, we understand the value of accuracy, structured information, efficient tools, and an integrated approach to solving complex problems. Our interest in astrology inspired us to bring these principles into a platform that makes astrological exploration more organised, accessible, and meaningful.
-      </p>
-      <p>
-        Astrology is a vast subject. An astrologer may need to refer to different tools, calculation methods, and resources to study a horoscope from multiple perspectives. Vedic astrology, Dasha systems, Horary, Panchang, Numerology, planetary midpoints, divisional charts, and other analytical techniques each contribute a different lens.
+        Studying celestial positions and traditional chart systems often requires moving across disconnected calculators, desktop utilities, and separate reference tables. Vedic divisions, Dasha timelines, Panchang elements, KP cusps, Jaimini frameworks, Horary methods, and planetary midpoints offer distinct mathematical and analytical perspectives that are rarely integrated in a fast, modern web interface.
       </p>
 
-      <h2>Why We Created Project Celestia</h2>
+      <h2>Why Project Celestia Exists</h2>
       <p>
-        We asked a simple question: why should an astrologer have to move between multiple platforms when useful tools and disciplines can be brought together in one place?
+        The goal began with a straightforward question: why should students and researchers switch between several disconnected tools when accurate ephemeris calculations and multiple analytical traditions can live in one place?
       </p>
       <p>
-        That question became the foundation of Project Celestia. Our goal is not simply to generate a horoscope, but to build an integrated astrology workspace where users can explore chart information, calculations, and different techniques in a more connected way.
+        Project Celestia is designed as a connected study workspace where learners and researchers can adjust parameters in real time, compare coordinate systems, and inspect underlying planetary data without clutter or paywalls.
       </p>
 
-      <h2>What Makes Project Celestia Different?</h2>
+      <h2>What Makes Project Celestia Different</h2>
       <p>
-        Rather than focusing on only one type of chart or one branch of astrology, Project Celestia aims to bring multiple areas of astrological study together under one umbrella. The intention is to reduce the need to switch between separate tools and help users spend more time learning, analysing, and researching.
+        Project Celestia unifies multiple classical and astronomical frameworks under a single consistent calculation engine:
       </p>
       <ul>
-        <li><strong>Kundali and Chart Analysis:</strong> Explore birth-chart information, planetary positions, ascendants, divisional charts, and chart settings.</li>
-        <li><strong>Dasha Systems:</strong> Study planetary periods and their role in traditional predictive analysis.</li>
-        <li><strong>Panchang:</strong> Access important traditional Panchang elements and explore the astrological context of time.</li>
-        <li><strong>Numerology:</strong> Explore the numerical dimensions traditionally associated with names and dates.</li>
-        <li><strong>Horary Astrology:</strong> Study question-based astrology and the principles used to examine a horary chart.</li>
-        <li><strong>Planetary Midpoints:</strong> Explore midpoint structures and their place in advanced astrological analysis.</li>
-        <li><strong>Aspects, Drishti and Planetary Strength:</strong> Examine planetary relationships and supporting analytical concepts, including strength-based approaches.</li>
-        <li><strong>Multiple Astrological Perspectives:</strong> Encourage the study and comparison of different schools, methods, and interpretative frameworks.</li>
+        <li><strong>Kundali and Dual Chart Analysis:</strong> Interactive D1 and divisional charts across North, South, East Indian, Placidus, and Bhava Chalit layouts with live transit overlays and birth-time rectification controls.</li>
+        <li><strong>Planetary and House-Wise Tables:</strong> Inspect sidereal or tropical longitudes, Nakshatras, dignities, Avasthas, Jaimini Karakas, Ashtakavarga, Drishti, intercepted signs, and KP cusp sub-lords.</li>
+        <li><strong>Dasha and Timing Systems:</strong> Explore Vimshottari, Yogini, Chara, Ashtottari, Kalachakra, Varshaphal, transits, and secondary progressions.</li>
+        <li><strong>Panchang and Muhurat:</strong> Access sunrise-based Panchang elements and multi-day electional scanning.</li>
+        <li><strong>Horary, Jamakkol, and Matching:</strong> Study Vedic and KP Horary, Jamakkol Prasannam, Kundli Milan, and numerology from the same workspace.</li>
+        <li><strong>Multi-System Comparison:</strong> Compare sidereal and tropical positions, True and Mean lunar nodes, and Whole-Sign, Equal, Placidus, or Carter house cusps.</li>
       </ul>
 
-      <h2>A Platform for Beginners and Experts</h2>
+      <h2>Designed for Learners and Researchers</h2>
 
       <h3>For Beginners</h3>
       <p>
-        Astrology can feel complex at first because it includes many concepts, symbols, calculations, and techniques. Project Celestia aims to provide an organised starting point where beginners can explore chart components and essential tools step by step. Having several resources together can make the learning process easier to navigate.
+        Classical astronomy and astrology include dense terminology, coordinate rules, and layered charts. Project Celestia provides a structured, distraction-free starting point with clear labeling and contextual guides.
       </p>
 
       <h3>For Experienced Astrologers and Researchers</h3>
       <p>
-        For experienced practitioners, astrology involves more than reading planetary positions. It can include comparing techniques, examining planetary relationships, studying different chart systems, and exploring multiple layers of interpretation. Project Celestia aims to support this deeper work by bringing together tools and concepts that are often studied separately.
+        Deep research requires fast time-stepping, comparison between divisional charts and house cusps, and the ability to share study charts. Project Celestia supports these workflows with live controls, compressed share links, and clean exports.
       </p>
 
-      <h2>Our Technology Approach</h2>
+      <h2>Engineering and Astronomical Foundation</h2>
       <p>
-        Technology is an important part of the platform&apos;s foundation. The current portal presents sidereal planetary calculations using Swiss Ephemeris, Jaimini karaka information, chart views, and configurable chart and house-system options. Our broader aim is to keep improving the platform&apos;s usability, calculation tools, and research capabilities as it evolves.
+        Precision and transparency sit at the core of the platform. Calculations use the Swiss Ephemeris library and are delivered through a modern, open-source web architecture for desktop and mobile browsers. No account or login is required to calculate, analyze, share, or export charts.
       </p>
 
-      <h2>Our Philosophy</h2>
+      <h2>Guiding Principles</h2>
       <ul>
-        <li><strong>Integration:</strong> Bring multiple astrological disciplines and techniques together in one workspace.</li>
-        <li><strong>Accessibility:</strong> Make useful astrological resources approachable for beginners and practical for experienced users.</li>
-        <li><strong>Exploration:</strong> Encourage learning, research, comparison, and a deeper understanding of astrology.</li>
+        <li><strong>Accuracy First:</strong> Ground calculations and timelines in reliable astronomical ephemeris math and clear settings.</li>
+        <li><strong>Unified Research:</strong> Bring coordinate frames, schools, and analytical tables together in one workspace.</li>
+        <li><strong>Open and Non-Commercial:</strong> Keep the platform free and accessible with no paywalls or ads.</li>
       </ul>
 
-      <h2>Our Vision for the Future</h2>
+      <h2>Looking Ahead</h2>
       <p>
-        Project Celestia is an evolving initiative. There is always more to learn, calculate, compare, and understand in astrology. Our vision is to expand the platform with additional techniques, research-oriented tools, improved calculations, and meaningful features that support the wider astrological community.
-      </p>
-      <p>
-        We believe astrology is a vast field of knowledge, and technology can help us explore it in a more organised, accessible, and connected way.
+        Project Celestia is an evolving, community-minded educational initiative supported by volunteer open-source engineering contributions. The focus remains on calculation precision, clear documentation, responsive usability, and thoughtful tools for astronomical and classical study.
       </p>
 
       <h2>Contact & Feedback</h2>
@@ -85,23 +77,11 @@ export default function About() {
       </p>
 
       <p className="text-center text-lg font-semibold uppercase tracking-[0.2em] text-cyan-700 dark:text-cyan-300">
-        ONE PLATFORM. MULTIPLE SYSTEMS. ENDLESS POSSIBILITIES.
+        ONE WORKSPACE. MULTIPLE SYSTEMS. OPEN LEARNING.
       </p>
 
       <p className="mt-6 text-sm font-medium uppercase tracking-[0.12em] text-slate-600 dark:text-slate-300">
-        <span>
-          <a href="https://www.linkedin.com/in/sujaynavghare/" target="_blank" rel="noopener noreferrer">
-            Sujay Sukumar Navghare
-          </a>
-        </span>
-        {" & "}
-        <span>
-          <a href="https://www.linkedin.com/in/aashutosh-v-09781452/" target="_blank" rel="noopener noreferrer">
-            Ashutosh Vashishth
-          </a>
-        </span>
-        <br />
-        Co-creators, Project Celestia
+        An Independent, Non-Commercial Educational Initiative
       </p>
     </article>
   );

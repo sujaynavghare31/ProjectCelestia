@@ -1,6 +1,6 @@
 # Jyotishi (jyotishi.tech)
 
-> Jyotishi (Project Celestia) is a free Vedic and modern astrology web portal. Planet positions use the Swiss Ephemeris; sunrise-based techniques use the Hindu sunrise; Jaimini dashas, special lagnas and Tajik strengths are validated against Jagannatha Hora with automated tests. Built by Sujay Navghare and Ashutosh Vashishth.
+> Jyotishi (Project Celestia) is a free, non-commercial Vedic and modern astronomy and astrology web platform. Planet positions use the Swiss Ephemeris; sunrise-based techniques use the Hindu sunrise; Jaimini dashas, special lagnas and Tajik strengths are validated with automated tests.
 
 ## Tools
 - [Free Kundli (Janam Kundali)](https://jyotishi.tech/kundali): birth chart in North/South/East Indian style, D1–D150 vargas, planet table with nakshatra, dignity and avasthas; Nirayana (many ayanamsas) or Sayana (with fixed stars and lunar mansions).
