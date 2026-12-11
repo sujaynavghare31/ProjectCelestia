@@ -446,7 +446,7 @@ function SvgChartComponent({
     <ChartOverflowFrame northViewBox={northViewBox}>
     <svg viewBox={`${northViewBox.x} ${northViewBox.y} ${northViewBox.width} ${northViewBox.height}`} className="absolute inset-0 h-full w-full rounded-xl" role="img" aria-label={`${vargaShortLabel(varga)} North Indian diamond chart`}>
       <g transform={`translate(${northViewBox.squareX} ${northViewBox.squareY})`}>
-      <rect x="0" y="0" width={NORTH_CHART_SIZE} height={NORTH_CHART_SIZE} rx="8" fill="hsl(var(--card))" stroke="hsl(var(--chart-grid))" strokeWidth="1" />
+      <rect x="3" y="3" width={NORTH_CHART_SIZE - 6} height={NORTH_CHART_SIZE - 6} rx="8" fill="hsl(var(--card))" stroke="hsl(var(--chart-grid))" strokeWidth="1" />
       {houses.map((house) => {
         const points = (NORTH_HOUSE_POLYGONS[house.house] ?? []).map(([x, y]) => `${x},${y}`).join(" ");
         return <polygon key={`sign-fill-${house.house}`} points={points} className={signFillClass(house.sign)} />;
@@ -471,8 +471,8 @@ function SvgChartComponent({
             {bodies.map(({ body, label, vargottama }, index) => {
               const position = positions[index] ?? [NORTH_CHART_SIZE / 2, NORTH_CHART_SIZE / 2];
               const [x, y] = position;
-              const padX = 2.25;
-              const padY = 1.5;
+              const padX = 2.75;
+              const padY = house.house >= 2 && [2,6,8,12].includes(house.house) ? 2.5 : 1.5;
               const maxWidth = northMaxLabelWidth(house.house, position, fontSize + 2, 3);
               const estimatedWidth = bodyWidths[index] ?? label.length * fontSize * 0.52 + 6;
               const textWidth = Math.max(0, Math.min(label.length * fontSize * 0.52, maxWidth - (vargottama ? 12 : 8)));

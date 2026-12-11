@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getBirthDateTimeDefaults, getCurrentBirthDateTime, useKundaliStore } from "./kundali-store";
+import { formatBtrOffset, getBirthDateTimeDefaults, getCurrentBirthDateTime, shiftTime, useKundaliStore } from "./kundali-store";
 
 const initialStoreState = useKundaliStore.getState();
 
@@ -119,5 +119,20 @@ describe("getCurrentBirthDateTime", () => {
       { date: "1995-08-31", time: "09:30:00" },
       new Date("2026-11-08T02:31:40.000Z"),
     )).toBeNull();
+  });
+});
+
+describe("birth time rectification", () => {
+  it("rolls across month, year, and leap-year boundaries without changing clock time", () => {
+    expect(shiftTime("2026-03-01", "09:30:00", -86400)).toEqual({ date: "2026-02-28", time: "09:30:00" });
+    expect(shiftTime("2026-01-01", "09:30:00", -86400)).toEqual({ date: "2025-12-31", time: "09:30:00" });
+    expect(shiftTime("2024-02-29", "09:30:00", -86400)).toEqual({ date: "2024-02-28", time: "09:30:00" });
+    expect(shiftTime("2024-02-28", "09:30:00", 86400)).toEqual({ date: "2024-02-29", time: "09:30:00" });
+  });
+
+  it("formats offsets as human-readable days and minutes", () => {
+    expect(formatBtrOffset(86400)).toBe("+1 day");
+    expect(formatBtrOffset(-86400 - 300)).toBe("-1 day 5 min");
+    expect(formatBtrOffset(120)).toBe("+2 min");
   });
 });

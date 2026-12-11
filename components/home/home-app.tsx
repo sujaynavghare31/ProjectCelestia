@@ -317,7 +317,7 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
   return (
     <main className="relative z-0 flex min-h-screen min-w-0 flex-col overflow-x-clip bg-background text-foreground">
       <header className="sticky top-0 z-[70] shrink-0 border-b border-stone-200/70 bg-white dark:border-slate-700/70 dark:bg-slate-950">
-        <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 min-[1240px]:max-w-[1480px] min-[1240px]:gap-3 min-[1240px]:px-4">
           <a href="#kundali-charts" onClick={(event) => { event.preventDefault(); navigate("kundali"); }} className="flex min-w-0 items-center gap-2" aria-label="Project Celestia Kundali dashboard">
             <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
               <svg viewBox="0 0 36 36" aria-hidden="true" className="size-5">
@@ -329,13 +329,16 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-semibold tracking-[0.02em] md:hidden">Project Celestia</span>
               <span className="hidden truncate text-[13px] font-semibold tracking-[0.02em] md:block">Project Celestia</span>
-              <span className="hidden text-[9px] tracking-wide text-slate-600 md:block dark:text-slate-400">YOUR COSMIC COMPASS</span>
+              <span className="hidden text-[9px] tracking-wide text-slate-600 2xl:block dark:text-slate-400">YOUR COSMIC COMPASS</span>
             </span>
           </a>
 
+          <nav aria-label="Primary modules" className="hidden min-[1240px]:flex min-w-0 flex-1 items-center justify-center gap-0 [&_svg]:hidden [&_button]:px-2 [&_button]:text-[13px]">
+            {renderNavigationItems(true)}
+          </nav>
           <div className="hidden shrink-0 items-center gap-2.5 md:flex">
             <Select value={language} onValueChange={(value) => setLanguage(value as CelestialLanguage)}>
-              <SelectTrigger aria-label={`Display language, current setting: ${languageLabel}`} className="h-9 w-[100px] gap-2 rounded-xl bg-background px-2 text-[11px] xl:w-[156px] xl:px-2.5">
+              <SelectTrigger aria-label={`Display language, current setting: ${languageLabel}`} className="h-9 w-[100px] gap-2 rounded-xl bg-background px-2 text-[11px] min-[1240px]:w-[156px] xl:px-2.5">
                 <Globe2 aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate whitespace-nowrap text-left">{languageLabel}</span>
               </SelectTrigger>
@@ -397,7 +400,7 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
           </div>
         </div>
 
-        <div className="border-t border-stone-200/60 bg-[#FAF8F5]/90 dark:border-slate-700/70 dark:bg-slate-900/90">
+        <div className="border-t border-stone-200/60 bg-[#FAF8F5]/90 dark:border-slate-700/70 dark:bg-slate-900/90 min-[1240px]:hidden">
           <nav aria-label="Primary modules" className="mx-auto hidden h-11 max-w-7xl items-center justify-center gap-2 px-3 md:flex sm:px-6 lg:px-8">
             {renderNavigationItems(true)}
           </nav>

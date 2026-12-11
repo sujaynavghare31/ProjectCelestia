@@ -52,7 +52,7 @@ interface KundaliState {
   adjustTime: (seconds: number) => void;
 }
 
-function shiftBirthDate(date: string, dayOffset: number) {
+export function shiftBirthDate(date: string, dayOffset: number) {
   const [year, month, day] = date.split("-").map(Number);
   if (!year || !month || !day) return date;
   const shifted = new Date(0);
@@ -60,7 +60,7 @@ function shiftBirthDate(date: string, dayOffset: number) {
   return `${String(shifted.getUTCFullYear()).padStart(4, "0")}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-${String(shifted.getUTCDate()).padStart(2, "0")}`;
 }
 
-function shiftTime(date: string, time: string, seconds: number) {
+export function shiftTime(date: string, time: string, seconds: number) {
   const [hours = 0, minutes = 0, currentSeconds = 0] = time.split(":").map(Number);
   const rawTotal = (hours * 60 + minutes) * 60 + currentSeconds + seconds;
   const dayOffset = Math.floor(rawTotal / 86400);
@@ -72,6 +72,18 @@ function shiftTime(date: string, time: string, seconds: number) {
     date: shiftBirthDate(date, dayOffset),
     time: [h, m, s].map((part) => String(part).padStart(2, "0")).join(":"),
   };
+}
+
+export function formatBtrOffset(seconds: number): string {
+  if (seconds === 0) return "";
+  const sign = seconds > 0 ? "+" : "-";
+  const absolute = Math.abs(seconds);
+  const days = Math.floor(absolute / 86400);
+  const minutes = Math.floor((absolute % 86400) / 60);
+  const parts: string[] = [];
+  if (days) parts.push(`${days} day${days === 1 ? "" : "s"}`);
+  if (minutes) parts.push(`${minutes} min`);
+  return `${sign}${parts.join(" ")}`;
 }
 
 export function getCurrentBirthDateTime(now: Date = new Date(), timezone = "Asia/Kolkata") {

@@ -252,8 +252,9 @@ export default function ChartControls({
 
         {chartStyle !== "bhava" && <div className="w-full min-w-[160px] max-w-[210px] sm:w-auto xl:w-[160px] xl:max-w-[160px]">
           <Select value={referenceName} onValueChange={onReferenceNameChange}>
-            <SelectTrigger aria-label="D1 reference lagna" className="h-11 w-full rounded-full bg-card pr-9 text-xs lg:h-9">
-              <SelectValue />
+            <SelectTrigger aria-label="D1 reference lagna" className="h-11 w-full rounded-lg bg-card pr-9 text-xs lg:h-9">
+              <span className="text-muted-foreground">Ref:</span>
+              <span className="ml-1"><SelectValue /></span>
             </SelectTrigger>
             <SelectContent className="z-[110] !bg-card !text-foreground shadow-md">
               <SelectGroup>

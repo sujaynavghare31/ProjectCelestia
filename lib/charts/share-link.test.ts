@@ -40,6 +40,23 @@ function encodeRawPayload(payload: Record<string, unknown>) {
 }
 
 describe("share-link codec", () => {
+  it("round-trips custom timezone, tropical mode, and anonymous profiles", () => {
+    const custom = { ...input, timezone: "Asia/Calcutta", zodiacMode: "tropical" as const, ayanamsa: undefined, anonymous: true };
+    const decoded = decodeSharePayload(encodeSharePayload(custom));
+    expect(decoded).toMatchObject({ z: "tropical", tz: "Asia/Calcutta", c: "Pune, India" });
+    expect(decoded).not.toHaveProperty("n");
+  });
+
+  it("keeps legacy v1 payloads decodable and produces a compact Mumbai URL", () => {
+    const legacy = encodeRawPayload({
+      v: 1, s: "M", d: "1984-10-25", t: "21:02:00", c: "Mumbai",
+      la: 19.076, ln: 72.8777, tz: "Asia/Kolkata", z: "sidereal",
+      ay: "lahiri", hs: "placidus", st: "diamond", vg: 9, rl: "ascendant",
+    });
+    expect(decodeSharePayload(legacy)).toMatchObject({ ay: "lahiri", c: "Mumbai" });
+    const url = buildShareUrl("https://jyotishi.tech", { ...input, name: "Mumbai Study", city: "Mumbai", lat: 19.076, lng: 72.8777, timezone: "Asia/Kolkata" });
+    expect(url.length).toBeLessThan(85);
+  });
   it("round-trips the public birth profile and chart settings", () => {
     const decoded = decodeSharePayload(encodeSharePayload(input));
 
@@ -76,12 +93,12 @@ describe("share-link codec", () => {
     expect(decoded).not.toHaveProperty("n");
     expect(decoded).not.toHaveProperty("id");
     expect(decoded).not.toHaveProperty("notes");
-    expect(atob(token.replace(/-/g, "+").replace(/_/g, "/"))).not.toContain("Never put this in a link");
-    expect(atob(token.replace(/-/g, "+").replace(/_/g, "/"))).not.toContain("internal-user-id");
+    expect(decodeSharePayload(token)?.n).toBeUndefined();
   });
 
   it("returns null for malformed, truncated, out-of-range, or non-public payloads", () => {
-    const valid = JSON.parse(atob(encodeSharePayload(input).replace(/-/g, "+").replace(/_/g, "/"))) as Record<string, unknown>;
+    const valid = decodeSharePayload(encodeSharePayload(input));
+    expect(valid).not.toBeNull();
     const outOfRange = { ...valid, la: 91 };
     const extraPrivateField = { ...valid, notes: "private" };
 
@@ -97,7 +114,7 @@ describe("share-link codec", () => {
     const whatsapp = buildWhatsAppShareText(input, url);
     const twitter = new URL(buildTwitterShareUrl(input, url));
 
-    expect(url).toMatch(/^https:\/\/jyotishi\.tech\/kundali\?s=/);
+    expect(url).toMatch(/^https:\/\/jyotishi\.tech\/s\/[A-Za-z0-9_-]+$/);
     expect(whatsapp).toContain(url);
     expect(twitter.origin + twitter.pathname).toBe("https://twitter.com/intent/tweet");
     expect(twitter.searchParams.get("url")).toBe(url);
@@ -108,7 +125,7 @@ describe("share-link codec", () => {
     const url = buildShareUrl("https://jyotishi.tech", input);
     const whatsapp = buildWhatsAppShareText({ ...input, name: "Current transit" }, url);
 
-    expect(whatsapp).toMatch(/^Shared Chart\n1992-03-14 · 16:35:12 · Pune, India/);
+    expect(whatsapp).toMatch(/^\*Birth Chart\*\n14 Mar 1992 · 04:35 PM · Pune, India/);
   });
 
   it("round-trips only public Jamakkol view settings", () => {

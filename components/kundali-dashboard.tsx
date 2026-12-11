@@ -55,7 +55,6 @@ import { CUSP_SIGNS, cuspLabels } from "@/lib/astrology/cusp-labels";
 import { calculateKharaPoints } from "@/lib/astrology/khara-points";
 import KharaStrip from "@/components/dashboard/khara-strip";
 import D1SnapshotStrip from "@/components/dashboard/d1-snapshot-strip";
-import ChartExportMenu from "@/components/dashboard/chart-export-menu";
 import { exportKundaliPdf, exportKundaliPng } from "@/lib/charts/export-kundali-report";
 import ShareChartMenu from "@/components/dashboard/share-chart-menu";
 import { decodeSharePayload, type ShareChartInput } from "@/lib/charts/share-link";
@@ -150,6 +149,19 @@ type AuxiliaryType = "divisional" | "transit" | "solar" | "tajika" | "progressio
 type DashboardNavigationRequest = { tab: string; id: number };
 
 const midpointReportCache = new Map<string, ReturnType<typeof createMidpointReport>>();
+
+export function formatBtrOffset(seconds: number): string {
+  if (seconds === 0) return "";
+  const sign = seconds > 0 ? "+" : "-";
+  const absolute = Math.abs(seconds);
+  const days = Math.floor(absolute / 86400);
+  const remaining = absolute % 86400;
+  const minutes = remaining / 60;
+  const parts: string[] = [];
+  if (days) parts.push(`${days} day${days === 1 ? "" : "s"}`);
+  if (remaining) parts.push(`${minutes} min`);
+  return `${sign}${parts.join(" ")}`;
+}
 
 function transitChartHouses({
   planets,
@@ -1379,9 +1391,9 @@ export function KundaliDashboard({
     };
   };
 
-  const handleFullChartExport = async (format: "pdf" | "png") => {
+  const handleFullChartExport = async (format: "pdf" | "png", reportInputOverride?: import("@/lib/charts/export-kundali-report").KundaliExportInput) => {
     setChartExportError(null);
-    const reportInput = createFullChartExportInput();
+    const reportInput = reportInputOverride ?? createFullChartExportInput();
     if (!reportInput) {
       setChartExportError("Both active charts must finish calculating before they can be exported.");
       return;
@@ -1583,28 +1595,32 @@ export function KundaliDashboard({
           <PanchangStrip date={displayData?.input.date ?? profile.date} planets={displayData?.planets ?? []} language={language} />
         </div>
         <section aria-label="Calculation and birth time rectification controls" className="rounded-xl border border-border bg-white px-3 py-2 shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:bg-stone-950">
-          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-3">
+          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-3 min-[1240px]:flex-nowrap">
             <CoreCalculationControls ayanamsaDegrees={displayData?.ayanamsa.degrees} />
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-1.5 md:border-0 md:pt-0">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-1.5 md:border-0 md:pt-0 min-[1240px]:flex-nowrap">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span title="Birth Time Rectification — nudge birth time to test Lagna & D9 shifts" className="inline-flex h-6 items-center rounded-md bg-[#FBE9E1] px-2 text-[10px] font-bold tracking-wide text-[#A9472A]">BTR</span>
-                <time className="font-mono text-xs font-semibold tabular-nums text-foreground" dateTime={`${activeBirthProfile.date}T${activeBirthProfile.time}`}>
-                  {formatBtrTime(activeBirthProfile.time)}
-                </time>
                 {btrOffsetSeconds !== 0 && (
-                  <span aria-label={`Birth time offset ${btrOffsetSeconds > 0 ? "plus" : "minus"} ${Math.abs(btrOffsetSeconds) / 60} minutes`} className="inline-flex h-6 items-center rounded-full bg-[#FBE9E1] px-2 text-[10px] font-semibold tabular-nums text-[#A9472A]">
-                    {btrOffsetSeconds > 0 ? "+" : "-"}{Math.abs(btrOffsetSeconds) / 60}m
-                  </span>
+                  <button
+                    type="button"
+                    title="Reset birth time adjustment"
+                    onClick={() => adjustBirthTime(-btrOffsetSeconds)}
+                    className="inline-flex h-6 items-center gap-1 rounded-full bg-[#FBE9E1] px-2 text-[10px] font-semibold tabular-nums text-[#A9472A]"
+                  >
+                    {formatBtrOffset(btrOffsetSeconds)} <span aria-hidden="true">↺</span>
+                  </button>
                 )}
               </div>
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <div role="group" aria-label="Birth time adjustment" className="flex shrink-0 items-center gap-2">
-                  <div className="inline-flex h-8 items-center divide-x divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-stone-50/60 dark:divide-stone-700 dark:border-stone-700 dark:bg-stone-900">
+              <div className="flex flex-wrap items-center justify-end gap-2 min-[1240px]:flex-nowrap">
+                <div role="group" aria-label="Birth time adjustment" className="flex w-full shrink-0 flex-col gap-1 sm:w-auto">
+                  <div className="hidden min-[1240px]:inline-flex h-8 items-center divide-x divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-stone-50/60 dark:divide-stone-700 dark:border-stone-700 dark:bg-stone-900">
                     {([
-                      { seconds: -300, label: "-5m", title: "Subtract 5 minutes" },
-                      { seconds: -60, label: "-1m", title: "Subtract 1 minute" },
-                      { seconds: 60, label: "+1m", title: "Add 1 minute" },
-                      { seconds: 300, label: "+5m", title: "Add 5 minutes" },
+                      { seconds: -86400, label: "-1 day", title: "Subtract 1 day", outer: true },
+                      { seconds: -300, label: "-5 min", title: "Subtract 5 minutes", outer: false },
+                      { seconds: -60, label: "-1 min", title: "Subtract 1 minute", outer: false },
+                      { seconds: 60, label: "+1 min", title: "Add 1 minute", outer: false },
+                      { seconds: 300, label: "+5 min", title: "Add 5 minutes", outer: false },
+                      { seconds: 86400, label: "+1 day", title: "Add 1 day", outer: true },
                     ]).map(({ seconds, label, title }) => (
                       <button
                         key={seconds}
@@ -1613,31 +1629,37 @@ export function KundaliDashboard({
                         disabled={!activeBirthProfile.date || !activeBirthProfile.time}
                         title={title}
                         aria-label={title}
-                        className="h-8 px-2.5 text-xs font-semibold tabular-nums text-foreground transition-colors hover:bg-stone-100 active:bg-[#FDF2EC] active:text-[#B44E2F] focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C05A3A]/50 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-stone-800 dark:active:bg-[#C05A3A]/15 dark:active:text-orange-200"
+                        className={`h-8 whitespace-nowrap px-2 text-xs font-semibold tabular-nums text-foreground transition-colors hover:bg-stone-100 active:bg-[#FDF2EC] active:text-[#B44E2F] focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C05A3A]/50 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-stone-800 ${title.includes("1 day") ? "bg-stone-100/70" : ""}`}
                       >
                         {label}
                       </button>
                     ))}
                   </div>
-                  {btrOffsetSeconds !== 0 && (
-                    <button
-                      type="button"
-                      onClick={() => adjustBirthTime(-btrOffsetSeconds)}
-                      className="h-8 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    >
-                      Reset
-                    </button>
-                  )}
+                  <div className="grid grid-cols-4 gap-1 min-[1240px]:hidden">
+                    {[
+                      { seconds: -300, label: "-5 min" },
+                      { seconds: -60, label: "-1 min" },
+                      { seconds: 60, label: "+1 min" },
+                      { seconds: 300, label: "+5 min" },
+                    ].map(({ seconds, label }) => (
+                      <button key={seconds} type="button" onClick={() => adjustBirthTime(seconds)} disabled={!activeBirthProfile.date || !activeBirthProfile.time} className="min-h-10 rounded-lg border border-stone-200 bg-stone-50 px-1 text-xs font-semibold tabular-nums">{label}</button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 min-[1240px]:hidden">
+                    {[
+                      { seconds: -86400, label: "-1 day" },
+                      { seconds: 86400, label: "+1 day" },
+                    ].map(({ seconds, label }) => (
+                      <button key={seconds} type="button" onClick={() => adjustBirthTime(seconds)} disabled={!activeBirthProfile.date || !activeBirthProfile.time} className="min-h-10 rounded-lg border border-stone-200 bg-stone-100/70 px-1 text-xs font-semibold tabular-nums">{label}</button>
+                    ))}
+                  </div>
                 </div>
                 <ShareChartMenu
                   input={shareInput}
                   disabled={!displayData || !primaryChartData || !auxiliaryAscendant || !auxiliaryPlanets}
                   imageInput={createShareImageInput}
-                />
-                <ChartExportMenu
-                  busy={chartExporting}
-                  disabled={!displayData || !primaryChartData || !auxiliaryAscendant || !auxiliaryPlanets}
-                  onExport={(format) => void handleFullChartExport(format)}
+                  onPdf={(report) => handleFullChartExport("pdf", report)}
+                  onPng={(report) => handleFullChartExport("png", report)}
                 />
               </div>
             </div>
@@ -1746,7 +1768,7 @@ export function KundaliDashboard({
                   <label className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">
                     <span className="shrink-0">Ref:</span>
                     <span className="relative block">
-                      <select aria-label="Reference Lagna" value={auxiliaryReferenceName} onChange={(event) => setAuxiliaryReferenceName(event.target.value)} className={`${CONTROL_CLASS} w-full appearance-none pr-8`}>
+                      <select aria-label="Reference Lagna" value={auxiliaryReferenceName} onChange={(event) => setAuxiliaryReferenceName(event.target.value)} className={`${CONTROL_CLASS} h-11 w-full appearance-none rounded-lg pr-8 lg:h-9`}>
                         <option value="Ascendant">Ascendant</option>
                         <option value="Moon">Moon</option>
                         <option value="Sun">Sun</option>
@@ -1833,7 +1855,7 @@ export function KundaliDashboard({
               </div>
             </div>
             <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
-              {tableData ? (tableData.input.zodiacMode === "tropical" ? <TropicalPlanetTable data={tableData} rows={[tableData.ascendant, ...(tableData.mc ? [{ ...tableData.mc, name: "MC", id: "tropical-mc" }] : []), ...tableData.planets.filter((planet) => chartPlanetVisible(planet, viewPreferences)), ...tableData.points.filter((point) => chartPointVisible(point, viewPreferences))]} /> : <PlanetTable data={tableData} decimal={decimalDegrees} language={language} preferences={viewPreferences} nodeType={nodeType} interceptedSigns={tableData.interceptedSigns} />) : <div className="grid h-60 place-items-center text-xs text-muted-foreground">{displayLoading ? <span className="inline-flex items-center gap-2"><LoaderCircle className="size-4 animate-spin text-primary" /> Calculating positions</span> : "No planetary data"}</div>}
+              {tableData ? (tableData.input.zodiacMode === "tropical" ? <TropicalPlanetTable data={tableData} rows={[tableData.ascendant, ...(tableData.mc ? [{ ...tableData.mc, name: "MC", id: "tropical-mc" }] : []), ...tableData.planets.filter((planet) => chartPlanetVisible(planet, viewPreferences)), ...tableData.points.filter((point) => chartPointVisible(point, viewPreferences))]} /> : <PlanetTable data={tableData} decimal={decimalDegrees} language={language} preferences={viewPreferences} nodeType={nodeType} interceptedSigns={tableData.interceptedSigns} houseSystem={houseSystem} />) : <div className="grid h-60 place-items-center text-xs text-muted-foreground">{displayLoading ? <span className="inline-flex items-center gap-2"><LoaderCircle className="size-4 animate-spin text-primary" /> Calculating positions</span> : "No planetary data"}</div>}
             </div>
             {cuspDetailData && (
               <details className="group mt-3 rounded-lg border border-border bg-muted dark:bg-muted/40">

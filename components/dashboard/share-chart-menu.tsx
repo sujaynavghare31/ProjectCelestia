@@ -18,6 +18,8 @@ type Props = {
   disabled: boolean;
   imageInput: (anonymous: boolean) => KundaliExportInput | null;
   buildLink?: (input: ShareChartInput) => string;
+  onPdf?: (report: KundaliExportInput) => Promise<void>;
+  onPng?: (report: KundaliExportInput) => Promise<void>;
 };
 
 async function copyText(value: string) {
@@ -49,12 +51,12 @@ function downloadPng(blob: Blob) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function ShareChartMenu({ input, disabled, imageInput, buildLink }: Props) {
+export default function ShareChartMenu({ input, disabled, imageInput, buildLink, onPdf, onPng }: Props) {
   const [open, setOpen] = useState(false);
   const [mobileMenuTop, setMobileMenuTop] = useState<number | null>(null);
   const [anonymous, setAnonymous] = useState(false);
   const [deviceShareAvailable, setDeviceShareAvailable] = useState(false);
-  const [busy, setBusy] = useState<"link" | "image" | "device" | null>(null);
+  const [busy, setBusy] = useState<"link" | "image" | "device" | "pdf" | "png" | null>(null);
   const [status, setStatus] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -189,6 +191,25 @@ export default function ShareChartMenu({ input, disabled, imageInput, buildLink 
     }
   };
 
+  const downloadReport = async (format: "pdf" | "png") => {
+    setBusy(format);
+    try {
+      const report = imageInput(anonymous);
+      if (!report) throw new Error("Both charts must finish calculating before a report can be created.");
+      if (format === "pdf") {
+        if (!onPdf) return;
+        await onPdf(report);
+      } else {
+        if (!onPng) return;
+        await onPng(report);
+      }
+    } catch (error) {
+      showStatus(error instanceof Error ? error.message : `The ${format.toUpperCase()} report could not be created.`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const openMenu = () => {
     if (open) {
       setOpen(false);
@@ -215,6 +236,7 @@ export default function ShareChartMenu({ input, disabled, imageInput, buildLink 
         ref={triggerRef}
         type="button"
         aria-haspopup="dialog"
+        title="Share or export chart"
         aria-expanded={open}
         aria-busy={Boolean(busy)}
         disabled={disabled}
@@ -222,7 +244,7 @@ export default function ShareChartMenu({ input, disabled, imageInput, buildLink 
         className="inline-flex h-11 min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#C05A3A]/35 bg-[#FDF2EC] px-3 text-xs font-semibold text-[#9F452C] transition-colors hover:bg-[#FBE6DA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 disabled:cursor-not-allowed disabled:opacity-50 sm:h-8 sm:min-h-0"
       >
         <Share2 aria-hidden="true" className="size-3.5" />
-        Share
+        Share &amp; Export
         <ChevronDown aria-hidden="true" className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
@@ -230,7 +252,7 @@ export default function ShareChartMenu({ input, disabled, imageInput, buildLink 
           role="dialog"
           aria-label="Share chart"
           style={mobileMenuTop === null ? undefined : { position: "fixed", top: mobileMenuTop, left: 16, right: 16 }}
-          className="absolute right-0 top-full z-[80] mt-2 max-h-[calc(100dvh-2rem)] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-stone-200 bg-white p-3 text-stone-900 shadow-[0_12px_28px_rgba(28,25,23,0.16)]"
+          className="absolute right-0 top-full z-[80] mt-2 max-h-[calc(100dvh-2rem)] w-[min(19rem,calc(100vw-24px))] overflow-y-auto rounded-xl border border-stone-200 bg-white p-3 text-stone-900 shadow-[0_12px_28px_rgba(28,25,23,0.16)]"
         >
           <div className="flex items-start gap-2.5">
             <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#A9472A]" />
@@ -280,6 +302,17 @@ export default function ShareChartMenu({ input, disabled, imageInput, buildLink 
               <span aria-hidden="true" className="min-h-9 px-1" />
             )}
           </div>
+          {(onPdf || onPng) && <div className="mt-2 border-t border-stone-200 pt-2">
+            <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-stone-400">DOWNLOAD</p>
+            {onPdf && <button type="button" disabled={Boolean(busy)} onClick={() => void downloadReport("pdf")} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-xs font-semibold transition-colors hover:bg-stone-50 disabled:opacity-60">
+              {busy === "pdf" ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin text-[#A9472A]" /> : <Share2 aria-hidden="true" className="size-4 text-[#A9472A]" />}
+              <span><span className="block">Full Report (PDF)</span><span className="block text-[10px] font-normal text-stone-500">Active charts, Planetary Positions &amp; Vimshottari Dasha</span></span>
+            </button>}
+            {onPng && <button type="button" disabled={Boolean(busy)} onClick={() => void downloadReport("png")} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-xs font-semibold transition-colors hover:bg-stone-50 disabled:opacity-60">
+              {busy === "png" ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin text-[#A9472A]" /> : <Image aria-hidden="true" className="size-4 text-[#A9472A]" />}
+              <span><span className="block">Screen Image (PNG)</span><span className="block text-[10px] font-normal text-stone-500">Side-by-side active charts &amp; snapshot</span></span>
+            </button>}
+          </div>}
           {status && <p role="status" aria-live="polite" className={`mt-2 text-[11px] ${status.startsWith("✓") ? "text-emerald-700" : "text-rose-700"}`}>{status}</p>}
         </div>
       )}

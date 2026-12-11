@@ -25,7 +25,7 @@ export type ShareChartInput = {
 };
 
 export type SharePayload = {
-  v: 1;
+  v: 1 | 2;
   n?: string;
   s: "M" | "F";
   d: string;
@@ -50,6 +50,23 @@ const MAX_NAME_LENGTH = 120;
 const MAX_CITY_LENGTH = 120;
 const MAX_TIMEZONE_LENGTH = 80;
 const MAX_HINT_LENGTH = 60;
+const TZ_PRESETS = [
+  "Asia/Kolkata",
+  "UTC",
+  "America/New_York",
+  "America/Los_Angeles",
+  "Europe/London",
+  "Europe/Paris",
+  "Asia/Dubai",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "Australia/Sydney",
+  "Africa/Johannesburg",
+  "America/Chicago",
+  "America/Toronto",
+  "America/Sao_Paulo",
+  "Asia/Dhaka",
+] as const;
 const ALLOWED_KEYS = new Set([
   "v", "n", "s", "d", "t", "c", "la", "ln", "tz", "z", "ay", "hs",
   "st", "vg", "rl", "lg", "mn", "nk",
@@ -110,6 +127,205 @@ function decodeBase64Url(value: string): string | null {
     return null;
   }
 }
+
+  function encodeBytesBase64Url(bytes: Uint8Array): string {
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+
+  function decodeBytesBase64Url(value: string): Uint8Array | null {
+    if (!value || value.length > MAX_TOKEN_LENGTH || !/^[A-Za-z0-9_-]+$/.test(value)) return null;
+    try {
+      const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+      const binary = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
+      return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    } catch {
+      return null;
+    }
+  }
+
+  function readUint24(bytes: Uint8Array, offset: number): number {
+    return (bytes[offset] << 16) | (bytes[offset + 1] << 8) | bytes[offset + 2];
+  }
+
+  function writeUint24(bytes: Uint8Array, offset: number, value: number) {
+    bytes[offset] = (value >>> 16) & 255;
+    bytes[offset + 1] = (value >>> 8) & 255;
+    bytes[offset + 2] = value & 255;
+  }
+
+  function utf8Bytes(value: string, maxLength: number): Uint8Array {
+    return new TextEncoder().encode(value).slice(0, maxLength);
+  }
+
+  function readUtf8(bytes: Uint8Array, offset: number, length: number): string | null {
+    if (length < 0 || offset + length > bytes.length) return null;
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(bytes.slice(offset, offset + length));
+    } catch {
+      return null;
+    }
+  }
+
+  function ayanamsaIndex(value: string | undefined): number {
+    const index = AYANAMSA_OPTIONS.findIndex(({ value: option }) => option === value);
+    return index >= 0 && index < 16 ? index : 0;
+  }
+
+  function signIndex(value: string | undefined): number {
+    if (!value) return 0;
+    const index = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"]
+      .findIndex((sign) => sign.toLowerCase() === value.toLowerCase());
+    return index >= 0 ? index : 0;
+  }
+
+  function encodeBinaryV2(input: ShareChartInput): string {
+    const sex = input.sex === "female" || input.sex === "F" ? 1 : 0;
+    const zodiac = input.zodiacMode === "tropical" ? 1 : 0;
+    const ayan = ayanamsaIndex(input.ayanamsa);
+    const house = ["equal", "placidus", "carter"].indexOf(input.houseSystem);
+    const style = ["diamond", "south", "east", "placidus", "bhava"].indexOf(input.chartStyle);
+    const varga = Math.max(1, Math.min(60, input.varga));
+    const ref = ["ascendant", "moon", "sun"].indexOf(input.referenceLagna);
+    const hasName = input.anonymous ? 0 : input.name?.trim() ? 1 : 0;
+    const presetIndex = TZ_PRESETS.indexOf(input.timezone as typeof TZ_PRESETS[number]);
+    const tzCode = presetIndex >= 0 ? presetIndex : 15;
+    const lagna = signIndex(input.lagnaSign);
+    const moon = signIndex(input.moonSign);
+    const nakshatra = input.nakshatra ? Array.from(input.nakshatra).reduce((sum, character) => (sum + character.charCodeAt(0)) & 63, 0) : 0;
+
+    const fields: Array<[number, number]> = [
+      [sex, 1], [zodiac, 1], [ayan, 4], [house, 2], [style, 3],
+      [varga, 6], [ref, 2], [hasName, 1], [tzCode, 4],
+      [lagna, 5], [moon, 5], [nakshatra, 6],
+    ];
+    let value = 0;
+    let bitLength = 0;
+    for (const [field, width] of fields) {
+      value = (value * (2 ** width)) + Math.max(0, field);
+      bitLength += width;
+    }
+    const packed = new Uint8Array(18);
+    packed[0] = 2;
+    for (let index = 4; index >= 0; index -= 1) {
+      packed[1 + index] = value & 255;
+      value = Math.floor(value / 256);
+    }
+
+    const [year, month, day] = input.date.split("-").map(Number);
+    const dateValue = (year << 9) | (month << 5) | day;
+    const [hour, minute, second] = input.time.split(":").map(Number);
+    const seconds = (hour * 3600) + (minute * 60) + second;
+    const latValue = Math.round((input.lat + 90) * 10000);
+    const lngValue = Math.round((input.lng + 180) * 10000);
+    writeUint24(packed, 6, dateValue);
+    writeUint24(packed, 9, seconds);
+    writeUint24(packed, 12, latValue);
+    writeUint24(packed, 15, lngValue);
+
+    let tail: Uint8Array[] = [];
+    if (tzCode === 15) {
+      const timezone = utf8Bytes(input.timezone, 80);
+      tail.push(Uint8Array.of(timezone.length), timezone);
+    }
+    const city = utf8Bytes(input.city?.trim() || "Custom coordinates", 40);
+    tail.push(Uint8Array.of(city.length), city);
+    if (hasName === 1) {
+      const name = utf8Bytes(input.name?.trim() || "", 40);
+      tail.push(Uint8Array.of(name.length), name);
+    }
+    const tailLength = tail.reduce((sum, bytes) => sum + bytes.length, 0);
+    const result = new Uint8Array(packed.length + tailLength);
+    result.set(packed, 0);
+    let offset = packed.length;
+    for (const bytes of tail) {
+      result.set(bytes, offset);
+      offset += bytes.length;
+    }
+    return encodeBytesBase64Url(result);
+  }
+
+  function decodeBinaryV2(bytes: Uint8Array): SharePayload | null {
+    if (bytes.length < 18 || bytes[0] !== 2) return null;
+    let value = 0;
+    for (let index = 1; index <= 5; index += 1) value = (value * 256) + bytes[index];
+    const readBits = (width: number) => {
+      const mask = (1 << width) - 1;
+      const field = value & mask;
+      value = Math.floor(value / (2 ** width));
+      return field;
+    };
+    const nakshatra = readBits(6);
+    const moon = readBits(5);
+    const lagna = readBits(5);
+    const tzCode = readBits(4);
+    const hasName = readBits(1);
+    const ref = readBits(2);
+    const varga = readBits(6);
+    const style = readBits(3);
+    const house = readBits(2);
+    const ayan = readBits(4);
+    const zodiac = readBits(1);
+    const sex = readBits(1);
+    void nakshatra;
+    void moon;
+    void lagna;
+
+    const dateValue = readUint24(bytes, 6);
+    const seconds = readUint24(bytes, 9);
+    const latValue = readUint24(bytes, 12);
+    const lngValue = readUint24(bytes, 15);
+    const year = (dateValue >>> 9) & 4095;
+    const month = (dateValue >>> 5) & 15;
+    const day = dateValue & 31;
+    if (seconds > 86399 || latValue > 2700000 || lngValue > 3600000) return null;
+    const date = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const time = `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+    const lat = Math.round((((latValue / 10000) - 90) + Number.EPSILON) * 10000) / 10000;
+    const lng = Math.round((((lngValue / 10000) - 180) + Number.EPSILON) * 10000) / 10000;
+
+    let offset = 18;
+    let timezone = tzCode < TZ_PRESETS.length ? TZ_PRESETS[tzCode] : "";
+    if (tzCode === 15) {
+      if (offset >= bytes.length) return null;
+      const timezoneLength = bytes[offset++];
+      if (timezoneLength > 80 || offset + timezoneLength > bytes.length) return null;
+      timezone = readUtf8(bytes, offset, timezoneLength) ?? "";
+      offset += timezoneLength;
+    }
+    if (offset >= bytes.length) return null;
+    const cityLength = bytes[offset++];
+    if (cityLength > 40 || offset + cityLength > bytes.length) return null;
+    const city = readUtf8(bytes, offset, cityLength) ?? "";
+    offset += cityLength;
+    let name: string | undefined;
+    if (hasName === 1) {
+      if (offset >= bytes.length) return null;
+      const nameLength = bytes[offset++];
+      if (nameLength > 40 || offset + nameLength > bytes.length) return null;
+      name = readUtf8(bytes, offset, nameLength) || undefined;
+    }
+    if (offset > bytes.length) return null;
+    const ayanOptions = AYANAMSA_OPTIONS.map(({ value: option }) => option);
+    return parsePayload({
+      v: 1,
+      ...(name ? { n: name } : {}),
+      s: sex === 1 ? "F" : "M",
+      d: date,
+      t: time,
+      c: city,
+      la: lat,
+      ln: lng,
+      tz: timezone,
+      z: zodiac === 1 ? "tropical" : "sidereal",
+      ...(zodiac === 0 && ayanOptions[ayan] ? { ay: ayanOptions[ayan] } : {}),
+      hs: ["equal", "placidus", "carter"][house] ?? "equal",
+      st: ["diamond", "south", "east", "placidus", "bhava"][style] ?? "diamond",
+      vg: varga,
+      rl: ["ascendant", "moon", "sun"][ref] ?? "ascendant",
+    });
+  }
 
 function parsePayload(value: unknown): SharePayload | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -182,10 +398,12 @@ export function encodeSharePayload(input: ShareChartInput): string {
     ...(input.nakshatra ? { nk: input.nakshatra } : {}),
   });
   if (!payload) throw new TypeError("The chart inputs are not valid for sharing.");
-  return encodeBase64Url(JSON.stringify(payload));
+  return encodeBinaryV2(input);
 }
 
 export function decodeSharePayload(token: string): SharePayload | null {
+  const bytes = decodeBytesBase64Url(token);
+  if (bytes?.[0] === 2) return decodeBinaryV2(bytes);
   const json = decodeBase64Url(token);
   if (!json) return null;
   try {
@@ -196,8 +414,7 @@ export function decodeSharePayload(token: string): SharePayload | null {
 }
 
 export function buildShareUrl(origin: string, input: ShareChartInput): string {
-  const url = new URL("/kundali", origin);
-  url.searchParams.set("s", encodeSharePayload(input));
+  const url = new URL(`/s/${encodeSharePayload(input)}`, origin);
   return url.toString();
 }
 
@@ -205,13 +422,42 @@ function shareSummary(input: ShareChartInput) {
   const chartName = input.name?.trim();
   const name = input.anonymous
     ? "Anonymous Chart"
-    : chartName === "Current transit"
-      ? "Shared Chart"
-      : chartName || "Vedic Birth Chart";
+    : chartName && chartName !== "Current transit" && chartName !== "Live Moment Chart"
+      ? chartName
+      : "Birth Chart";
   const system = input.zodiacMode === "sidereal"
-    ? `Vedic · Nirayana · ${input.ayanamsa ?? "Lahiri"}`
+    ? `Vedic · Nirayana · ${ayanamsaDisplayName(input.ayanamsa)}`
     : "Tropical · Sayana";
-  return `${name}\n${input.date} · ${input.time} · ${input.city?.trim() || "Custom coordinates"}\n${system}`;
+  const date = formatShareDate(input.date);
+  const time = formatShareTime(input.time);
+  return `*${name}*\n${date} · ${time} · ${input.city?.trim() || "Custom coordinates"}\n${system}`;
+}
+
+export function ayanamsaDisplayName(value?: string): string {
+  switch (value?.toLowerCase()) {
+    case "lahiri": return "Lahiri";
+    case "kp": case "krishnamurti": return "KP";
+    case "raman": return "Raman";
+    case "true_chitra": case "true-citra": case "true citra": return "True Citra";
+    default: return value ? value.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) : "Lahiri";
+  }
+}
+
+function formatShareDate(value: string): string {
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return value;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(date).replace(/\s/g, " ");
+}
+
+function formatShareTime(value: string): string {
+  const [hourText, minuteText] = value.split(":");
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return value;
+  const suffix = hour >= 12 ? "PM" : "AM";
+  const displayHour = hour % 12 || 12;
+  return `${String(displayHour).padStart(2, "0")}:${String(minute).padStart(2, "0")} ${suffix}`;
 }
 
 export function buildWhatsAppShareText(input: ShareChartInput, url: string): string {
