@@ -20,3 +20,23 @@ lib/generated/prisma/
 # Asteroid ephemeris files (downloaded by npm run fetch-ephe)
 ephe/*.se1
 ephe/**/*.se1
+
+# IDE and operating system files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+Thumbs.db
+
+# Local AI agent configuration
+.agents/
+.claude/
+skills-lock.json
+
+# Personal Windows scripts
+push-*.bat
+*-windows.bat
+
+# Local-only environment, generated types, and scratch files
+.env*.local
+next-env.d.ts
+*.log

@@ -46,50 +46,21 @@ All pages work on phones: the Kundali tabs become a drop-down, and tables scroll
   3. Submit `https://jyotishi.tech/sitemap.xml`.
 - Set `NEXT_PUBLIC_SITE_URL` if the domain changes.
 
-## Install on Windows (desktop release, no sign-in)
-
-1. Unzip the release (or clone from GitHub) into a folder without special characters, e.g. `C:\Jyotishi`.
-2. Double-click **`install-windows.bat`**. It:
-   - installs anything missing (Node.js LTS, Python, Visual Studio C++ build tools for Swiss Ephemeris);
-   - switches on local mode (`.env.local`) and downloads the asteroid files;
-   - builds the portal and creates a **"Jyotishi (Local)"** desktop shortcut.
-
-   The first run takes 10–20 minutes.
-3. Double-click the desktop shortcut (or `start-windows.bat`). The portal opens in its own app window (Microsoft Edge app mode, or your default browser) at http://localhost:3000. Keep the small black window open while you use it; close it to stop the portal.
-
-Saved charts are stored in `.local-data/profiles.json` inside the folder. Back up the `.local-data` folder.
-
-**Updating:**
-- Copy a newer release over the folder, then run `update-windows.bat` (it reinstalls packages and rebuilds).
-- If the folder is a git clone, `update-windows.bat` also pulls the latest code first.
-
-## Install on macOS / Linux
-
-```bash
-# Node.js 20+ and a C/C++ compiler (Xcode CLT on macOS, build-essential on Linux)
-npm install
-echo "NEXT_PUBLIC_LOCAL_MODE=true" > .env.local
-npm run fetch-ephe        # optional asteroid files
-npm run build
-npm run local:start       # http://localhost:3000
-```
-
 ## Development
 
+Requires Node.js 26.x and a C/C++ compiler for the Swiss Ephemeris native module.
+
 ```bash
 npm install
-npm run dev               # http://localhost:3000 (add NEXT_PUBLIC_LOCAL_MODE=true to .env.local)
+npm run dev               # http://localhost:3000
 npm test                  # vitest – all unit and golden tests
 npx tsc --noEmit          # type check
+npm run build             # production build
 ```
 
-The online site (Vercel) uses Clerk + Supabase keys from its environment settings; never commit `.env*` files.
+For local mode without sign-in or a database, set `NEXT_PUBLIC_LOCAL_MODE=true` in `.env.local`. Downloading asteroid ephemeris files is optional: `npm run fetch-ephe`.
 
-## GitHub
-
-- To publish the current work on a branch (default **`ashutoshupdates`**), copy the release into your git clone and run **`push-branch.bat`**. Step-by-step instructions are in **GITHUB_PUSH.md**.
-- Then open a pull request on GitHub to merge into `main`.
-- See **GITHUB_PUSH.md** for the step-by-step guide and **CHANGES.md** for the release notes.
+The online site (Vercel) uses Clerk and Supabase keys from its environment settings; never commit `.env*` files.
 
 ## Designers
 
