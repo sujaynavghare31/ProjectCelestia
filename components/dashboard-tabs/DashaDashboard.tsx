@@ -195,20 +195,21 @@ export default function DashaDashboard({
               periods={result.periods}
               system={system}
               activeDate={now}
+              timezone={data?.input.timezone ?? "UTC"}
               selectedPath={selectedMobilePath}
               onSelectPath={setSelectedMobilePath}
             />
             {system === "vimshottari" ? (
               <>
                 <div className="md:hidden">
-                  <DashaSummaryCards system={system} activePath={selectedMobilePath ?? currentPath} currentPath={currentPath} />
+                  <DashaSummaryCards system={system} activePath={selectedMobilePath ?? currentPath} currentPath={currentPath} timezone={data?.input.timezone ?? "UTC"} />
                 </div>
                 <div className="hidden md:block">
-                  <DashaSummaryCards system={system} activePath={currentPath} />
+                  <DashaSummaryCards system={system} activePath={currentPath} timezone={data?.input.timezone ?? "UTC"} />
                 </div>
               </>
             ) : (
-              <DashaSummaryCards system={system} activePath={currentPath} />
+              <DashaSummaryCards system={system} activePath={currentPath} timezone={data?.input.timezone ?? "UTC"} />
             )}
             <DashaTable key={`${system}-${seed}-${data?.calculatedAt}`} periods={result.periods} title={result.title} system={system} />
           </div>

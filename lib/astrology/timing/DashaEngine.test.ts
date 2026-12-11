@@ -49,6 +49,21 @@ describe("Unified DashaEngine", () => {
     expect(new Date(result.periods.at(-1)!.end).getTime()).toBeGreaterThanOrEqual(Date.parse("2120-01-01T00:00:00.000Z"));
   });
 
+  it("keeps child durations reconciled with clipped and full parent periods", () => {
+    const result = calculateDashaSystem("vimshottari", chart(15));
+    let parent = result.periods[0];
+
+    for (let depth = 0; depth < 4; depth += 1) {
+      const children = createDashaSubperiods(parent, "vimshottari");
+      expect(children.length).toBeGreaterThan(0);
+      expect(children.length).toBeLessThanOrEqual(9);
+      expect(children.reduce((sum, child) => sum + child.durationYears, 0)).toBeCloseTo(parent.durationYears, 6);
+      expect(children[0].start).toBe(parent.start);
+      expect(children.at(-1)?.end).toBe(parent.end);
+      parent = children[0];
+    }
+  });
+
   it("starts Ashtottari with Sun for Krittika and uses the 108-year sequence", () => {
     const result = calculateDashaSystem("ashtottari", chart(360 / 27 * 2));
     expect(ASHTOTTARI_SEQUENCE.map(({ lord }) => lord)).toEqual(["Sun", "Moon", "Mars", "Mercury", "Saturn", "Jupiter", "Rahu", "Venus"]);

@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { DashaPeriodNode, DashaSystem } from "@/lib/astrology/timing/DashaEngine";
+import { formatDashaDate, formatDashaDuration } from "@/lib/astrology/timing/dasha-format";
 import { createDashaSubperiods } from "@/lib/astrology/timing/period-expansion";
 import { DASHA_LORDS } from "@/lib/astrology/timing/sequences";
 
 const TRACKS: Record<DashaSystem, string[]> = {
-  vimshottari: ["Maha", "Antar", "Pratyantar", "Sookshma", "Prana", "Deha"],
+  vimshottari: ["Mahadasha", "Antardasha", "Pratyantardasha", "Sookshma"],
   ashtottari: ["Maha", "Antar", "Pratyantar"],
   yogini: ["Maha", "Antar", "Pratyantar"],
   chara: ["Maha", "Antar"],
   kalachakra: ["Deha/Jeeva Maha", "Antar"],
 };
+
+export function getTimelineLabels(system: DashaSystem, showSookshma = false) {
+  if (system === "vimshottari") return TRACKS.vimshottari.slice(0, showSookshma ? 4 : 3);
+  return TRACKS[system];
+}
 
 // AI WARNING: Dasha graph color coding is user-locked. Do not edit this shared desktop/mobile palette without explicit user approval.
 // Use the user-approved pastel palette from portal_theme.docx.
@@ -109,6 +115,52 @@ function periodBounds(period: DashaPeriodNode) {
   };
 }
 
+function livedPeriodBounds(period: DashaPeriodNode) {
+  const bounds = periodBounds(period);
+  return { start: Math.max(bounds.start, Date.parse(period.start)), end: bounds.end };
+}
+
+function preBirthRange(period: DashaPeriodNode) {
+  const bounds = periodBounds(period);
+  const livedStart = Date.parse(period.start);
+  const explicitEnd = typeof period.details?.preBirthEnd === "string"
+    ? Date.parse(period.details.preBirthEnd)
+    : Number.NaN;
+  const end = Number.isFinite(explicitEnd)
+    ? explicitEnd
+    : period.clipped && bounds.start < livedStart ? livedStart : Number.NaN;
+  return Number.isFinite(end) && end > bounds.start
+    ? { start: bounds.start, end: Math.min(end, bounds.end) }
+    : null;
+}
+
+function formatActivePeriodCaption(period: DashaPeriodNode, activeTime: number, timezone: string) {
+  const bounds = periodBounds(period);
+  const livedStart = Math.max(bounds.start, Date.parse(period.start));
+  const elapsedDays = Math.max(0, Math.min(bounds.end, activeTime) - livedStart) / 86_400_000;
+  const remainingDays = Math.max(0, bounds.end - Math.max(livedStart, activeTime)) / 86_400_000;
+  const dateRange = `${formatDashaDate(livedStart, timezone)} – ${formatDashaDate(bounds.end, timezone)}`;
+  const preBirthDays = period.clipped && bounds.start < livedStart
+    ? (livedStart - bounds.start) / 86_400_000
+    : 0;
+  const preBirthNote = preBirthDays > 0
+    ? ` · ${formatDashaDuration(preBirthDays)} pre-birth`
+    : "";
+  const nearBirth = period.name === "Maha Dasha" && preBirthDays > 0 && elapsedDays < 1;
+
+  if (nearBirth) {
+    return `${dateRange} · Birth balance: ${formatDashaDuration(remainingDays)} remaining${preBirthNote}`;
+  }
+
+  return `${dateRange} · ${formatDashaDuration(elapsedDays)} elapsed · ${formatDashaDuration(remainingDays)} left${preBirthNote}`;
+}
+
+function formatCurrentDasha(activePath: DashaPeriodNode[]) {
+  return activePath.length
+    ? `Current Dasha: ${activePath.map(({ lord }) => lord).join(" › ")}`
+    : "Current Dasha is outside the calculated period range";
+}
+
 function getTimelineChildren(period: DashaPeriodNode, system: DashaSystem) {
   const bounds = periodBounds(period);
   const visibleStart = Date.parse(period.start);
@@ -167,7 +219,7 @@ function buildTimeline(
   }
 
   const currentMahaIndex = periods.findIndex(({ id }) => id === currentMaha.id);
-  const mahaPeriods = periods.slice(Math.max(0, currentMahaIndex - 1), currentMahaIndex + 2);
+  const mahaPeriods = periods.slice(currentMahaIndex, currentMahaIndex + 2);
   const firstMaha = periodBounds(mahaPeriods[0]);
   const lastMaha = periodBounds(mahaPeriods.at(-1)!);
   const rows: TimelineRow[] = [{
@@ -213,21 +265,7 @@ function durationInDays(period: DashaPeriodNode) {
 }
 
 function formatDuration(period: DashaPeriodNode) {
-  const days = durationInDays(period);
-  const years = days / (period.yearLengthDays || 365.2425);
-  if (years < 1) return `${Math.max(1, Math.round(days))} days`;
-  return `${Number(years.toFixed(1))} yrs`;
-}
-
-function formatElapsedRemaining(period: DashaPeriodNode, activeTime: number) {
-  const { start, end } = periodBounds(period);
-  const yearLengthDays = period.yearLengthDays || 365.2425;
-  const crossedDays = Math.max(0, Math.min(end, activeTime) - start) / 86_400_000;
-  const remainingDays = Math.max(0, end - Math.max(start, activeTime)) / 86_400_000;
-  const formatPart = (days: number) => days >= yearLengthDays
-    ? `${Number((days / yearLengthDays).toFixed(1))} yrs`
-    : `${Math.round(days)} days`;
-  return `${formatPart(crossedDays)} crossed | ${formatPart(remainingDays)} to go`;
+  return formatDashaDuration(durationInDays(period));
 }
 
 function percentageAt(activeTime: number, start: number, end: number) {
@@ -241,6 +279,7 @@ function mahaSiblings(period: DashaPeriodNode) {
 
   const yearMs = (period.yearLengthDays || 365.2425) * 86_400_000;
   const currentBounds = periodBounds(period);
+  const birthTime = Date.parse(period.start);
   const cycleStart = currentBounds.start -
     DASHA_LORDS.slice(0, activeIndex).reduce((years, item) => years + item.years, 0) * yearMs;
   let elapsedYears = 0;
@@ -249,6 +288,7 @@ function mahaSiblings(period: DashaPeriodNode) {
     const start = cycleStart + elapsedYears * yearMs;
     elapsedYears += years;
     const end = cycleStart + elapsedYears * yearMs;
+    const isBirthMaha = period.clipped && lord === period.lord && currentBounds.start < birthTime;
     return {
       ...period,
       id: `maha:${lord}:${new Date(start).toISOString()}`,
@@ -256,16 +296,19 @@ function mahaSiblings(period: DashaPeriodNode) {
       start: new Date(start).toISOString(),
       end: new Date(end).toISOString(),
       durationYears: years,
-      details: undefined,
+      details: isBirthMaha
+        ? { ...period.details, preBirthEnd: new Date(birthTime).toISOString() }
+        : undefined,
       subPeriods: [],
     };
   });
 }
 
 function formatChipDuration(period: DashaPeriodNode) {
-  const days = durationInDays(period);
-  const years = days / (period.yearLengthDays || 365.2425);
-  return years < 1 ? `${Math.max(1, Math.round(days))}d` : `${Math.round(years)}y`;
+  return formatDashaDuration(durationInDays(period))
+    .replace(/\byrs?\b/g, "y")
+    .replace(/\bdays?\b/g, "d")
+    .replace(/\bhrs?\b/g, "h");
 }
 
 function mobileSelectionPath(
@@ -274,10 +317,11 @@ function mobileSelectionPath(
   level: number,
   system: DashaSystem,
   activeTime: number,
+  labels: string[],
 ) {
   const path = [...activePath.slice(0, level), period];
   let selected = period;
-  for (let depth = level + 1; depth < TRACKS[system].length; depth += 1) {
+  for (let depth = level + 1; depth < labels.length; depth += 1) {
     const children = getTimelineChildren(selected, system);
     const child = children.find((candidate) => isActiveAt(candidate, activeTime)) ?? children[0];
     if (!child) break;
@@ -290,15 +334,22 @@ function mobileSelectionPath(
 function MobileVimshottariTimeline({
   activeTime,
   activePath,
+  labels,
+  timezone,
+  showSookshma,
+  onToggleSookshma,
   selectedPath,
   onSelectPath,
 }: {
   activeTime: number;
   activePath: DashaPeriodNode[];
+  labels: string[];
+  timezone: string;
+  showSookshma: boolean;
+  onToggleSookshma: () => void;
   selectedPath: DashaPeriodNode[] | null;
   onSelectPath: (path: DashaPeriodNode[]) => void;
 }) {
-  const labels = TRACKS.vimshottari;
   const rows = useMemo(() => labels.map((label, level) => {
     const activePeriod = activePath[level];
     const parent = activePath[level - 1];
@@ -321,34 +372,37 @@ function MobileVimshottariTimeline({
     });
   }, [activeIds]);
 
-  const summary = activePath.length
-    ? `Current dasha is ${activePath.map(({ lord }) => lord).join(" > ")}`
-    : "Current dasha is outside the calculated period range";
+  const summary = formatCurrentDasha(activePath);
 
   return (
     <section aria-label="Dasha timeline" className="space-y-4 rounded-xl border border-border bg-card px-3 py-4 text-card-foreground">
-      <header className="space-y-2 text-center">
+      <header className="flex flex-col items-center gap-2 text-center">
         <h3 className="text-sm font-semibold leading-5">{summary}</h3>
+        <button
+          type="button"
+          aria-pressed={showSookshma}
+          onClick={onToggleSookshma}
+          className="min-h-8 rounded-md border border-border px-2.5 py-1 text-[10px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/50"
+        >
+          {showSookshma ? "Hide Sookshma (4th level)" : "Show Sookshma (4th level)"}
+        </button>
         <span className="inline-flex rounded-full bg-accent px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-accent-foreground">Now</span>
       </header>
 
       <div className="space-y-4">
         {rows.map(({ label, level, siblings, activePeriod }) => {
           if (!activePeriod) return null;
-          const bounds = periodBounds(activePeriod);
+          const bounds = livedPeriodBounds(activePeriod);
           const progress = percentageAt(activeTime, bounds.start, bounds.end);
-          const elapsed = formatElapsedRemaining(activePeriod, activeTime)
-            .replace(" | ", " · ")
-            .replace(" to go", " left");
+          const caption = formatActivePeriodCaption(activePeriod, activeTime, timezone);
           const selectedId = selectedPath?.[level]?.id ?? activePath[level]?.id;
 
           return (
             <section key={label} aria-label={`${label} dasha periods`} className="min-w-0 space-y-2">
               <div className="flex min-w-0 items-baseline justify-between gap-2">
                 <h4 className="min-w-0 truncate text-xs font-semibold">
-                  <span className="uppercase tracking-wide">{label}</span> · {activePeriod.lord}
+                  <span className="tracking-wide">{label}</span> · {activePeriod.lord}
                 </h4>
-                <span className="shrink-0 text-right text-[10px] tabular-nums text-muted-foreground">{elapsed}</span>
               </div>
 
               <div
@@ -366,7 +420,7 @@ function MobileVimshottariTimeline({
                   style={{ left: `${progress}%` }}
                 />
               </div>
-              <p className="text-right text-[9px] tabular-nums text-muted-foreground">{Math.round(progress)}% elapsed</p>
+              <p className="text-[9px] leading-3 tabular-nums text-muted-foreground">{caption}</p>
 
               <div
                 ref={(element) => { siblingStripRefs.current[level] = element; }}
@@ -376,6 +430,12 @@ function MobileVimshottariTimeline({
                   const isActive = period.id === activePeriod.id ||
                     (level === 0 && period.lord === activePeriod.lord && isActiveAt(period, activeTime));
                   const isSelected = period.id === selectedId || (level === 0 && isActive && selectedId === activePath[0]?.id);
+                  const bounds = periodBounds(period);
+                  const preBirth = preBirthRange(period);
+                  const preBirthWidth = preBirth
+                    ? (preBirth.end - preBirth.start) / (bounds.end - bounds.start) * 100
+                    : 0;
+                  const birthPosition = preBirth ? preBirthWidth : 0;
                   return (
                     <button
                       key={period.id}
@@ -383,14 +443,35 @@ function MobileVimshottariTimeline({
                       type="button"
                       aria-pressed={isSelected}
                       aria-current={isActive ? "time" : undefined}
-                      onClick={() => onSelectPath(mobileSelectionPath(activePath, period, level, "vimshottari", activeTime))}
-                      className={`min-h-11 shrink-0 min-w-[70px] rounded-lg border px-2.5 py-1.5 text-center text-xs leading-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/50 ${
+                      title={`${period.lord} · ${formatDashaDate(periodBounds(period).start, timezone)} – ${formatDashaDate(periodBounds(period).end, timezone)} (${formatDuration(period)})`}
+                      onClick={() => onSelectPath(mobileSelectionPath(activePath, period, level, "vimshottari", activeTime, labels))}
+                      className={`relative min-h-11 shrink-0 min-w-[70px] overflow-hidden rounded-lg border px-2.5 py-1.5 text-center text-xs leading-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/50 ${
                         isSelected
                           ? "border-[#C05A3A] bg-[#C05A3A]/10 font-semibold text-[#C05A3A]"
                           : mobileColorClassesFor(period, "vimshottari")
                       }`}
                     >
-                      {PLANET_ABBREVIATIONS[period.lord] ?? period.lord.slice(0, 2)} · {formatChipDuration(period)}
+                      {preBirthWidth > 0 && (
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-y-0 left-0"
+                            style={{
+                              width: `${preBirthWidth}%`,
+                              backgroundImage: "repeating-linear-gradient(135deg, transparent 0, transparent 4px, rgba(15, 23, 42, .2) 4px, rgba(15, 23, 42, .2) 6px)",
+                            }}
+                          />
+                          <span
+                            aria-hidden="true"
+                            title="Birth"
+                            className="pointer-events-none absolute inset-y-0 z-10 border-l-2 border-dashed border-slate-600/70"
+                            style={{ left: `${birthPosition}%` }}
+                          />
+                        </>
+                      )}
+                      <span className="relative z-20">
+                        {PLANET_ABBREVIATIONS[period.lord] ?? period.lord.slice(0, 2)} · {formatChipDuration(period)}
+                      </span>
                     </button>
                   );
                 })}
@@ -407,24 +488,25 @@ export default function CascadingDashaTimeline({
   periods,
   system,
   activeDate,
+  timezone = "UTC",
   selectedPath,
   onSelectPath,
 }: {
   periods: DashaPeriodNode[];
   system: DashaSystem;
   activeDate: Date | number;
+  timezone?: string;
   selectedPath?: DashaPeriodNode[] | null;
   onSelectPath?: (path: DashaPeriodNode[]) => void;
 }) {
   const activeTime = activeDate instanceof Date ? activeDate.getTime() : activeDate;
-  const labels = TRACKS[system];
+  const [showSookshma, setShowSookshma] = useState(false);
+  const labels = getTimelineLabels(system, showSookshma);
   const { activePath, rows } = useMemo(
     () => buildTimeline(periods, system, activeTime, labels),
     [activeTime, labels.length, periods, system],
   );
-  const summary = activePath.length
-    ? `Current dasha is ${activePath.map(({ lord }) => lord).join(" > ")}`
-    : "Current dasha is outside the calculated period range";
+  const summary = formatCurrentDasha(activePath);
 
   return (
     <>
@@ -433,6 +515,10 @@ export default function CascadingDashaTimeline({
           <MobileVimshottariTimeline
             activeTime={activeTime}
             activePath={activePath}
+            labels={labels}
+            timezone={timezone}
+            showSookshma={showSookshma}
+            onToggleSookshma={() => setShowSookshma((visible) => !visible)}
             selectedPath={selectedPath ?? null}
             onSelectPath={onSelectPath}
           />
@@ -440,30 +526,38 @@ export default function CascadingDashaTimeline({
       )}
       <div className={system === "vimshottari" ? "hidden md:block" : undefined}>
         <section aria-label="Dasha timeline" className="space-y-3 rounded-xl border border-border bg-card px-3 py-4 sm:px-4">
-          <div className="text-center">
+          <div className="flex flex-col items-center gap-2 text-center">
             <h3 className="text-sm font-semibold">{summary}</h3>
-            <div className="mt-1 flex items-center justify-center gap-2">
+            {system === "vimshottari" && (
+              <button
+                type="button"
+                aria-pressed={showSookshma}
+                onClick={() => setShowSookshma((visible) => !visible)}
+                className="min-h-8 rounded-md border border-border px-2.5 py-1 text-[10px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/50"
+              >
+                {showSookshma ? "Hide Sookshma (4th level)" : "Show Sookshma (4th level)"}
+              </button>
+            )}
+            <div className="flex items-center justify-center gap-2">
               <p className="text-[10px] text-muted-foreground">Maha window · active parent subperiods</p>
               <span className="rounded bg-accent px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-accent-foreground">Now</span>
             </div>
           </div>
           <div className="flex gap-3">
-            <div className="w-[76px] shrink-0 space-y-2">
-              {rows.map(({ label }) => <div key={label} className="flex h-20 items-center text-[10px] font-medium text-muted-foreground">{label}</div>)}
+            <div className="w-28 shrink-0 space-y-2">
+              {rows.map(({ label }) => <div key={label} className="flex h-24 items-center text-[10px] font-medium text-muted-foreground">{label}</div>)}
             </div>
             <div className="min-w-0 flex-1 space-y-2">
               {rows.map((row) => {
                 const domainDuration = row.domainEnd - row.domainStart;
                 const nowPercent = percentageAt(activeTime, row.domainStart, row.domainEnd);
-                const elapsedLabel = row.level <= 2 && row.activePeriod
-                  ? formatElapsedRemaining(row.activePeriod, activeTime)
+                const activeCaption = row.activePeriod
+                  ? formatActivePeriodCaption(row.activePeriod, activeTime, timezone)
                   : null;
-                const metricTransform = nowPercent < 15 ? "translateX(0%)"
-                  : nowPercent > 85 ? "translateX(-100%)" : "translateX(-50%)";
 
                 return (
-                  <div key={row.label} className="relative h-20 overflow-visible" aria-label={`${row.label} periods`}>
-                    <div className="absolute inset-x-0 bottom-5 flex h-8 overflow-visible rounded-md bg-muted/50 ring-1 ring-inset ring-border/70">
+                  <div key={row.label} className="relative h-24 overflow-visible" aria-label={`${row.label} periods`}>
+                    <div className="absolute inset-x-0 top-8 flex h-8 overflow-visible rounded-md bg-muted/50 ring-1 ring-inset ring-border/70">
                       {row.periods.map((period) => {
                         const bounds = periodBounds(period);
                         const visibleStart = Math.max(bounds.start, row.domainStart);
@@ -473,42 +567,71 @@ export default function CascadingDashaTimeline({
                         if (width <= 0) return null;
 
                         const active = isActiveAt(period, activeTime);
-                        const durationLabel = formatDuration(period);
+                        const durationLabel = width < 8
+                          ? formatChipDuration(period)
+                          : formatDuration(period);
+                        const preBirth = preBirthRange(period);
+                        const preBirthStart = preBirth ? Math.max(preBirth.start, visibleStart) : Number.NaN;
+                        const visiblePreBirthEnd = preBirth ? Math.min(preBirth.end, visibleEnd) : Number.NaN;
+                        const preBirthWidth = preBirth && visiblePreBirthEnd > preBirthStart
+                          ? (visiblePreBirthEnd - preBirthStart) / duration * 100
+                          : 0;
+                        const birthPosition = preBirthWidth > 0
+                          ? (visiblePreBirthEnd - visibleStart) / duration * 100
+                          : 0;
 
                         return (
                           <div
                             key={period.id}
-                            title={`${period.lord} · ${new Date(bounds.start).toLocaleDateString("en-GB")} – ${new Date(bounds.end).toLocaleDateString("en-GB")}`}
+                            title={`${period.lord} · ${formatDashaDate(bounds.start, timezone)} – ${formatDashaDate(bounds.end, timezone)} (${durationLabel})`}
                             className="relative h-full shrink-0"
                             style={{ width: `${width}%` }}
                           >
-                            <span className="absolute -top-6 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap text-xs font-medium text-muted-foreground">
+                            <span className="absolute -top-6 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap text-[10px] font-medium text-muted-foreground">
                               {durationLabel}
                             </span>
-                            <div className={`flex h-full w-full items-center justify-center overflow-hidden border-r px-0.5 text-xs font-medium transition-colors duration-200 ${colorClassesFor(period, system)} ${active ? "ring-1 ring-inset ring-current/40" : ""}`}>
-                              <span className="truncate">
+                            <div className={`relative flex h-full w-full items-center justify-center overflow-hidden border-r px-0.5 text-xs font-medium transition-colors duration-200 ${colorClassesFor(period, system)} ${active ? "ring-1 ring-inset ring-current/40" : ""}`}>
+                              {preBirthWidth > 0 && (
+                                <>
+                                  <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute inset-y-0 z-0"
+                                    style={{
+                                      left: `${(preBirthStart - visibleStart) / duration * 100}%`,
+                                      width: `${preBirthWidth}%`,
+                                      backgroundImage: "repeating-linear-gradient(135deg, transparent 0, transparent 4px, rgba(15, 23, 42, .2) 4px, rgba(15, 23, 42, .2) 6px)",
+                                    }}
+                                  />
+                                  <span
+                                    aria-label="Birth"
+                                    title="Birth"
+                                    className="pointer-events-none absolute inset-y-0 z-10 border-l-2 border-dashed border-slate-600/70"
+                                    style={{ left: `${birthPosition}%` }}
+                                  />
+                                </>
+                              )}
+                              <span className="relative z-20 truncate">
                                 {abbreviationFor(period, system)}
                               </span>
                             </div>
                           </div>
                         );
                       })}
+                      {row.periods.length > 0 && domainDuration > 0 && (
+                        <div
+                          aria-label={`${row.label} current datetime`}
+                          className="pointer-events-none absolute left-0 top-0 z-30 -translate-x-1/2"
+                          style={{ left: `${nowPercent}%` }}
+                        >
+                          <span className="mx-auto block h-1 w-px bg-[#C05A3A]" />
+                          <span className="block h-0 w-0 border-x-[4px] border-t-[5px] border-x-transparent border-t-[#C05A3A]" />
+                        </div>
+                      )}
                     </div>
-                    {row.periods.length > 0 && domainDuration > 0 && (
-                      <div
-                        aria-label={`${row.label} current datetime`}
-                        className="pointer-events-none absolute bottom-0 top-0 z-10 border-l border-dashed border-primary"
-                        style={{ left: `${nowPercent}%` }}
-                      />
-                    )}
-                    {elapsedLabel && (
-                      <span
-                        className="absolute bottom-0 z-20 whitespace-nowrap rounded bg-card/95 px-1 text-[9px] font-medium text-muted-foreground"
-                        style={{ left: `${nowPercent}%`, transform: metricTransform }}
-                        title={`${row.label}: ${elapsedLabel}`}
-                      >
-                        {elapsedLabel}
-                      </span>
+                    {activeCaption && (
+                      <p className="absolute inset-x-0 bottom-0 text-[9px] leading-3 tabular-nums text-muted-foreground">
+                        {activeCaption}
+                      </p>
                     )}
                   </div>
                 );

@@ -1,6 +1,7 @@
 "use client";
 
 import type { DashaPeriodNode, DashaSystem } from "@/lib/astrology/timing/DashaEngine";
+import { formatDashaDate } from "@/lib/astrology/timing/dasha-format";
 
 // AI WARNING: Dasha graph colors are user-locked. Do not edit either desktop/mobile palette without explicit user approval.
 // These user-approved pastels match the Dasha timeline palette and portal_theme.docx.
@@ -24,18 +25,16 @@ const LEVEL_LABELS: Record<DashaSystem, string[]> = {
   kalachakra: ["Deha/Jeeva Maha", "Antar"],
 };
 
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
-}
-
 export default function DashaSummaryCards({
   system,
   activePath,
   currentPath = activePath,
+  timezone = "UTC",
 }: {
   system: DashaSystem;
   activePath: DashaPeriodNode[];
   currentPath?: DashaPeriodNode[];
+  timezone?: string;
 }) {
   const labels = LEVEL_LABELS[system];
   return (
@@ -58,7 +57,7 @@ export default function DashaSummaryCards({
             {period ? (
               <>
                 <p className="mt-1 truncate text-sm font-semibold">{label}: {role}{period.lord}</p>
-                <p className="mt-1 text-[10px] leading-4 tabular-nums opacity-80">{formatDate(period.start)} - {formatDate(period.end)}</p>
+                <p className="mt-1 text-[10px] leading-4 tabular-nums opacity-80">{formatDashaDate(Date.parse(period.start), timezone)} - {formatDashaDate(Date.parse(period.end), timezone)}</p>
               </>
             ) : (
               <p className="mt-1 text-xs opacity-70">Not active in this system</p>
