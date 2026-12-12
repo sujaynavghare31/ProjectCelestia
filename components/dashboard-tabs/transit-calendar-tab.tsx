@@ -94,7 +94,7 @@ export default function TransitCalendarTab({
   const [payload, setPayload] = useState<CalendarPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [ayanamsa, setAyanamsa] = useState(DEFAULT_TRANSIT_CALENDAR_SETTINGS.ayanamsa);
+  const [ayanamsa, setAyanamsa] = useState<string>(DEFAULT_TRANSIT_CALENDAR_SETTINGS.ayanamsa);
   const [zodiacMode, setZodiacMode] = useState<ZodiacMode>(DEFAULT_TRANSIT_CALENDAR_SETTINGS.zodiacMode);
   const [calendarNodeType, setCalendarNodeType] = useState<NodeType>(DEFAULT_TRANSIT_CALENDAR_SETTINGS.nodeType);
   const customAyanamsaInitialized = useKundaliStore((state) => state.customAyanamsaInitialized);
