@@ -4,7 +4,9 @@ import {
   crossRingAspects,
   filterResidentialBodies,
   getMultiWheelGeometry,
+  getPlacidusRingGeometry,
   grahaDrishtiDistances,
+  PLACIDUS_RING_COLORS,
   presetRingVisibility,
   spreadRingDegrees,
 } from "./multi-wheel";
@@ -25,8 +27,39 @@ describe("concentric multi-wheel geometry", () => {
 
   it("spreads clustered glyphs independently with a minimum gap", () => {
     const placed = spreadRingDegrees([10, 10.5, 11, 11.5, 12], 5.5);
-    for (let index = 1; index < placed.length; index += 1) {
-      expect(angularDistance(placed[index], placed[index - 1])).toBeGreaterThanOrEqual(5.5);
+    for (let index = 0; index < placed.length; index += 1) {
+      expect(angularDistance(placed[index], placed[(index + 1) % placed.length])).toBeGreaterThanOrEqual(5.5 - 1e-6);
+    }
+  });
+
+  it("uses the requested Placidus ring order and expands natal when progression is hidden", () => {
+    const tri = getPlacidusRingGeometry({ natal: true, progressed: true, transit: true });
+    expect(tri.core).toEqual([0, 120]);
+    expect(tri.natal).toEqual([120, 220]);
+    expect(tri.progressed).toEqual([220, 310]);
+    expect(tri.zodiac).toEqual([310, 370]);
+    expect(tri.transit).toEqual([370, 470]);
+    expect(tri.angles).toEqual([470, 500]);
+
+    const bi = getPlacidusRingGeometry({ natal: true, progressed: false, transit: true });
+    expect(bi.natal).toEqual([140, 320]);
+    expect(bi.progressed).toBeNull();
+  });
+
+  it("keeps the Placidus ring palette consistent", () => {
+    expect(PLACIDUS_RING_COLORS).toEqual({
+      natal: "#111827",
+      progressed: "#dc2626",
+      transit: "#7c3aed",
+    });
+  });
+
+  it("spreads clustered transit longitudes across the wrap without overlaps", () => {
+    const placed = spreadRingDegrees([359, 0, 1, 1.5], 10);
+    const sorted = placed.slice().sort((left, right) => left - right);
+    for (let index = 0; index < sorted.length; index += 1) {
+      const next = sorted[(index + 1) % sorted.length];
+      expect(angularDistance(sorted[index], next)).toBeGreaterThanOrEqual(10 - 1e-6);
     }
   });
 

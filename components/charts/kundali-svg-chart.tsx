@@ -178,6 +178,9 @@ function SvgChartComponent({
   points = [],
   houseCusps = [],
   secondaryCusps = [],
+  midheaven,
+  ringLayers,
+  aspectFilter,
   language = "en",
   showTransitLabels = false,
   overlayTag = "T",
@@ -197,6 +200,9 @@ function SvgChartComponent({
   points?: PlanetPosition[];
   houseCusps?: EphemerisResponse["houseCusps"];
   secondaryCusps?: number[];
+  midheaven?: PlanetPosition;
+  ringLayers?: Array<{ layer: "natal" | "progressed" | "transit"; tag: string; bodies: PlanetPosition[] }>;
+  aspectFilter?: "P-N" | "T-N" | "N-N" | "Off";
   language?: CelestialLanguage;
   showTransitLabels?: boolean;
   /** Letter shown before overlay bodies ("T" transit, "N" natal …). */
@@ -205,6 +211,26 @@ function SvgChartComponent({
   sharedNorthViewBox?: NorthChartViewBox;
   combustPlanetNames?: readonly string[];
 }) {
+  const meridian = useMemo(() => {
+    if (midheaven) return { ...midheaven, name: "MC", symbol: "MC" };
+    const longitude = houseCusps.find((cusp) => cusp.house === 10)?.longitude;
+    if (longitude === undefined) return undefined;
+    const normalizedLongitude = ((longitude % 360) + 360) % 360;
+    const sign = Math.floor(normalizedLongitude / 30);
+    return {
+      ...ascendant,
+      id: "midheaven",
+      name: "MC",
+      symbol: "MC",
+      longitude: normalizedLongitude,
+      sign,
+      signName: SIGNS[sign],
+      degree: normalizedLongitude % 30,
+      speed: 0,
+      motion: "D" as const,
+      house: 10,
+    };
+  }, [ascendant, houseCusps, midheaven]);
   const {
     ascSign,
     isRashiVarga,
@@ -232,6 +258,9 @@ function SvgChartComponent({
         ...planet,
         isTransit: showTransitLabels && planet.name !== "Ascendant",
       })),
+      ...(isRashiVarga && meridian && !visiblePlanets.some((planet) => planet.name === "MC")
+        ? [{ ...meridian, isTransit: false }]
+        : []),
       ...(overlay ?? []).filter((planet) => chartPlanetVisible(planet, preferences)).map((planet) => ({
         ...planet,
         id: `transit-${planet.id}`,
@@ -323,9 +352,26 @@ function SvgChartComponent({
       placidusCusps,
       vargottamaIds,
     };
-  }, [ascendant, planets, points, varga, houseBasedPlacement, referenceHouse, referencePosition, overlay, showTransitLabels, overlayTag, houseCusps, style, preferences]);
+  }, [ascendant, planets, points, varga, houseBasedPlacement, referenceHouse, referencePosition, overlay, showTransitLabels, overlayTag, houseCusps, style, preferences, meridian]);
   const hasTransitRing = transitRingActive ?? Boolean(overlay?.length || showTransitLabels);
   const isVargottama = (body: PlanetPosition & { isTransit?: boolean }) => !body.isTransit && vargottamaIds.has(body.id);
+  const placidusRingLayers = useMemo(() => {
+    if (ringLayers || style !== "placidus" || !isRashiVarga || !transitRingActive || !overlay?.length) return ringLayers;
+    const natalBodies = [
+      ascendant,
+      ...planets.filter((planet) => chartPlanetVisible(planet, preferences)),
+      ...points.filter((point) => chartPointVisible(point, preferences)),
+      ...(meridian && !planets.some((planet) => planet.name === "MC") ? [meridian] : []),
+    ];
+    return [
+      { layer: "natal" as const, tag: "", bodies: natalBodies },
+      {
+        layer: "transit" as const,
+        tag: "",
+        bodies: overlay.filter((planet) => chartPlanetVisible(planet, preferences)),
+      },
+    ];
+  }, [ringLayers, style, isRashiVarga, transitRingActive, overlay, ascendant, planets, points, preferences, meridian]);
   const cuspLabelResult = useMemo(() => {
     if (!isRashiVarga || houseCusps.length !== 12) return null;
     return cuspLabels(
@@ -342,7 +388,7 @@ function SvgChartComponent({
   if (style === "placidus") {
     return (
       <div className="relative aspect-square w-full overflow-hidden rounded-xl">
-        <PlacidusWheel ascendant={ascendant} planets={planets} points={points} cusps={placidusCusps} secondaryCusps={secondaryCusps} referenceHouse={referenceHouse} overlay={overlay} labelPlanetsAsTransit={showTransitLabels} overlayTag={overlayTag} language={language} preferences={preferences} />
+        <PlacidusWheel ascendant={ascendant} planets={planets} points={points} cusps={placidusCusps} secondaryCusps={secondaryCusps} midheaven={isRashiVarga ? meridian : undefined} ringLayers={placidusRingLayers} aspectFilter={aspectFilter} referenceHouse={referenceHouse} overlay={overlay} labelPlanetsAsTransit={showTransitLabels} language={language} preferences={preferences} />
       </div>
     );
   }

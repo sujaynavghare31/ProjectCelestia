@@ -17,6 +17,9 @@ type ChartRendererProps = {
   points?: PlanetPosition[];
   houseCusps?: EphemerisResponse["houseCusps"];
   secondaryCusps?: number[];
+  midheaven?: PlanetPosition;
+  ringLayers?: Array<{ layer: "natal" | "progressed" | "transit"; tag: string; bodies: PlanetPosition[] }>;
+  aspectFilter?: "P-N" | "T-N" | "N-N" | "Off";
   varga: number;
   houseBasedPlacement?: boolean;
   overlay?: PlanetPosition[];
@@ -97,7 +100,7 @@ export default function SecondaryProgressionTab({
   });
   const [monthVariant, setMonthVariant] = useState<"periodic" | "synodic">("periodic");
   const [method, setMethod] = useState<AngleMethod>("solarArc");
-  const [style, setStyle] = useState<ChartStyle>(chartStyle);
+  const [style, setStyle] = useState<ChartStyle>(chartStyle === "placidus" ? chartStyle : "placidus");
   const [minor, setMinor] = useState(false);
   const [orb, setOrb] = useState<number>(() => {
     try { return normalizeProgressionOrb(Number(window.localStorage.getItem("celestia-progression-orb") ?? 1)); } catch { return 1; }
@@ -113,6 +116,10 @@ export default function SecondaryProgressionTab({
   const [transitRing, setTransitRing] = useState(true);
   const [aspectFilter, setAspectFilter] = useState<"P-N" | "T-N" | "N-N" | "Off">("P-N");
   const [progressed, setProgressed] = useState<EphemerisResponse | null>(null);
+  const [transitData, setTransitData] = useState<EphemerisResponse | null>(null);
+  const [transitLoading, setTransitLoading] = useState(false);
+  const [transitError, setTransitError] = useState<string | null>(null);
+  const [transitRetry, setTransitRetry] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
@@ -152,6 +159,50 @@ export default function SecondaryProgressionTab({
     }, 300);
     return () => window.clearTimeout(timer);
   }, [data, age, birthMs, progressionType, monthDays, retry]);
+
+  useEffect(() => {
+    if (!data || !transitRing) {
+      setTransitData(null);
+      setTransitError(null);
+      setTransitLoading(false);
+      return;
+    }
+
+    const now = new Date();
+    const dateParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: data.input.timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(now);
+    const dateValues = Object.fromEntries(dateParts.map(({ type, value }) => [type, value]));
+    const transitInput: EphemerisRequest = {
+      ...data.input,
+      date: `${dateValues.year}-${dateValues.month}-${dateValues.day}`,
+      time: new Intl.DateTimeFormat("en-GB", {
+        timeZone: data.input.timezone,
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+      }).format(now),
+    };
+    const controller = new AbortController();
+    setTransitData(null);
+    setTransitError(null);
+    setTransitLoading(true);
+    fetchEphemeris(transitInput, controller.signal)
+      .then(setTransitData)
+      .catch((caught: unknown) => {
+        if (!controller.signal.aborted) {
+          setTransitError(caught instanceof Error ? caught.message : "Unable to calculate current transit positions.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setTransitLoading(false);
+      });
+    return () => controller.abort();
+  }, [data, transitRing, transitRetry]);
 
   if (!data) return <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Calculate a chart to view secondary progressions.</p>;
 
@@ -269,6 +320,7 @@ export default function SecondaryProgressionTab({
 
       {age < 0 && <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">Choose a date on or after the birth date, or enter an age of zero or more.</p>}
       {error && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><p>Progressed chart could not be calculated: {error}</p><button type="button" onClick={() => setRetry((value) => value + 1)} className="mt-2 rounded-md border border-current px-3 py-1.5 font-medium">Retry</button></div>}
+      {transitError && transitRing && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><p>Current transit positions could not be calculated: {transitError}</p><button type="button" onClick={() => setTransitRetry((value) => value + 1)} className="mt-2 rounded-md border border-current px-3 py-1.5 font-medium">Retry</button></div>}
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 text-xs">
         {([["tri","Tri-Wheel (N+P+T)"],["bi","Bi-Wheel (N+P)"],["natal","Natal"],["progressed","Progressed"]] as const).map(([preset,label]) => (
@@ -291,18 +343,44 @@ export default function SecondaryProgressionTab({
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,65fr)_minmax(280px,35fr)]">
         <article className="min-w-0 rounded-xl border border-border bg-card p-3">
-          <h3 className="mb-2 text-sm font-semibold">Hero multi-wheel</h3>
+          <div className="mb-2 grid min-w-0 gap-2 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+            <h3 className="text-sm font-semibold">Hero multi-wheel</h3>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground sm:justify-end sm:pr-2" aria-label="Chart ring colors">
+              <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#111827]" />Natal (Inner)</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#dc2626]" />Progressed (Middle)</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#7c3aed]" />Transit (Outer)</span>
+            </div>
+          </div>
           {progressed ? (
             <div className="mx-auto aspect-square w-full max-w-[640px]">
               <ChartRenderer
                 style={style}
-                ascendant={natalRing ? data.ascendant : progressedAsc}
-                planets={natalRing ? data.planets.filter((planet) => chartPlanetVisible(planet, preferences)) : visiblePlanets}
-                points={natalRing ? data.points.filter((point) => chartPointVisible(point, preferences)) : visiblePoints}
-                houseCusps={natalRing ? data.houseCusps : houseCusps}
+                ascendant={data.ascendant}
+                planets={data.planets.filter((planet) => chartPlanetVisible(planet, preferences))}
+                points={data.points.filter((point) => chartPointVisible(point, preferences))}
+                houseCusps={data.houseCusps}
+                midheaven={data.mc}
                 secondaryCusps={progressedRing ? (showBhavaCusps ? progressedCuspLongitudes : []) : []}
+                aspectFilter={aspectFilter}
                 varga={1}
-                overlay={progressedRing ? [progressedAsc, progressedMc, ...visiblePlanets, ...visiblePoints] : []}
+                ringLayers={[
+                  ...(natalRing ? [{
+                    layer: "natal" as const,
+                    tag: "N",
+                    bodies: [data.ascendant, { ...data.mc, name: "MC", symbol: "MC" }, ...data.planets.filter((planet) => chartPlanetVisible(planet, preferences)), ...data.points.filter((point) => chartPointVisible(point, preferences))],
+                  }] : []),
+                  ...(progressedRing ? [{
+                    layer: "progressed" as const,
+                    tag: "P",
+                    bodies: [progressedAsc, { ...progressedMc, name: "MC", symbol: "MC" }, ...visiblePlanets, ...visiblePoints],
+                  }] : []),
+                  ...(transitRing && transitData ? [{
+                    layer: "transit" as const,
+                    tag: "T",
+                    bodies: [transitData.ascendant, { ...transitData.mc, name: "MC", symbol: "MC" }, ...transitData.planets.filter((planet) => chartPlanetVisible(planet, preferences)), ...transitData.points.filter((point) => chartPointVisible(point, preferences))],
+                  }] : []),
+                ]}
+                overlay={style !== "placidus" && progressedRing ? [progressedAsc, progressedMc, ...visiblePlanets, ...visiblePoints] : []}
                 overlayTag="P"
                 language={language}
                 houseBasedPlacement={showBhavaCusps}
@@ -322,7 +400,7 @@ export default function SecondaryProgressionTab({
               <ul className="max-h-64 space-y-1 overflow-auto text-xs">
                 {hits.slice().sort((left, right) => left.orb - right.orb).map((hit) => (
                   <li key={`${hit.p.id}-${hit.n.id}-${hit.key}`} className="flex items-center justify-between rounded-md border border-border/60 px-2 py-1.5">
-                    <span><strong>P {hit.p.name}</strong> {hit.symbol} <strong>N {hit.n.name}</strong></span>
+                    <span><strong className="text-red-600 dark:text-red-400">P {hit.p.name}</strong> {hit.symbol} <strong className="text-slate-900 dark:text-slate-100">N {hit.n.name}</strong></span>
                     <span className={hit.orb <= 1 ? "font-semibold text-emerald-700 dark:text-emerald-300" : "text-muted-foreground"}>{hit.orb.toFixed(2)}°</span>
                   </li>
                 ))}
@@ -334,13 +412,14 @@ export default function SecondaryProgressionTab({
               <h3 className="border-b border-border px-3 py-2 text-sm font-semibold">Multi-ring positions</h3>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
-                  <thead><tr className="text-left text-muted-foreground"><th className="px-3 py-2">Planet</th><th>Natal</th><th>Progressed</th>{transitRing && <th>Transit</th>}</tr></thead>
+                  <thead><tr className="text-left text-muted-foreground"><th className="px-3 py-2">Planet</th><th>Natal</th><th className="text-red-600 dark:text-red-400">Progressed</th>{transitRing && <th className="text-violet-700 dark:text-violet-300">Transit</th>}</tr></thead>
                   <tbody className="divide-y divide-border">
                     {["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn","Rahu","Ketu"].map((name) => {
                       const natal = data.planets.find((planet) => planet.name === name);
                       const progress = visiblePlanets.find((planet) => planet.name === name);
                       if (!natal && !progress) return null;
-                      return <tr key={name}><th className="px-3 py-2 text-left">{name}</th><td>{natal ? formatDms(natal.longitude) : "—"}</td><td className="text-[#0284c7]">{progress ? formatDms(progress.longitude) : "—"}</td>{transitRing && <td className="text-[#7c3aed]">—</td>}</tr>;
+                      const transit = transitData?.planets.find((planet) => planet.name === name);
+                      return <tr key={name}><th className="px-3 py-2 text-left">{name}</th><td>{natal ? formatDms(natal.longitude) : "—"}</td><td className="text-red-600 dark:text-red-400">{progress ? formatDms(progress.longitude) : "—"}</td>{transitRing && <td className="text-violet-700 dark:text-violet-300">{transit ? formatDms(transit.longitude) : transitLoading ? "Loading…" : "—"}</td>}</tr>;
                     })}
                   </tbody>
                 </table>

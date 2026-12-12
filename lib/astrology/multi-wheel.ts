@@ -1,5 +1,32 @@
 export type MultiWheelMode = "single" | "bi" | "tri";
 
+export type PlacidusRingVisibility = { natal: boolean; progressed: boolean; transit: boolean };
+export type PlacidusRingGeometry = {
+  core: [number, number];
+  natal: [number, number] | null;
+  progressed: [number, number] | null;
+  zodiac: [number, number];
+  transit: [number, number] | null;
+  angles: [number, number];
+};
+
+export const PLACIDUS_RING_COLORS = {
+  natal: "#111827",
+  progressed: "#dc2626",
+  transit: "#7c3aed",
+} as const;
+
+export function getPlacidusRingGeometry(visible: PlacidusRingVisibility): PlacidusRingGeometry {
+  return {
+    core: [0, 120],
+    natal: visible.natal ? visible.progressed ? [120, 220] : [140, 320] : null,
+    progressed: visible.progressed ? [220, 310] : null,
+    zodiac: [310, 370],
+    transit: visible.transit ? [370, 470] : null,
+    angles: [470, 500],
+  };
+}
+
 export type RadialGeometry = {
   mode: MultiWheelMode;
   core: [number, number];
@@ -35,13 +62,23 @@ export function spreadRingDegrees(longitudes: number[], minGap: number): number[
     .map((longitude, index) => ({ longitude: normalizeLongitude(longitude), index }))
     .sort((left, right) => left.longitude - right.longitude);
   const placements = sorted.map(({ longitude }) => longitude);
-  for (let index = 1; index < placements.length; index += 1) {
-    if (placements[index] - placements[index - 1] < minGap) {
-      placements[index] = placements[index - 1] + minGap;
+  if (placements.length === 1) return [placements[0]];
+
+  const gap = Number.isFinite(minGap)
+    ? Math.max(0, Math.min(minGap, 360 / placements.length))
+    : 360 / placements.length;
+  for (let iteration = 0; iteration < 128; iteration += 1) {
+    let changed = false;
+    for (let index = 0; index < placements.length; index += 1) {
+      const nextIndex = (index + 1) % placements.length;
+      const next = placements[nextIndex] + (nextIndex === 0 ? 360 : 0);
+      const deficit = gap - (next - placements[index]);
+      if (deficit <= 1e-6) continue;
+      placements[index] -= deficit / 2;
+      placements[nextIndex] += deficit / 2;
+      changed = true;
     }
-  }
-  if (placements.length > 1 && placements[placements.length - 1] - placements[0] > 360 - minGap) {
-    placements[0] = placements[0];
+    if (!changed) break;
   }
   const result = new Array<number>(longitudes.length);
   sorted.forEach(({ index }, sortedIndex) => {
