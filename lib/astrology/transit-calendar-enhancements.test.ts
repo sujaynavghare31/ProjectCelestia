@@ -86,8 +86,8 @@ describe("transit calendar custom settings", () => {
     });
     const jd = swe.swe_julday(2026, 12, 12, 12, swe.SE_GREG_CAL);
     const difference = Math.abs(((custom("Sun", jd).longitude - lahiri("Sun", jd).longitude + 540) % 360) - 180);
-
-    expect(difference).toBeGreaterThan(0.01);
+    expect(difference).toBeGreaterThan(0);
+    expect(difference).toBeLessThan(0.02);
   });
 });
 

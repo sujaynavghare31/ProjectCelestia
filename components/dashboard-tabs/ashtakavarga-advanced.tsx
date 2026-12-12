@@ -42,7 +42,10 @@ export default function AshtakavargaAdvanced({ data }: { data: EphemerisResponse
   const positions = useMemo(() => data.planets.map(({ name, sign }) => ({ name, sign })), [data.planets]);
   const ascendantSign = data.ascendant.sign;
   const bav = useMemo(() => calculateAshtakavarga(positions, { name: "Ascendant", sign: ascendantSign }), [positions, ascendantSign]);
-  const reduced = useMemo(() => advancedAshtakavarga(bav.rows, positions), [bav.rows, positions]);
+  const reduced = useMemo(
+    () => subtab === "shodhana" ? advancedAshtakavarga(bav.rows, positions) : [],
+    [bav.rows, positions, subtab],
+  );
   const sav = savAnalysis(bav.sarvashtakavarga, ascendantSign);
 
   useEffect(() => {
@@ -74,7 +77,7 @@ export default function AshtakavargaAdvanced({ data }: { data: EphemerisResponse
       </Card>
 
       <div role="tablist" aria-label="Ashtakavarga detail views" className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1">
-        {([["bav","BAV"],["prastara","Prastara · Kakshya"],["natal","Natal Kakshya"],["shodhana","Shodhana · Pinda"]] as const).map(([key,label]) =>
+        {([["bav","SAV & BAV"],["prastara","Prastara · Kakshya"],["natal","Natal Kakshya"],["shodhana","Shodhana · Pinda"]] as const).map(([key,label]) =>
           <button key={key} type="button" role="tab" aria-selected={subtab === key} onClick={() => setSubtab(key)} className={`rounded-lg px-3 py-2 text-xs ${subtab === key ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{label}</button>
         )}
       </div>
@@ -82,7 +85,7 @@ export default function AshtakavargaAdvanced({ data }: { data: EphemerisResponse
       {subtab === "bav" && (
         <Card title="BAV · Bhinnashtakavarga" note="Select a planet or Lagna. All includes the seven planet rows, SAV, and Lagna separately.">
           <div className="mb-3 flex flex-wrap gap-1">{ALL_TARGET_NAMES.map((name) => <button key={name} type="button" onClick={() => setPlanet(name === "Lagna" ? "Lagna" : name)} className={`rounded-md px-2.5 py-1 text-xs ${planet === name ? "bg-primary text-primary-foreground" : "border border-border"}`}>{name}</button>)}</div>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-[40%_60%]">
             <AshtakavargaKundli data={data} style="diamond" />
             <table className="w-full min-w-[720px] border-collapse text-center text-xs">
               <SignHeader ascendantSign={ascendantSign} />

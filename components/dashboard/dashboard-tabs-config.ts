@@ -11,6 +11,7 @@ export type DashboardTab =
   | "aspects"
   | "midpoints"
   | "ashtakavarga"
+  | "strength"
   | "medical"
   | "transit-calendar"
   | "jamakkol"
@@ -25,14 +26,11 @@ export type DashboardTab =
 export type DashaSystem = "vimshottari" | "chara" | "ashtottari" | "yogini" | "kalachakra";
 export type DashaSeed = "moon" | "ascendant" | "sun" | "ascendant-lord";
 export const STRENGTH_SUBTABS = [
-  ["ashtakavarga", "Ashtakavarga"],
   ["shadbala", "Shadbala"],
-  ["vimshopaka", "Vimshopaka"],
   ["bhavabala", "Bhava bala"],
-  ["dignities", "Essential dignities"],
-  ["yogas", "Yogas"],
-  ["upagrahas", "Upagrahas"],
+  ["vimshopaka", "Vimshopaka"],
   ["residential", "Residential Strength"],
+  ["dignities", "Essential Dignities"],
 ] as const;
 export type StrengthSubtab = (typeof STRENGTH_SUBTABS)[number][0];
 
@@ -40,9 +38,10 @@ export const DASHBOARD_TABS: Array<{ id: DashboardTab; label: string }> = [
   { id: "core", label: "Core Dashboard" },
   { id: "dasha", label: "Dasha Systems" },
   { id: "vargas", label: "Vargas" },
-  { id: "ashtakavarga", label: "Ashtakavarga & Strength" },
+  { id: "ashtakavarga", label: "Ashtakavarga" },
+  { id: "strength", label: "Strength" },
+  { id: "aspects", label: "Aspects & Yogas" },
   { id: "transit-calendar", label: "Transit Calendar" },
-  { id: "aspects", label: "Drishti & Aspects" },
   { id: "medical", label: "Prediction" },
   { id: "kp", label: "KP Astrology" },
   { id: "jaimini", label: "Jaimini" },
@@ -62,6 +61,8 @@ const PRIMARY_DASHBOARD_TAB_IDS = new Set<DashboardTab>([
   "dasha",
   "vargas",
   "ashtakavarga",
+  "strength",
+  "aspects",
   "transit-calendar",
   "kp",
   "jaimini",

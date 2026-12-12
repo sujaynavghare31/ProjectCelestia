@@ -118,6 +118,13 @@ export function useDashboardUrlHydration({
   useEffect(() => {
     const syncTab = () => {
       const { tab: nextTab, replacementSearch } = dashboardTabFromLocation(window.location.pathname, window.location.search);
+      if (nextTab !== "strength") {
+        const params = new URLSearchParams(window.location.search);
+        if (params.has("vim")) {
+          params.delete("vim");
+          window.history.replaceState(window.history.state, "", `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}${window.location.hash}`);
+        }
+      }
       if (replacementSearch !== null) {
         window.history.replaceState(window.history.state, "", `${window.location.pathname}${replacementSearch}${window.location.hash}`);
       }

@@ -254,7 +254,7 @@ export function KundaliDashboard({
   const chartStyle = useKundaliStore((state) => state.chartStyle);
   const houseSystem = useKundaliStore((state) => state.houseSystem);
   const carterZodiac = useKundaliStore((state) => state.carterZodiac);
-  const [strengthSubtab, setStrengthSubtab] = useState<StrengthSubtab>("ashtakavarga");
+  const [strengthSubtab, setStrengthSubtab] = useState<StrengthSubtab>("shadbala");
   const midpointPreferences = useKundaliStore((state) => state.midpointPreferences);
   const varga = useKundaliStore((state) => state.varga);
   const decimalDegrees = useKundaliStore((state) => state.decimalDegrees);
@@ -1189,7 +1189,13 @@ export function KundaliDashboard({
     onChartStyleChange: handleChartStyleChange,
     onAdjustSeconds: adjustBirthTime,
     onMidpointPreferencesChange: setMidpointPreferences,
-    onStrengthSubtabChange: setStrengthSubtab,
+    onStrengthSubtabChange: (subtab) => {
+      setStrengthSubtab(subtab);
+      const params = new URLSearchParams(window.location.search);
+      if (subtab === "vimshopaka") params.set("vim", "shodashavarga");
+      else params.delete("vim");
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}${window.location.hash}`);
+    },
     onDashaSystemChange: setDashaSystem,
     onDashaSeedChange: setDashaSeed,
   };

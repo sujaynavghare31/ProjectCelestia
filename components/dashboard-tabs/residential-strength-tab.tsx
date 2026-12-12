@@ -39,7 +39,7 @@ export default function ResidentialStrengthTab({
   ChartRenderer: ComponentType<ChartRendererProps>;
 }) {
   const [frameKind, setFrameKind] = useState<"sripati" | "madhya" | "start">("sripati");
-  const [showPoints, setShowPoints] = useState(true);
+  const [showPoints, setShowPoints] = useState(false);
   const [style, setStyle] = useState<ChartStyle>(chartStyle === "placidus" || chartStyle === "bhava" ? "bhava" : chartStyle);
 
   const result = useMemo(() => {
@@ -47,10 +47,17 @@ export default function ResidentialStrengthTab({
     let frame: BhavaFrame;
     if (frameKind === "sripati") frame = sripatiFrame(data.ascendant.longitude, data.mc.longitude);
     else frame = frameFromCusps(data.houseCusps.map((cusp) => cusp.longitude), frameKind);
+    const coreNames = new Set(["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu", "Ascendant"]);
+    const planets = data.planets.filter((planet) => coreNames.has(planet.name) && chartPlanetVisible(planet, preferences));
     const bodies: PlanetPosition[] = [
       data.ascendant,
-      ...data.planets.filter((planet) => chartPlanetVisible(planet, preferences)),
-      ...(showPoints ? data.points.filter((point) => chartPointVisible(point, preferences)) : []),
+      ...planets,
+      ...(showPoints
+        ? data.planets.filter((planet) => ["Uranus", "Neptune", "Pluto"].includes(planet.name) && chartPlanetVisible(planet, preferences))
+        : []),
+      ...(showPoints
+        ? data.points.filter((point) => ["Gulika", "Mandi", "Part of Fortune", "Uranus", "Neptune", "Pluto"].includes(point.name) && chartPointVisible(point, preferences))
+        : []),
     ];
     const rows = bodies.map((body) => residentialStrength(body.longitude, frame, body.name));
     rows.sort((a, b) => a.bhava - b.bhava || a.longitude - b.longitude);
@@ -93,7 +100,7 @@ export default function ResidentialStrengthTab({
             <option value="diamond">North</option><option value="south">South</option><option value="east">East</option><option value="bhava">Bhava</option>
           </select>
         </label>
-        <label className="inline-flex items-center gap-2 pb-2"><input type="checkbox" checked={showPoints} onChange={(event) => setShowPoints(event.target.checked)} />Show points</label>
+        <label className="inline-flex items-center gap-2 pb-2"><input type="checkbox" checked={showPoints} onChange={(event) => setShowPoints(event.target.checked)} />Include outer &amp; special points</label>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

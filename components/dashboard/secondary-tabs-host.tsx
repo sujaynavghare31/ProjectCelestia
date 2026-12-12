@@ -92,6 +92,9 @@ const PredictionTab = dynamic(() => import("@/components/dashboard-tabs/predicti
 const TransitCalendarTab = dynamic(() => import("@/components/dashboard-tabs/transit-calendar-tab"), {
   loading: () => <CelestiaLoader label="Loading Transit Calendar…" sublabel="Preparing planetary transit windows…" tone="calendar" />,
 });
+const AspectsAndYogasTab = dynamic(() => import("@/components/dashboard-tabs/aspects-and-yogas-tab"), {
+  loading: () => <CelestiaLoader label="Preparing aspects and yogas…" sublabel="Loading planetary relationship analysis…" tone="dashboard" />,
+});
 
 type RetainedTabProps = { active: boolean; retained: boolean; children: ReactNode };
 
@@ -280,7 +283,7 @@ export default function SecondaryTabsHost({
       </RetainedTab>
       <RetainedTab active={dashboardTab === "aspects"} retained={visitedTabs.has("aspects")}>
         {visitedTabs.has("aspects") && (
-          <AspectsTab data={context.displayData} language={context.language} useSignIcons={context.viewPreferences.useSignIcons} />
+          <AspectsAndYogasTab data={context.displayData} language={context.language} useSignIcons={context.viewPreferences.useSignIcons} />
         )}
       </RetainedTab>
       <RetainedTab active={dashboardTab === "midpoints"} retained={visitedTabs.has("midpoints")}>
@@ -302,21 +305,36 @@ export default function SecondaryTabsHost({
       <RetainedTab active={dashboardTab === "ashtakavarga"} retained={visitedTabs.has("ashtakavarga")}>
         {visitedTabs.has("ashtakavarga") && (
           <div className="space-y-5">
-            <div role="tablist" aria-label="Ashtakavarga and strength" className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-sm">
-              {STRENGTH_SUBTABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={context.strengthSubtab === id} onClick={() => callbacks.onStrengthSubtabChange(id)} className={`rounded-lg px-3 py-2 text-xs ${context.strengthSubtab === id ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>{label}</button>)}
-            </div>
-            {context.strengthSubtab === "ashtakavarga" && (
-              <>
-                <AshtakavargaTab data={context.displayData} language={context.language} useSignIcons={context.viewPreferences.useSignIcons} />
-                {context.displayData && <section className="rounded-xl border border-border bg-card p-4 shadow-sm"><h3 className="mb-2 text-sm font-semibold">Ashtakavarga kundli (bindus only)</h3><AshtakavargaKundli data={context.displayData} style={context.chartStyle === "south" ? "south" : "diamond"} /></section>}
-                {context.displayData && <AshtakavargaAdvanced data={context.displayData} />}
-              </>
+            {context.displayData ? <AshtakavargaAdvanced data={context.displayData} /> : (
+              <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Load a chart to calculate Ashtakavarga.</p>
             )}
+          </div>
+        )}
+      </RetainedTab>
+      <RetainedTab active={dashboardTab === "strength"} retained={visitedTabs.has("strength")}>
+        {visitedTabs.has("strength") && (
+          <div className="space-y-5">
+            <div role="tablist" aria-label="Strength analysis" className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-sm">
+              {STRENGTH_SUBTABS.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={context.strengthSubtab === id}
+                  onClick={() => callbacks.onStrengthSubtabChange(id)}
+                  className={`rounded-lg px-3 py-2 text-xs ${context.strengthSubtab === id ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             {context.strengthSubtab === "dignities" && <EssentialDignitiesCard data={context.displayData} />}
             {context.strengthSubtab === "residential" && (
               <ResidentialStrengthTab data={context.displayData} chartStyle={context.chartStyle} language={context.language} preferences={context.viewPreferences} ChartRenderer={SvgChart} />
             )}
-            {context.strengthSubtab !== "ashtakavarga" && context.strengthSubtab !== "dignities" && context.strengthSubtab !== "residential" && <StrengthAnalysisTab data={context.displayData} section={context.strengthSubtab} />}
+            {context.strengthSubtab !== "dignities" && context.strengthSubtab !== "residential" && (
+              <StrengthAnalysisTab data={context.displayData} section={context.strengthSubtab} />
+            )}
           </div>
         )}
       </RetainedTab>

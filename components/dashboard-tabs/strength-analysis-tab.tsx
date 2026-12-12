@@ -306,11 +306,18 @@ function UpagrahaTable({ data }: { data: EphemerisResponse }) {
         <table className="w-full min-w-[620px] rounded-md border border-border text-sm text-left divide-y divide-border">
           <thead className="bg-muted/10 text-muted-foreground">
             <tr className="divide-x divide-border">
-              {["Upagraha", "Longitude", "Nakshatra / Swami", "Raw Longitude"].map((heading) => <th key={heading} className="whitespace-nowrap px-4 py-3 font-medium">{heading}</th>)}
+              {["Upagraha", "Sign & Degree", "Nakshatra / Pada", "Lord"].map((heading) => <th key={heading} className="whitespace-nowrap px-4 py-3 font-medium">{heading}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-border bg-card">
-            {rows.map((row) => <tr key={row.name} className="divide-x divide-border"><th className="whitespace-nowrap px-4 py-3 font-medium text-foreground">{row.name}</th><td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{degreeToDms(row.degree)}</td><td className="whitespace-nowrap px-4 py-3">{row.nakshatra}, {row.lord}</td><td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{row.longitude.toFixed(6)}° · {row.signName}</td></tr>)}
+            {rows.map((row) => (
+              <tr key={row.name} className="divide-x divide-border" title={`${row.longitude.toFixed(6)}°`}>
+                <th className="whitespace-nowrap px-4 py-3 font-medium text-foreground">{row.name}</th>
+                <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{row.signName} {degreeToDms(row.degree)}</td>
+                <td className="whitespace-nowrap px-4 py-3">{row.nakshatra}</td>
+                <td className="whitespace-nowrap px-4 py-3">{row.lord}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
         {upagrahas.loading && <p className="mt-2 text-xs text-muted-foreground">Calculating sunrise-based upagrahas…</p>}

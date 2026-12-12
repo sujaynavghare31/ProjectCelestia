@@ -107,6 +107,11 @@ export default function SecondaryProgressionTab({
   });
   const [cuspSystem, setCuspSystem] = useState<CuspSystem>("placidus");
   const [view, setView] = useState<"grid" | "list">("grid");
+  const [wheelPreset, setWheelPreset] = useState<"tri" | "bi" | "natal" | "progressed">("tri");
+  const [natalRing, setNatalRing] = useState(true);
+  const [progressedRing, setProgressedRing] = useState(true);
+  const [transitRing, setTransitRing] = useState(true);
+  const [aspectFilter, setAspectFilter] = useState<"P-N" | "T-N" | "N-N" | "Off">("P-N");
   const [progressed, setProgressed] = useState<EphemerisResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -265,10 +270,84 @@ export default function SecondaryProgressionTab({
       {age < 0 && <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">Choose a date on or after the birth date, or enter an age of zero or more.</p>}
       {error && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><p>Progressed chart could not be calculated: {error}</p><button type="button" onClick={() => setRetry((value) => value + 1)} className="mt-2 rounded-md border border-current px-3 py-1.5 font-medium">Retry</button></div>}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <article className="rounded-xl border border-border bg-card p-3"><h3 className="mb-2 text-sm font-semibold">Natal chart</h3><div className="aspect-square"><ChartRenderer style={style} ascendant={data.ascendant} planets={data.planets.filter((planet) => chartPlanetVisible(planet, preferences))} points={data.points.filter((point) => chartPointVisible(point, preferences))} houseCusps={data.houseCusps} varga={1} language={language} houseBasedPlacement={showBhavaCusps} preferences={{ ...preferences, showBhavaCusps }} /></div></article>
-        <article className="rounded-xl border border-border bg-card p-3"><h3 className="mb-2 text-sm font-semibold">Progressed chart</h3>{progressed ? <div className="aspect-square"><ChartRenderer style={style} ascendant={progressedAsc} planets={visiblePlanets} points={visiblePoints} houseCusps={houseCusps} secondaryCusps={showBhavaCusps ? progressedCuspLongitudes : []} varga={1} language={language} houseBasedPlacement={showBhavaCusps} preferences={{ ...preferences, showBhavaCusps }} /></div> : <div className="grid aspect-square place-items-center"><div className="w-full">{loading && !error ? <CelestiaLoader compact tone="dashboard" label="Calculating secondary progression" sublabel="Calculating progressed positions and houses…" activity="Calculating positions" /> : <p className="text-center text-xs text-muted-foreground">{error ? "See the calculation error above." : "Choose a valid date or age to calculate a progressed chart."}</p>}</div></div>}</article>
-        <article className="rounded-xl border border-border bg-card p-3"><h3 className="mb-2 text-sm font-semibold">Superimposed chart</h3>{progressed ? <><div className="aspect-square"><ChartRenderer style={style} ascendant={data.ascendant} planets={data.planets.filter((planet) => chartPlanetVisible(planet, preferences))} points={data.points.filter((point) => chartPointVisible(point, preferences))} houseCusps={data.houseCusps} secondaryCusps={showBhavaCusps ? progressedCuspLongitudes : []} varga={1} overlay={[progressedAsc, progressedMc, ...visiblePlanets, ...visiblePoints]} overlayTag="P" language={language} houseBasedPlacement={showBhavaCusps} preferences={{ ...preferences, showBhavaCusps }} /></div><p className="text-center text-xs text-muted-foreground">P = {progressionType[0].toUpperCase() + progressionType.slice(1)} progressed</p></> : <div className="grid aspect-square place-items-center"><div className="w-full">{loading && !error ? <CelestiaLoader compact tone="dashboard" label="Preparing natal overlay" sublabel="Placing progressed bodies on the birth chart…" activity="Building chart overlay" /> : <p className="text-center text-xs text-muted-foreground">{error ? "See the calculation error above." : "The overlay will appear after the progressed chart is ready."}</p>}</div></div>}</article>
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 text-xs">
+        {([["tri","Tri-Wheel (N+P+T)"],["bi","Bi-Wheel (N+P)"],["natal","Natal"],["progressed","Progressed"]] as const).map(([preset,label]) => (
+          <button key={preset} type="button" aria-pressed={wheelPreset === preset} onClick={() => {
+            setWheelPreset(preset);
+            setNatalRing(preset !== "progressed");
+            setProgressedRing(preset !== "natal");
+            setTransitRing(preset === "tri");
+          }} className={`rounded-md border px-2.5 py-1.5 ${wheelPreset === preset ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>{label}</button>
+        ))}
+        <span className="mx-1 h-5 border-l border-border" />
+        <label className="inline-flex items-center gap-1"><input type="checkbox" checked={natalRing} onChange={(event) => setNatalRing(event.target.checked)} />Natal</label>
+        <label className="inline-flex items-center gap-1"><input type="checkbox" checked={progressedRing} onChange={(event) => setProgressedRing(event.target.checked)} />Progressed</label>
+        <label className="inline-flex items-center gap-1"><input type="checkbox" checked={transitRing} onChange={(event) => setTransitRing(event.target.checked)} />Transit</label>
+        <span className="mx-1 h-5 border-l border-border" />
+        {(["P-N","T-N","N-N","Off"] as const).map((filter) => (
+          <button key={filter} type="button" aria-pressed={aspectFilter === filter} onClick={() => setAspectFilter(filter)} className={`rounded-full px-2 py-1 ${aspectFilter === filter ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{filter}</button>
+        ))}
+      </div>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,65fr)_minmax(280px,35fr)]">
+        <article className="min-w-0 rounded-xl border border-border bg-card p-3">
+          <h3 className="mb-2 text-sm font-semibold">Hero multi-wheel</h3>
+          {progressed ? (
+            <div className="mx-auto aspect-square w-full max-w-[640px]">
+              <ChartRenderer
+                style={style}
+                ascendant={natalRing ? data.ascendant : progressedAsc}
+                planets={natalRing ? data.planets.filter((planet) => chartPlanetVisible(planet, preferences)) : visiblePlanets}
+                points={natalRing ? data.points.filter((point) => chartPointVisible(point, preferences)) : visiblePoints}
+                houseCusps={natalRing ? data.houseCusps : houseCusps}
+                secondaryCusps={progressedRing ? (showBhavaCusps ? progressedCuspLongitudes : []) : []}
+                varga={1}
+                overlay={progressedRing ? [progressedAsc, progressedMc, ...visiblePlanets, ...visiblePoints] : []}
+                overlayTag="P"
+                language={language}
+                houseBasedPlacement={showBhavaCusps}
+                preferences={{ ...preferences, showBhavaCusps }}
+              />
+            </div>
+          ) : (
+            <div className="grid aspect-square place-items-center">
+              <div className="w-full">{loading && !error ? <CelestiaLoader compact tone="dashboard" label="Preparing hero multi-wheel" sublabel="Calculating natal and progressed rings…" activity="Building chart rings" /> : <p className="text-center text-xs text-muted-foreground">{error ? "See the calculation error above." : "The hero wheel appears when progressed positions are ready."}</p>}</div>
+            </div>
+          )}
+        </article>
+        <aside className="min-w-0 space-y-4">
+          <section className="rounded-xl border border-border bg-card p-3">
+            <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Cross-ring aspects</h3><div className="flex gap-1 text-[11px]">{(["P-N","T-N","All"] as const).map((filter) => <button key={filter} type="button" className="rounded-full bg-muted px-2 py-1">{filter}</button>)}</div></div>
+            {progressed ? (
+              <ul className="max-h-64 space-y-1 overflow-auto text-xs">
+                {hits.slice().sort((left, right) => left.orb - right.orb).map((hit) => (
+                  <li key={`${hit.p.id}-${hit.n.id}-${hit.key}`} className="flex items-center justify-between rounded-md border border-border/60 px-2 py-1.5">
+                    <span><strong>P {hit.p.name}</strong> {hit.symbol} <strong>N {hit.n.name}</strong></span>
+                    <span className={hit.orb <= 1 ? "font-semibold text-emerald-700 dark:text-emerald-300" : "text-muted-foreground"}>{hit.orb.toFixed(2)}°</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-xs text-muted-foreground">Cross-ring aspects load with the progressed chart.</p>}
+          </section>
+          {progressed && (
+            <section className="overflow-hidden rounded-xl border border-border bg-card">
+              <h3 className="border-b border-border px-3 py-2 text-sm font-semibold">Multi-ring positions</h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead><tr className="text-left text-muted-foreground"><th className="px-3 py-2">Planet</th><th>Natal</th><th>Progressed</th>{transitRing && <th>Transit</th>}</tr></thead>
+                  <tbody className="divide-y divide-border">
+                    {["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn","Rahu","Ketu"].map((name) => {
+                      const natal = data.planets.find((planet) => planet.name === name);
+                      const progress = visiblePlanets.find((planet) => planet.name === name);
+                      if (!natal && !progress) return null;
+                      return <tr key={name}><th className="px-3 py-2 text-left">{name}</th><td>{natal ? formatDms(natal.longitude) : "—"}</td><td className="text-[#0284c7]">{progress ? formatDms(progress.longitude) : "—"}</td>{transitRing && <td className="text-[#7c3aed]">—</td>}</tr>;
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </aside>
       </div>
 
       {progressed && showBhavaCusps && (
