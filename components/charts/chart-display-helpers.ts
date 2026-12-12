@@ -61,6 +61,10 @@ export function planetChartLabelParts(
   };
 }
 
+export function planetChartCombustMarker(code: string, isCombust: boolean) {
+  return isCombust ? `${code}ᶜ` : code;
+}
+
 function signDisplay(sign: number, language: CelestialLanguage, useIcons: boolean) {
   return useIcons ? SIGN_GLYPHS[sign] : signName(SIGNS[sign], language);
 }

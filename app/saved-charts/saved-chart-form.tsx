@@ -158,7 +158,7 @@ export default function SavedChartForm({
     >
       <label className="text-sm font-medium">
         Chart name <span className="font-normal text-muted-foreground">(optional)</span>
-        <input name="chartName" maxLength={100} placeholder="Enter Jataka's name" className={INPUT_CLASS} />
+        <input name="chartName" maxLength={100} placeholder="Chart label (optional) — e.g. Study Chart" className={INPUT_CLASS} />
       </label>
       <label className="text-sm font-medium">
         Person name

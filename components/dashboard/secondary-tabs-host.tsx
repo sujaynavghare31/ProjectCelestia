@@ -9,7 +9,6 @@ import { SvgChart } from "@/components/charts/kundali-svg-chart";
 import {
   STRENGTH_SUBTABS,
   type DashboardTab,
-  type DashaLagnaMode,
   type DashaSeed,
   type DashaSystem,
   type StrengthSubtab,
@@ -139,7 +138,6 @@ export type SecondaryTabsAnalysisContext = {
   strengthSubtab: StrengthSubtab;
   dashaSystem: DashaSystem;
   dashaSeed: DashaSeed;
-  dashaLagnaMode: DashaLagnaMode;
   carterZodiac: "sayana" | "nirayanaA" | "nirayanaB";
   ayanamsa: string;
   zodiacMode: ZodiacMode;
@@ -161,7 +159,6 @@ export type SecondaryTabsCallbacks = {
   onStrengthSubtabChange: (subtab: StrengthSubtab) => void;
   onDashaSystemChange: (system: DashaSystem) => void;
   onDashaSeedChange: (seed: DashaSeed) => void;
-  onDashaLagnaModeChange: (mode: DashaLagnaMode) => void;
 };
 
 export default function SecondaryTabsHost({
@@ -278,8 +275,6 @@ export default function SecondaryTabsHost({
             onSystemChange={callbacks.onDashaSystemChange}
             seed={context.dashaSeed}
             onSeedChange={callbacks.onDashaSeedChange}
-            lagnaMode={context.dashaLagnaMode}
-            onLagnaModeChange={callbacks.onDashaLagnaModeChange}
           />
         )}
       </RetainedTab>
@@ -356,10 +351,8 @@ export default function SecondaryTabsHost({
             natalPlanets={context.data?.planets ?? []}
             active={dashboardTab === "transit-calendar"}
             profile={context.profile}
-            ayanamsa={context.ayanamsa}
-            zodiacMode={context.zodiacMode}
             customAyanamsaDegrees={context.customAyanamsaDegrees}
-            nodeType={context.nodeType}
+            ayanamsaDegrees={context.data?.ayanamsa.degrees}
           />
         )}
       </RetainedTab>

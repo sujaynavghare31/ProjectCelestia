@@ -19,6 +19,8 @@ import { calculateGulikaMandi, calculateMaandiSunDegree } from "@/lib/astrology/
 import { getBirthDateTimeError } from "@/lib/astrology/ephemeris-input";
 import { calculateKpDetails } from "@/lib/astrology/kp-calculations";
 import { consumeRateLimit } from "@/lib/server/rate-limit";
+import { normalizeCustomAyanamsaDegrees } from "@/lib/ayanamsa-utils";
+import { createEphemerisCacheKey } from "@/lib/astrology/ephemeris-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,14 +69,6 @@ function normalizeDegrees(degree: number) {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
-}
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (isRecord(value)) {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
 }
 
 function getCachedEphemeris(key: string) {
@@ -159,6 +153,9 @@ function validateRequest(value: unknown): EphemerisRequest {
   } else if (!Object.hasOwn(AYANAMSA_MODES, normalizedAyanamsa)) {
     throw new Error(`Unsupported ayanamsa. Choose one of: ${Object.keys(AYANAMSA_MODES).join(", ")}, custom.`);
   }
+  if (customAyanamsaDegrees !== undefined && (typeof customAyanamsaDegrees !== "number" || !Number.isFinite(customAyanamsaDegrees) || customAyanamsaDegrees < -360 || customAyanamsaDegrees > 360)) {
+    throw new Error("customAyanamsaDegrees must be a number from -360 to 360.");
+  }
   if (nodeType !== "true" && nodeType !== "mean") throw new Error("nodeType must be 'true' or 'mean'.");
   if (targetAge !== undefined && (typeof targetAge !== "number" || !Number.isInteger(targetAge) || targetAge < 0 || targetAge > 120)) throw new Error("targetAge must be a whole number from 0 to 120.");
   if (ageMode !== undefined && ageMode !== "completed" && ageMode !== "ongoing") throw new Error("ageMode must be 'completed' or 'ongoing'.");
@@ -184,7 +181,9 @@ function validateRequest(value: unknown): EphemerisRequest {
     zodiacMode: normalizedZodiacMode,
     calculationMode: kpMode ? "kp" : "standard",
     kp: kpMode,
-    ...(typeof customAyanamsaDegrees === "number" ? { customAyanamsaDegrees } : {}),
+    ...(typeof customAyanamsaDegrees === "number"
+      ? { customAyanamsaDegrees: normalizeCustomAyanamsaDegrees(customAyanamsaDegrees)! }
+      : {}),
     ...(typeof targetAge === "number" ? { targetAge } : {}),
     ...(ageMode !== undefined ? { ageMode } : {}),
     ...(dashaSeed !== undefined ? { dashaSeed } : {}),
@@ -212,6 +211,8 @@ function getQueryInput(request: Request): unknown {
     ayanamsa: params.get("ayanamsa"),
     nodeType: params.get("nodeType"),
   };
+  const customAyanamsa = params.get("customAyanamsa") ?? params.get("customAyanamsaDegrees");
+  if (customAyanamsa !== null) input.customAyanamsaDegrees = customAyanamsa.trim() ? Number(customAyanamsa) : Number.NaN;
   const nameFirstLetter = params.get("nameFirstLetter");
   if (nameFirstLetter !== null) {
     const initial = nameFirstLetter.trim();
@@ -244,7 +245,7 @@ function getQueryInput(request: Request): unknown {
 }
 
 async function handleEphemeris(input: EphemerisRequest, method: "GET" | "POST", startedAt: number, cacheControl?: string) {
-  const cacheKey = canonicalJson(input);
+  const cacheKey = createEphemerisCacheKey(input);
   const cached = getCachedEphemeris(cacheKey);
   if (cached) return ephemerisResponse(cached, "HIT", startedAt, method, cacheControl);
 

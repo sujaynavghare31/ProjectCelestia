@@ -35,7 +35,7 @@ const nextPeriod: DashaPeriodNode = {
 };
 
 describe("CascadingDashaTimeline", () => {
-  it("renders three Vimshottari levels by default and adds only Sookshma when enabled", () => {
+  it("renders all four Vimshottari levels by default", () => {
     const markup = renderToStaticMarkup(
       <CascadingDashaTimeline
         periods={[previousPeriod, period, nextPeriod]}
@@ -46,8 +46,8 @@ describe("CascadingDashaTimeline", () => {
     );
     const defaultRows = [...markup.matchAll(/aria-label="([^"]+) dasha periods"/g)].map((match) => match[1]);
 
-    expect(defaultRows).toEqual(["Mahadasha", "Antardasha", "Pratyantardasha"]);
-    expect(markup).toContain("Show Sookshma (4th level)");
+    expect(defaultRows).toEqual(["Mahadasha", "Antardasha", "Pratyantardasha", "Sookshma"]);
+    expect(markup).not.toContain("Show Sookshma");
     expect(markup).not.toMatch(/\b(?:Prana|Deha)\b/);
     expect(markup).not.toContain("Ketu · 01 Jan 1990");
     expect(markup).toContain(`Sun · ${formatDashaDate(Date.parse(period.end))}`);
@@ -55,6 +55,7 @@ describe("CascadingDashaTimeline", () => {
       "Mahadasha",
       "Antardasha",
       "Pratyantardasha",
+      "Sookshma",
     ]);
     expect(getTimelineLabels("vimshottari", true)).toEqual([
       "Mahadasha",

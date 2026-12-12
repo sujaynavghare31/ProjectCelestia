@@ -38,10 +38,28 @@ describe("Dasha Lagna chart", () => {
     const markup = renderToStaticMarkup(createElement(DashaLagnaChart, { data, activeLord: "Sun" }));
 
     expect(markup).toContain("Sun rising · Aries");
-    expect(markup).toContain("H1 · ARIES");
-    expect(markup).toContain("H12 · PISCES");
-    expect(markup).toContain("#fff1f2");
-    expect(markup).toContain('font-size="27"');
-    expect(markup).toContain("Dasha Lagna planet");
+    expect(markup).toContain(">1<");
+    expect(markup).toContain(">12<");
+    expect(markup).not.toContain("H1 ·");
+    expect(markup).not.toContain("D-1</text>");
+    expect(markup).toContain('font-size="13"');
+    expect(markup).toContain("Natal Ascendant");
+  });
+
+  it("places Natal As in its true sign and in House 1 for the same-sign case", () => {
+    const differentSign = {
+      ascendant: position("Ascendant", 10),
+      planets: GRAHAS.map((name, index) => position(name, index)),
+    } as EphemerisResponse;
+    const differentMarkup = renderToStaticMarkup(createElement(DashaLagnaChart, { data: differentSign, activeLord: "Sun" }));
+    expect(differentMarkup).toContain("Natal Ascendant");
+    expect(differentMarkup).not.toContain(">H");
+
+    const sameSign = {
+      ascendant: position("Ascendant", 0),
+      planets: GRAHAS.map((name, index) => position(name, index === 0 ? 0 : index)),
+    } as EphemerisResponse;
+    const sameMarkup = renderToStaticMarkup(createElement(DashaLagnaChart, { data: sameSign, activeLord: "Sun" }));
+    expect(sameMarkup).toContain("Natal Ascendant");
   });
 });

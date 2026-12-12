@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { Fragment, memo } from "react";
 import { Info } from "lucide-react";
 import type { CelestialLanguage, EphemerisResponse, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
 import { normalizePlanetHoverCode, setHoveredPlanetHighlight } from "@/lib/charts/hover-highlight";
@@ -72,6 +72,10 @@ const PLANETARY_ROW_ZEBRA = [
   "bg-[#FAF8F5] dark:bg-muted/20",
 ];
 
+export function hasInterceptedSigns(interceptedSigns: readonly number[]) {
+  return interceptedSigns.length > 0;
+}
+
 function PlanetTableComponent({
   data,
   decimal,
@@ -81,6 +85,8 @@ function PlanetTableComponent({
   interceptedSigns,
   houseSystem = "placidus",
   referenceSignIndex,
+  activeMahadasha,
+  activeAntardasha,
 }: {
   data: EphemerisResponse;
   decimal: boolean;
@@ -90,18 +96,27 @@ function PlanetTableComponent({
   interceptedSigns: number[];
   houseSystem?: "equal" | "placidus" | "carter";
   referenceSignIndex: number;
+  activeMahadasha?: string;
+  activeAntardasha?: string;
 }) {
   const tithiNumber = getBirthTithiNumber(data.planets);
   const dagdhaSigns = tithiNumber === null ? [] : dagdhaRashis(tithiNumber);
   const signConditions = buildSignConditionSummary(tithiNumber, referenceSignIndex, interceptedSigns, data.planets);
-  const rows = [
+  const visiblePlanets = data.planets.filter((planet) => chartPlanetVisible(planet, preferences));
+  const visiblePoints = data.points.filter((point) => chartPointVisible(point, preferences));
+  const coreNames = new Set(["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]);
+  const coreRows = [
     data.ascendant,
-    ...data.planets.filter((planet) => chartPlanetVisible(planet, preferences)),
-    ...data.points.filter((point) => chartPointVisible(point, preferences)),
+    ...visiblePlanets.filter((planet) => coreNames.has(planet.name)),
   ];
+  const outerRows = [
+    ...visiblePlanets.filter((planet) => ["Uranus", "Neptune", "Pluto"].includes(planet.name)),
+    ...visiblePoints,
+  ];
+  const rows = [...coreRows, ...outerRows];
   return (
     <>
-      <section aria-label="Sign conditions" className="mb-2.5 grid grid-cols-1 gap-2 rounded-xl border border-stone-200/80 bg-stone-50/50 px-4 py-2.5 sm:grid-cols-2">
+      <section aria-label="Sign conditions" className={`mb-2.5 grid grid-cols-1 gap-2 rounded-xl border border-stone-200/80 bg-stone-50/50 px-4 py-2.5 ${hasInterceptedSigns(interceptedSigns) ? "sm:grid-cols-2" : ""}`}>
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-stone-600">Dagdha Rashis (Burnt Signs)</h3>
@@ -118,16 +133,16 @@ function PlanetTableComponent({
             </ul>
           ) : <p className="mt-1 text-xs text-stone-500">None</p>}
         </div>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-stone-600">Intercepted Signs</h3>
-            <span className="text-[11px] text-stone-500">
-              {houseSystem === "equal"
-                ? "Placidus reference · None in Equal"
-                : `${houseSystem === "carter" ? "Carter" : "Placidus"} houses`}
-            </span>
-          </div>
-          {signConditions.intercepted.length ? (
+        {hasInterceptedSigns(interceptedSigns) && (
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-stone-600">Intercepted Signs</h3>
+              <span className="text-[11px] text-stone-500">
+                {houseSystem === "equal"
+                  ? "Placidus reference"
+                  : `${houseSystem === "carter" ? "Carter" : "Placidus"} houses`}
+              </span>
+            </div>
             <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
               {signConditions.intercepted.map((condition) => (
                 <li key={condition.sign} className={signConditions.dagdha.some(({ sign }) => sign === condition.sign) ? "font-semibold text-[#9F452C]" : "text-stone-800"}>
@@ -135,8 +150,8 @@ function PlanetTableComponent({
                 </li>
               ))}
             </ul>
-          ) : <p className="mt-1 text-xs text-stone-500">None at this Ascendant/latitude</p>}
-        </div>
+          </div>
+        )}
       </section>
       <div className="hidden overflow-x-auto md:block">
       <table className="w-full min-w-[1000px] table-fixed text-left text-[11px] xl:min-w-0">
@@ -153,10 +168,22 @@ function PlanetTableComponent({
             const badges = getSignConditionBadges(position.sign, dagdhaSigns, interceptedSigns);
             const detailedAvastha = data.avasthaReport?.planets.find((report) => report.planet === position.name);
             const rowTone = PLANETARY_ROW_ZEBRA[index % PLANETARY_ROW_ZEBRA.length];
+            const isMd = Boolean(activeMahadasha && position.name === activeMahadasha);
+            const isAd = Boolean(activeAntardasha && position.name === activeAntardasha);
             return (
+              <Fragment key={position.id}>
+              {position.name === "Ketu" && outerRows.length > 0 && (
+                <tr className="border-y border-stone-200/80 bg-stone-50/70 dark:border-stone-800 dark:bg-stone-900/40">
+                  <td colSpan={10} className="px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-stone-500">Outer planets &amp; special points</td>
+                </tr>
+              )}
               <tr key={position.id} data-planet={normalizePlanetHoverCode(position.name)} onMouseEnter={() => setHoveredPlanetHighlight(position.name)} onMouseLeave={() => setHoveredPlanetHighlight(null)} className={`${rowTone} text-slate-900 transition-colors hover:brightness-[0.98]`}>
                 <td className={`sticky left-0 z-10 min-w-[108px] px-2 py-1.5 font-semibold xl:px-2.5 ${rowTone}`}>
-                  <span className="block whitespace-nowrap">{preferences.usePlanetIcons && <PlanetMark name={position.name} label={position.symbol} enabled />} {planetName(position.name, language, position.name)}</span>
+                  <span className="block whitespace-nowrap">{preferences.usePlanetIcons && <PlanetMark name={position.name} label={position.symbol} enabled />} {planetName(position.name, language, position.name)}
+                    {isMd && isAd && <span className="ml-1.5 inline-flex rounded-full border border-amber-300/70 bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-amber-800">MD · AD</span>}
+                    {isMd && !isAd && <span className="ml-1.5 inline-flex rounded-full border border-amber-300/70 bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-amber-800">MD</span>}
+                    {!isMd && isAd && <span className="ml-1.5 inline-flex rounded-full border border-sky-300/70 bg-sky-50 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-sky-800">AD</span>}
+                  </span>
                   {(detailedAvastha?.isCombust || vargottama) && (
                     <div className="mt-0.5 flex flex-wrap items-center gap-1">
                       {detailedAvastha?.isCombust && <span title="Combust (Asta): planet is within combustion orb of the Sun" className="cursor-help inline-flex rounded bg-accent px-1 py-0.5 text-[11px] font-medium leading-none text-accent-foreground">Combusted</span>}
@@ -199,6 +226,7 @@ function PlanetTableComponent({
                   ) : "—"}
                 </td>
               </tr>
+              </Fragment>
             );
           })}
         </tbody>
@@ -220,16 +248,27 @@ function PlanetTableComponent({
                 const vargottama = position.name !== "Ascendant" && position.sign === getVargaSign(position, 9);
                 const detailedAvastha = data.avasthaReport?.planets.find((report) => report.planet === position.name);
                 const badges = getSignConditionBadges(position.sign, dagdhaSigns, interceptedSigns);
+                const isMd = Boolean(activeMahadasha && position.name === activeMahadasha);
+                const isAd = Boolean(activeAntardasha && position.name === activeAntardasha);
                 const motionLabel = nodeType === "true" && (position.name === "Rahu" || position.name === "Ketu") && position.motion === "D"
                   ? "Direct"
                   : position.motion === "R" ? "Retrograde" : "Direct";
                 const rowTone = PLANETARY_ROW_ZEBRA[index % PLANETARY_ROW_ZEBRA.length];
 
                 return (
+                   <Fragment key={position.id}>
+                  {position.name === "Ketu" && outerRows.length > 0 && (
+                    <tr className="border-y border-stone-200/80 bg-stone-50/70">
+                      <td colSpan={9} className="px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-stone-500">Outer planets &amp; special points</td>
+                    </tr>
+                  )}
                   <tr key={position.id} data-planet={normalizePlanetHoverCode(position.name)} onMouseEnter={() => setHoveredPlanetHighlight(position.name)} onMouseLeave={() => setHoveredPlanetHighlight(null)} className={`${rowTone} border-t border-slate-900/5 text-foreground transition-colors hover:brightness-[0.98]`}>
                     <th scope="row" className={`sticky left-0 z-10 min-w-[110px] whitespace-nowrap px-3 py-2 text-left font-semibold ${rowTone}`}>
                       {preferences.usePlanetIcons && <PlanetMark name={position.name} label={position.symbol} enabled />}
                       {planetName(position.name, language, position.name)}
+                      {isMd && isAd && <span className="ml-1 inline-flex rounded-full border border-amber-300/70 bg-amber-50 px-1 py-0.5 text-[9px] leading-none text-amber-800">MD · AD</span>}
+                      {isMd && !isAd && <span className="ml-1 inline-flex rounded-full border border-amber-300/70 bg-amber-50 px-1 py-0.5 text-[9px] leading-none text-amber-800">MD</span>}
+                      {!isMd && isAd && <span className="ml-1 inline-flex rounded-full border border-sky-300/70 bg-sky-50 px-1 py-0.5 text-[9px] leading-none text-sky-800">AD</span>}
                       {(detailedAvastha?.isCombust || vargottama) && (
                         <span className="mt-1 flex flex-wrap gap-1">
                           {detailedAvastha?.isCombust && <span title="Combust (Asta): planet is within combustion orb of the Sun" className="cursor-help rounded bg-white/80 px-1 py-0.5 text-[10px] font-medium text-slate-800">Combusted</span>}
@@ -267,6 +306,7 @@ function PlanetTableComponent({
                       ) : "—"}
                     </td>
                   </tr>
+                  </Fragment>
                 );
               })}
             </tbody>

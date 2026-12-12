@@ -151,7 +151,8 @@ export function useDashboardUrlHydration({
     const store = useKundaliStore.getState();
     store.setProfile(birthProfile);
     store.setZodiacMode(payload.z);
-    if (payload.ay) store.setAyanamsa(payload.ay);
+    if (payload.ay) store.setAyanamsa(payload.ay, payload.ca);
+    if (payload.ca !== undefined) store.setCustomAyanamsaDegrees(payload.ca);
     store.setHouseSystem(payload.hs);
     store.setChartStyle(payload.st);
     store.setVarga(payload.vg);

@@ -7,6 +7,7 @@ import { AstroDateSelect, AstroTimeSelect } from "@/components/ui/astro-date-tim
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useKundaliStore } from "@/lib/kundali-store";
 import { AYANAMSA_OPTIONS } from "@/lib/ayanamsa-options";
+import { CustomAyanamsaInput } from "@/components/ui/custom-ayanamsa-input";
 
 const CHART_STYLES: Array<{ value: ChartStyle; label: string }> = [
   { value: "diamond", label: "North" },
@@ -126,7 +127,7 @@ export default function ChartControls({
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 lg:flex-nowrap lg:gap-x-2">
           <div className="min-w-0">
             <p className="whitespace-nowrap text-sm font-semibold" title="Primary chart · D1">D1 · Rashi</p>
-            <p className="mt-0.5 whitespace-nowrap text-xs text-muted-foreground" title={chartMode === "transit" ? "Live moment chart" : "Birth chart"}>{chartMode === "transit" ? "Live" : "Birth"}</p>
+            <p className="mt-0.5 whitespace-nowrap text-xs text-muted-foreground" title={chartMode === "transit" ? "Live moment chart" : "Birth chart"}>{chartMode === "transit" ? "Current Sky · Prashna" : "Natal Chart"}</p>
           </div>
           <span aria-label={ascendantLabel} title={ascendantLabel} className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-primary/30 bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground lg:shrink-0">
             <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
@@ -287,6 +288,8 @@ export function CoreCalculationControls({ ayanamsaDegrees }: { ayanamsaDegrees?:
   const setZodiacMode = useKundaliStore((state) => state.setZodiacMode);
   const ayanamsa = useKundaliStore((state) => state.ayanamsa);
   const setAyanamsa = useKundaliStore((state) => state.setAyanamsa);
+  const customAyanamsaDegrees = useKundaliStore((state) => state.customAyanamsaDegrees);
+  const setCustomAyanamsaDegrees = useKundaliStore((state) => state.setCustomAyanamsaDegrees);
   const houseSystem = useKundaliStore((state) => state.houseSystem);
   const setHouseSystem = useKundaliStore((state) => state.setHouseSystem);
 
@@ -304,10 +307,10 @@ export function CoreCalculationControls({ ayanamsaDegrees }: { ayanamsaDegrees?:
         </div>
       </fieldset>
       {zodiacMode === "sidereal" && (
-        <label className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-card px-2 text-[11px] text-muted-foreground">
+        <div className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-card px-2 text-[11px] text-muted-foreground">
           <span>Ayanamsa</span>
           <span className="relative inline-flex min-w-0 items-center">
-            <Select value={ayanamsa} onValueChange={setAyanamsa}>
+            <Select value={ayanamsa} onValueChange={(value) => setAyanamsa(value, ayanamsaDegrees)}>
               <SelectTrigger
                 aria-label="Ayanamsa"
                 title="Ayanamsa"
@@ -320,8 +323,19 @@ export function CoreCalculationControls({ ayanamsaDegrees }: { ayanamsaDegrees?:
               </SelectContent>
             </Select>
           </span>
-          <span className="border-l border-border pl-1.5 font-mono text-[10px] tabular-nums text-muted-foreground">{ayanamsaDegrees === undefined ? "—" : `${ayanamsaDegrees.toFixed(2)}°`}</span>
-        </label>
+          <span className="inline-flex items-center border-l border-border pl-1.5">
+            {ayanamsa === "custom" ? (
+              <>
+                <CustomAyanamsaInput value={customAyanamsaDegrees} onCommit={setCustomAyanamsaDegrees} />
+                <span aria-hidden="true" className="font-mono text-[10px] tabular-nums text-muted-foreground">°</span>
+              </>
+            ) : (
+              <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                {ayanamsaDegrees === undefined ? "—" : `${ayanamsaDegrees.toFixed(2)}°`}
+              </span>
+            )}
+          </span>
+        </div>
       )}
       <label className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-card px-2 text-[11px] text-muted-foreground">
         <span>{zodiacMode === "sidereal" ? "Bhava cusps" : "House system"}</span>

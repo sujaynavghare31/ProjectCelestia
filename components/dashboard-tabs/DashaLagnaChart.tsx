@@ -33,49 +33,63 @@ const PLANET_CLASSES: Record<string, string> = {
   Rahu: "fill-purple-800 dark:fill-purple-300",
   Ketu: "fill-indigo-800 dark:fill-indigo-300",
 };
-
 const ELEMENT_SIGN_FILLS = ["#fff1f2", "#fffbeb", "#e0f2fe", "#ecfeff"];
+const SIGN_LORDS = ["Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"];
 
-function signFill(signIndex: number) {
-  return ELEMENT_SIGN_FILLS[signIndex % 4];
+function normalizeSign(sign: number) {
+  const normalized = ((sign % 12) + 12) % 12;
+  return normalized;
 }
 
 export default function DashaLagnaChart({
   data,
   activeLord,
+  title = "Mahadasha Lagna Chart",
 }: {
   data: EphemerisResponse;
   activeLord?: string;
+  title?: string;
 }) {
-  const dashaLord = data.planets.find(({ name }) => name === activeLord);
-  const ascendantSignIndex = dashaLord?.sign ?? data.ascendant.sign;
+  const activeSignIndex = activeLord ? SIGNS.findIndex((sign) => sign.toLowerCase() === activeLord.toLowerCase()) : -1;
+  const dashaLord = data.planets.find(({ name }) => name === activeLord)
+    ?? (activeSignIndex >= 0 ? data.planets.find(({ name }) => name === SIGN_LORDS[activeSignIndex]) : undefined);
+  const dashaSign = activeSignIndex >= 0
+    ? normalizeSign(activeSignIndex)
+    : dashaLord
+      ? normalizeSign(dashaLord.sign)
+      : normalizeSign(data.ascendant.sign);
+  const natalAscSign = normalizeSign(data.ascendant.sign);
   const planetsByHouse = new Map<number, typeof data.planets>();
   data.planets.filter(({ name }) => GRAHAS.includes(name as (typeof GRAHAS)[number])).forEach((planet) => {
-    const house = ((planet.sign - ascendantSignIndex + 12) % 12) + 1;
+    const sign = normalizeSign(planet.sign);
+    const house = ((sign - dashaSign + 12) % 12) + 1;
     planetsByHouse.set(house, [...(planetsByHouse.get(house) ?? []), planet]);
   });
+
+  const ascHouse = ((natalAscSign - dashaSign + 12) % 12) + 1;
+  const subtitleLord = dashaLord ? `${activeLord} rising · ${SIGNS[dashaSign]}` : `Janma Lagna · ${SIGNS[natalAscSign]}`;
 
   return (
     <figure className="space-y-2 rounded-xl border border-border bg-card p-3">
       <figcaption className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold">Dasha Lagna Chart</h3>
-          <p className="mt-0.5 text-[10px] text-muted-foreground">{dashaLord ? `${activeLord} rising · ${SIGNS[ascendantSignIndex]}` : `Janma Lagna · ${SIGNS[ascendantSignIndex]}`}</p>
+          <h3 className="text-sm font-semibold">{title}</h3>
+          <p className="mt-0.5 text-[10px] text-muted-foreground">{subtitleLord}</p>
         </div>
         <span className="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-semibold text-amber-900 dark:bg-amber-400/10 dark:text-amber-200">D-1</span>
       </figcaption>
-      <svg viewBox="0 0 360 360" role="img" aria-labelledby="dasha-lagna-title dasha-lagna-description" className="mx-auto block w-full max-w-[410px]">
-        <title id="dasha-lagna-title">North Indian Dasha Lagna chart</title>
-        <desc id="dasha-lagna-description">Natal planets and signs rotated to place the selected Dasha lord's natal sign in the first house.</desc>
+      <svg viewBox="0 0 360 360" role="img" aria-labelledby={`${title}-title ${title}-description`} className="mx-auto block w-full max-w-[410px]">
+        <title id={`${title}-title`}>{title}</title>
+        <desc id={`${title}-description`}>Natal planets and signs rotated to place the selected Dasha lord&apos;s natal sign in the first house.</desc>
         <rect x="10" y="10" width="340" height="340" rx="8" fill="hsl(var(--card))" stroke="hsl(var(--chart-grid))" strokeWidth="1" />
         {Array.from({ length: 12 }, (_, index) => {
           const house = index + 1;
-          const signIndex = (ascendantSignIndex + house - 1) % 12;
+          const signIndex = (dashaSign + house - 1) % 12;
           return (
             <polygon
               key={`house-${house}`}
               points={HOUSE_POLYGONS[house]}
-              fill={signFill(signIndex)}
+              fill={ELEMENT_SIGN_FILLS[signIndex % 4]}
               stroke={house === 1 ? "#D97706" : "none"}
               strokeWidth={house === 1 ? "2" : "0"}
               className="dark:opacity-40"
@@ -85,53 +99,59 @@ export default function DashaLagnaChart({
         <path d="M10 10 350 350M350 10 10 350M180 10 350 180 180 350 10 180 180 10" fill="none" stroke="hsl(var(--chart-grid))" strokeWidth="1" />
         {Array.from({ length: 12 }, (_, index) => {
           const house = index + 1;
-          const signIndex = (ascendantSignIndex + house - 1) % 12;
+          const signNumber = (dashaSign + house - 1) % 12 + 1;
           const [x, y] = CENTERS[house];
-          const bodies = planetsByHouse.get(house) ?? [];
+          const planets = planetsByHouse.get(house) ?? [];
+          const items = [
+            ...planets.map((planet) => ({
+              key: planet.id,
+              label: planet.symbol,
+              title: `${planet.name} · ${SIGNS[normalizeSign(planet.sign)]}, house ${house}`,
+              active: Boolean(dashaLord && planet.name === dashaLord.name),
+              asc: false,
+              planetClass: PLANET_CLASSES[planet.name] ?? "fill-current text-foreground",
+            })),
+            ...(house === ascHouse ? [{
+              key: "natal-asc",
+              label: "As",
+              title: `Natal Ascendant · ${SIGNS[natalAscSign]}, house ${house}`,
+              active: false,
+              asc: true,
+              planetClass: "fill-[#9A3412] dark:fill-amber-200",
+            }] : []),
+          ];
+          items.sort((a, b) => Number(b.active || b.asc) - Number(a.active || a.asc));
           return (
             <g key={`house-label-${house}`}>
-              <text x={x} y={y - 11} textAnchor="middle" fill={house === 1 ? "hsl(var(--champagne-gold))" : "hsl(var(--muted-foreground))"} fontSize="8">
-                H{house} · {SIGNS[signIndex].toUpperCase()}
+              <text x={x} y={y - 22} textAnchor="middle" fill={house === 1 ? "#A16207" : "hsl(var(--muted-foreground))"} fontSize="9" fontWeight="700">
+                {signNumber}
               </text>
-              {house === 1 && <text x={x} y={y + 1} textAnchor="middle" fill="hsl(var(--foreground))" fontSize="7" fontWeight="600">ASC</text>}
-              {bodies.map((planet, index) => {
-                const isDashaLagnaPlanet = Boolean(dashaLord && planet.name === dashaLord.name);
-                const highlightY = y + 12 + index * (isDashaLagnaPlanet ? 30 : 11);
+              {items.map((item, itemIndex) => {
+                const emphasized = item.active || item.asc;
+                const yOffset = emphasized ? 14 : 14 + itemIndex * 10;
+                const yPosition = y + yOffset + (itemIndex > 1 ? (itemIndex - 1) * 3 : 0);
                 return (
-                  <g key={planet.id}>
-                    {isDashaLagnaPlanet && (
-                      <circle
-                        cx={x}
-                        cy={highlightY - 8}
-                        r="18"
-                        fill="hsl(var(--champagne-gold) / 0.16)"
-                        stroke="#D97706"
-                        strokeWidth="2"
-                      />
-                    )}
-                    <text
-                      x={x}
-                      y={highlightY}
-                      textAnchor="middle"
-                      className={isDashaLagnaPlanet ? "fill-[#9A3412] dark:fill-amber-200" : PLANET_CLASSES[planet.name] ?? "fill-current text-foreground"}
-                      fontSize={isDashaLagnaPlanet ? "27" : "9"}
-                      fontWeight="800"
-                      stroke={isDashaLagnaPlanet ? "hsl(var(--card))" : "none"}
-                      strokeWidth={isDashaLagnaPlanet ? "1" : "0"}
-                      paintOrder="stroke"
-                    >
-                      {planet.symbol}
-                      <title>{`${planet.name} · Dasha Lagna planet · in ${SIGNS[planet.sign - 1]}, house ${house}`}</title>
-                    </text>
-                  </g>
+                  <text
+                    key={item.key}
+                    x={x}
+                    y={yPosition}
+                    textAnchor="middle"
+                    className={item.planetClass}
+                    fontSize={emphasized ? "13" : "9"}
+                    fontWeight={emphasized ? "800" : "600"}
+                  >
+                    {item.label}
+                    <title>{item.title}</title>
+                  </text>
                 );
               })}
             </g>
           );
         })}
-        <text x="180" y="177" textAnchor="middle" fill="hsl(var(--foreground))" fontSize="7" fontWeight="700">D-1</text>
-        <text x="180" y="187" textAnchor="middle" fill="hsl(var(--muted-foreground))" fontSize="7">Dasha</text>
       </svg>
+      <p className="text-[10px] leading-relaxed text-muted-foreground">
+        {dashaLord ? `${SIGNS[dashaSign]} as House 1 · Bold = Dasha Lord & Natal As` : "Natal Lagna remains House 1 · Bold = Natal As"}
+      </p>
     </figure>
   );
 }

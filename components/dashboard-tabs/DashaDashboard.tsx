@@ -14,8 +14,9 @@ import type { DashaSeed, TimingInput } from "@/lib/astrology/timing/types";
 import { createDashaSubperiods } from "@/lib/astrology/timing/period-expansion";
 import { readSavedAstrologyConfig } from "@/lib/astrology/config-storage";
 import { useVisibilityInterval } from "@/lib/hooks/use-visibility-interval";
-import DashaControlBar, { type DashaLagnaMode } from "./DashaControlBar";
+import DashaControlBar from "./DashaControlBar";
 import CascadingDashaTimeline from "./CascadingDashaTimeline";
+import LifeMahadashaTimeline from "./LifeMahadashaTimeline";
 import DashaLagnaChart from "./DashaLagnaChart";
 import DashaSummaryCards from "./DashaSummaryCards";
 import DashaTable from "./DashaTable";
@@ -88,6 +89,19 @@ function formatSeed(seed: DashaSeed) {
   return seed === "ascendant-lord" ? "Ascendant Lord" : seed[0].toUpperCase() + seed.slice(1);
 }
 
+export function getPreviewState(maha: DashaPeriodNode | null, antar: DashaPeriodNode | null, nowMaha: DashaPeriodNode | null, nowAntar: DashaPeriodNode | null) {
+  const isPreview = Boolean(maha || antar);
+  return {
+    isPreview,
+    maha: isPreview ? maha : nowMaha,
+    antar: isPreview ? antar : nowAntar,
+  };
+}
+
+export function resetPreviewState() {
+  return { maha: null, antar: null };
+}
+
 export default function DashaDashboard({
   active,
   data,
@@ -95,8 +109,6 @@ export default function DashaDashboard({
   onSystemChange,
   seed,
   onSeedChange,
-  lagnaMode,
-  onLagnaModeChange,
 }: {
   active: boolean;
   data: EphemerisResponse | null;
@@ -104,14 +116,16 @@ export default function DashaDashboard({
   onSystemChange: (value: DashaSystem) => void;
   seed: DashaSeed;
   onSeedChange: (value: DashaSeed) => void;
-  lagnaMode: DashaLagnaMode;
-  onLagnaModeChange: (value: DashaLagnaMode) => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [selectedMobilePath, setSelectedMobilePath] = useState<DashaPeriodNode[] | null>(null);
+  const [previewMaha, setPreviewMaha] = useState<DashaPeriodNode | null>(null);
+  const [previewAntar, setPreviewAntar] = useState<DashaPeriodNode | null>(null);
   useVisibilityInterval(() => setNow(Date.now()), 60_000, active);
   useEffect(() => {
     setSelectedMobilePath(null);
+    setPreviewMaha(null);
+    setPreviewAntar(null);
   }, [data, seed, system]);
 
   const calculation = useMemo((): { result: DashaEngineResult | null; error: string } => {
@@ -131,9 +145,47 @@ export default function DashaDashboard({
   const currentPath = result ? activePath(result.periods, system, now) : [];
   const activeMaha = currentPath[0];
   const activeAntar = currentPath[1];
-  const selectedLord = lagnaMode === "antar-lord" ? activeAntar?.lord : activeMaha?.lord;
-  const dashaLagnaLord = lagnaMode === "natural" ? undefined : selectedLord;
+  const mahaForCharts = previewMaha ?? activeMaha;
+  const antarForCharts = previewAntar ?? activeAntar;
+  const isPreview = Boolean(previewMaha || previewAntar);
   const boundaryWarning = data ? hasBoundaryOverlap(data, seed) : false;
+
+  const selectMahadasha = (period: DashaPeriodNode) => {
+    if (period.name !== "Maha Dasha" && period.name !== "Deha Dasha") return;
+    const atNow = Date.parse(period.start) <= now && now < Date.parse(period.end);
+    if (atNow) {
+      setPreviewMaha(null);
+      setPreviewAntar(null);
+      setSelectedMobilePath(currentPath);
+      return;
+    }
+    const antars = period.subPeriods.length ? period.subPeriods : createDashaSubperiods(period, system);
+    setPreviewMaha(period);
+    setPreviewAntar(antars[0] ?? null);
+    setSelectedMobilePath([period, ...(antars[0] ? [antars[0]] : [])]);
+  };
+
+  const selectPeriod = (period: DashaPeriodNode) => {
+    if (period.name === "Maha Dasha" || period.name === "Deha Dasha") {
+      selectMahadasha(period);
+      return;
+    }
+    if (period.name === "Antar Dasha") {
+      const owner = result?.periods.find((maha) => {
+        const children = maha.subPeriods.length ? maha.subPeriods : createDashaSubperiods(maha, system);
+        return children.some((antar) => antar.id === period.id);
+      });
+      setPreviewMaha(owner ?? activeMaha ?? null);
+      setPreviewAntar(period);
+      setSelectedMobilePath(owner ? [owner, period] : [period]);
+    }
+  };
+
+  const resetPreview = () => {
+    setPreviewMaha(null);
+    setPreviewAntar(null);
+    setSelectedMobilePath(null);
+  };
 
   return (
     <section className="space-y-4 text-foreground" aria-labelledby="dasha-heading">
@@ -148,10 +200,8 @@ export default function DashaDashboard({
       <DashaControlBar
         system={system}
         seed={seed}
-        lagnaMode={lagnaMode}
         onSystemChange={onSystemChange}
         onSeedChange={onSeedChange}
-        onLagnaModeChange={onLagnaModeChange}
       />
 
       {!data && (
@@ -184,7 +234,17 @@ export default function DashaDashboard({
       ))}
 
       {result && (
-        <div className={`grid items-start gap-4 ${system === "vimshottari" ? "lg:grid-cols-[minmax(0,1.8fr)_minmax(285px,1fr)]" : "grid-cols-1"}`}>
+        <>
+          <LifeMahadashaTimeline
+            periods={result.periods}
+            system={system}
+            cycleYears={result.cycleYears}
+            activeDate={now}
+            timezone={data?.input.timezone ?? "UTC"}
+            onSelectPeriod={selectMahadasha}
+            activePeriodId={mahaForCharts?.id}
+          />
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,64fr)_minmax(285px,36fr)]">
           <div className="min-w-0 space-y-4">
             {result.nakshatra && (
               <p className="text-[11px] text-muted-foreground">
@@ -199,29 +259,31 @@ export default function DashaDashboard({
               selectedPath={selectedMobilePath}
               onSelectPath={setSelectedMobilePath}
             />
-            {system === "vimshottari" ? (
-              <>
-                <div className="md:hidden">
-                  <DashaSummaryCards system={system} activePath={selectedMobilePath ?? currentPath} currentPath={currentPath} timezone={data?.input.timezone ?? "UTC"} />
-                </div>
-                <div className="hidden md:block">
-                  <DashaSummaryCards system={system} activePath={currentPath} timezone={data?.input.timezone ?? "UTC"} />
-                </div>
-              </>
-            ) : (
-              <DashaSummaryCards system={system} activePath={currentPath} timezone={data?.input.timezone ?? "UTC"} />
-            )}
-            <DashaTable key={`${system}-${seed}-${data?.calculatedAt}`} periods={result.periods} title={result.title} system={system} />
+            <DashaSummaryCards system={system} activePath={selectedMobilePath ?? currentPath} currentPath={currentPath} timezone={data?.input.timezone ?? "UTC"} />
+            <DashaTable
+              key={`${system}-${seed}-${data?.calculatedAt}`}
+              periods={result.periods}
+              title={result.title}
+              system={system}
+              timezone={data?.input.timezone ?? "UTC"}
+              onSelectPeriod={selectPeriod}
+              activePeriodId={previewMaha?.id ?? previewAntar?.id}
+            />
           </div>
-          {system === "vimshottari" && data && (
+          {data && (
             <aside className="space-y-3 lg:sticky lg:top-4">
-              <DashaLagnaChart data={data} activeLord={dashaLagnaLord} />
-              <p className="text-[10px] leading-relaxed text-muted-foreground">
-                {dashaLagnaLord ? `${dashaLagnaLord}’s natal sign is treated as the first house.` : "The natal Ascendant remains the first house."}
-              </p>
+              {isPreview && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
+                  <span className="font-medium">Viewing: {mahaForCharts?.lord ?? "—"} › {antarForCharts?.lord ?? "—"}</span>
+                  <button type="button" onClick={resetPreview} className="shrink-0 rounded-md border border-border px-2 py-1 text-[10px] font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">Reset to Now</button>
+                </div>
+              )}
+              <DashaLagnaChart data={data} activeLord={mahaForCharts?.lord} title="Mahadasha Lagna Chart" />
+              <DashaLagnaChart data={data} activeLord={antarForCharts?.lord} title="Antardasha Lagna Chart" />
             </aside>
           )}
-        </div>
+          </div>
+        </>
       )}
     </section>
   );

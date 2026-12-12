@@ -1,10 +1,31 @@
 import { gzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
-import { createEphemerisUrl, fetchEphemeris } from "@/lib/astrology/ephemeris-client";
+import { createEphemerisCacheKey, createEphemerisUrl, fetchEphemeris } from "@/lib/astrology/ephemeris-client";
 import type { EphemerisRequest } from "@/lib/kundali-types";
 import { GET, POST } from "./route";
 
 describe("ephemeris response cache", () => {
+  it("uses a canonical four-decimal custom ayanamsa in the GET URL and cache key", () => {
+    const input: EphemerisRequest = {
+      date: "1990-01-01",
+      time: "12:00",
+      lat: 19.076,
+      lng: 72.8777,
+      timezone: "Asia/Kolkata",
+      ayanamsa: "custom",
+      customAyanamsaDegrees: 24.24004,
+      nodeType: "true",
+    };
+    const params = new URLSearchParams(createEphemerisUrl(input).split("?")[1]);
+
+    expect(params.get("customAyanamsa")).toBe("24.2400");
+    expect(createEphemerisCacheKey(input)).toContain('"customAyanamsa":"24.2400"');
+    expect(createEphemerisCacheKey({ ...input, customAyanamsaDegrees: 24.24 }))
+      .toBe(createEphemerisCacheKey(input));
+    expect(createEphemerisCacheKey({ ...input, customAyanamsaDegrees: 24.25 }))
+      .not.toBe(createEphemerisCacheKey(input));
+  });
+
   it("returns identical JSON and a sub-5 ms cache hit for repeated inputs", async () => {
     const input = {
       date: "1990-01-01",

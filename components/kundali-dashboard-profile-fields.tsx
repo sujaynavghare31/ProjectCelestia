@@ -26,7 +26,7 @@ function KundaliDashboardProfileFieldsComponent({
             event.preventDefault();
           }
         }}
-        placeholder="Enter Jataka's name"
+        placeholder="Chart label (optional) — e.g. Study Chart"
         className={`${CONTROL_CLASS} mt-1 w-full text-base placeholder:text-slate-600 dark:placeholder:text-slate-400 md:text-sm`}
       />
     </label>

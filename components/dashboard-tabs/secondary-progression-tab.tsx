@@ -7,7 +7,7 @@ import { fetchEphemeris } from "@/lib/astrology/ephemeris-client";
 import { localDateTimeToUtc } from "@/lib/astrology/timezone";
 import CelestiaLoader from "@/components/ui/CelestiaLoader";
 import { ASPECT_SET, type AspectKey } from "@/src/lib/aspects/aspectSet";
-import { LUNAR_MONTH_DAYS, SYNODIC_MONTH_DAYS, exactDateEstimate, lunationPhase, progressedMoment, progressedMc as calcProgressedMc, type ProgressionType } from "@/src/lib/progression/secondary";
+import { LUNAR_MONTH_DAYS, SYNODIC_MONTH_DAYS, exactDateEstimate, lunationPhase, normalizeProgressionOrb, progressedCusps, progressedMoment, progressedMc as calcProgressedMc, type CuspSystem, type ProgressionType } from "@/src/lib/progression/secondary";
 import { obliquity, placidusTropical } from "@/src/lib/kp/placidus";
 
 type ChartRendererProps = {
@@ -16,6 +16,7 @@ type ChartRendererProps = {
   planets: PlanetPosition[];
   points?: PlanetPosition[];
   houseCusps?: EphemerisResponse["houseCusps"];
+  secondaryCusps?: number[];
   varga: number;
   houseBasedPlacement?: boolean;
   overlay?: PlanetPosition[];
@@ -99,8 +100,12 @@ export default function SecondaryProgressionTab({
   const [style, setStyle] = useState<ChartStyle>(chartStyle);
   const [minor, setMinor] = useState(false);
   const [orb, setOrb] = useState<number>(() => {
-    try { return Number(window.localStorage.getItem("celestia-progression-orb") ?? 1); } catch { return 1; }
+    try { return normalizeProgressionOrb(Number(window.localStorage.getItem("celestia-progression-orb") ?? 1)); } catch { return 1; }
   });
+  const [showBhavaCusps, setShowBhavaCusps] = useState(() => {
+    try { return window.localStorage.getItem("celestia-progression-cusps") !== "false"; } catch { return true; }
+  });
+  const [cuspSystem, setCuspSystem] = useState<CuspSystem>("placidus");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [progressed, setProgressed] = useState<EphemerisResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -188,6 +193,13 @@ export default function SecondaryProgressionTab({
     for (let i = 0; i < 12; i += 1) houseCusps[i] = { ...houseCusps[i], longitude: cusps[i], sign: Math.floor(cusps[i] / 30), signName: "" };
   }
 
+  const ayanamsaForCusps = progressed
+    ? data.input.zodiacMode === "tropical" ? 0 : (progressed.ayanamsa?.degrees ?? data.ayanamsa.degrees)
+    : 0;
+  const progressedCuspLongitudes = progressed
+    ? progressedCusps(progressedAsc.longitude, progressedMc.longitude, data.input.lat, obliquity(progressed.julianDay), cuspSystem, ayanamsaForCusps)
+    : [];
+
   const natalBodies: PlanetPosition[] = [
     data.ascendant,
     ...(data.mc ? [data.mc] : []),
@@ -245,16 +257,38 @@ export default function SecondaryProgressionTab({
         <button type="button" onClick={nextBirthday} className="h-9 rounded-lg border px-3">Next birthday</button>
         <label className="space-y-1"><span className="block font-medium">Angles</span><select value={method} onChange={(event) => setMethod(event.target.value as AngleMethod)} className="h-9 rounded-lg border border-input bg-card px-2"><option value="solarArc">Solar arc</option><option value="naibod">Naibod</option><option value="quotidian">Quotidian</option></select></label>
         <label className="space-y-1"><span className="block font-medium">Chart style</span><select value={style} onChange={(event) => setStyle(event.target.value as ChartStyle)} className="h-9 rounded-lg border border-input bg-card px-2"><option value="diamond">North</option><option value="south">South</option><option value="east">East</option><option value="placidus">Placidus</option></select></label>
+        <label className="flex h-9 items-center gap-2 self-end"><input type="checkbox" checked={showBhavaCusps} onChange={(event) => { setShowBhavaCusps(event.target.checked); try { window.localStorage.setItem("celestia-progression-cusps", String(event.target.checked)); } catch { /* storage unavailable */ } }} /> Show bhava cusps</label>
+        <label className="space-y-1"><span className="block font-medium">House system</span><select value={cuspSystem} onChange={(event) => setCuspSystem(event.target.value as CuspSystem)} className="h-9 rounded-lg border border-input bg-card px-2"><option value="placidus">Placidus</option><option value="equal">Equal</option><option value="sripati">Sripati</option><option value="kp">KP</option></select></label>
       </div>
       {progressed && <p className="text-xs text-muted-foreground">{progressionType[0].toUpperCase() + progressionType.slice(1)} progression for {targetDate} · age {ageYears.toFixed(2)} → ephemeris {new Intl.DateTimeFormat("en-GB", { timeZone: birthTimezone, dateStyle: "medium", timeStyle: "short" }).format(new Date(julianDayToMs(progressed.julianDay)))} local / {new Date(julianDayToMs(progressed.julianDay)).toISOString().slice(0,16)} UT</p>}
 
       {age < 0 && <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">Choose a date on or after the birth date, or enter an age of zero or more.</p>}
       {error && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><p>Progressed chart could not be calculated: {error}</p><button type="button" onClick={() => setRetry((value) => value + 1)} className="mt-2 rounded-md border border-current px-3 py-1.5 font-medium">Retry</button></div>}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <article className="rounded-xl border border-border bg-card p-3"><h3 className="mb-2 text-sm font-semibold">Progressed chart</h3>{progressed ? <div className="aspect-square"><ChartRenderer style={style} ascendant={progressedAsc} planets={visiblePlanets} points={visiblePoints} houseCusps={houseCusps} varga={1} language={language} preferences={preferences} /></div> : <div className="grid aspect-square place-items-center"><div className="w-full">{loading && !error ? <CelestiaLoader compact tone="dashboard" label="Calculating secondary progression" sublabel="Calculating progressed positions and houses…" activity="Calculating positions" /> : <p className="text-center text-xs text-muted-foreground">{error ? "See the calculation error above." : "Choose a valid date or age to calculate a progressed chart."}</p>}</div></div>}</article>
-        <article className="rounded-xl border border-border bg-card p-3"><h3 className="mb-2 text-sm font-semibold">Superimposed chart</h3>{progressed ? <><div className="aspect-square"><ChartRenderer style={style} ascendant={data.ascendant} planets={data.planets.filter((planet) => chartPlanetVisible(planet, preferences))} points={data.points.filter((point) => chartPointVisible(point, preferences))} houseCusps={data.houseCusps} varga={1} overlay={[progressedAsc, progressedMc, ...visiblePlanets, ...visiblePoints]} overlayTag="P" language={language} preferences={preferences} /></div><p className="text-center text-xs text-muted-foreground">P = {progressionType[0].toUpperCase() + progressionType.slice(1)} progressed</p></> : <div className="grid aspect-square place-items-center"><div className="w-full">{loading && !error ? <CelestiaLoader compact tone="dashboard" label="Preparing natal overlay" sublabel="Placing progressed bodies on the birth chart…" activity="Building chart overlay" /> : <p className="text-center text-xs text-muted-foreground">{error ? "See the calculation error above." : "The overlay will appear after the progressed chart is ready."}</p>}</div></div>}</article>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <article className="rounded-xl border border-border bg-card p-3"><h3 className="mb-2 text-sm font-semibold">Natal chart</h3><div className="aspect-square"><ChartRenderer style={style} ascendant={data.ascendant} planets={data.planets.filter((planet) => chartPlanetVisible(planet, preferences))} points={data.points.filter((point) => chartPointVisible(point, preferences))} houseCusps={data.houseCusps} varga={1} language={language} houseBasedPlacement={showBhavaCusps} preferences={{ ...preferences, showBhavaCusps }} /></div></article>
+        <article className="rounded-xl border border-border bg-card p-3"><h3 className="mb-2 text-sm font-semibold">Progressed chart</h3>{progressed ? <div className="aspect-square"><ChartRenderer style={style} ascendant={progressedAsc} planets={visiblePlanets} points={visiblePoints} houseCusps={houseCusps} secondaryCusps={showBhavaCusps ? progressedCuspLongitudes : []} varga={1} language={language} houseBasedPlacement={showBhavaCusps} preferences={{ ...preferences, showBhavaCusps }} /></div> : <div className="grid aspect-square place-items-center"><div className="w-full">{loading && !error ? <CelestiaLoader compact tone="dashboard" label="Calculating secondary progression" sublabel="Calculating progressed positions and houses…" activity="Calculating positions" /> : <p className="text-center text-xs text-muted-foreground">{error ? "See the calculation error above." : "Choose a valid date or age to calculate a progressed chart."}</p>}</div></div>}</article>
+        <article className="rounded-xl border border-border bg-card p-3"><h3 className="mb-2 text-sm font-semibold">Superimposed chart</h3>{progressed ? <><div className="aspect-square"><ChartRenderer style={style} ascendant={data.ascendant} planets={data.planets.filter((planet) => chartPlanetVisible(planet, preferences))} points={data.points.filter((point) => chartPointVisible(point, preferences))} houseCusps={data.houseCusps} secondaryCusps={showBhavaCusps ? progressedCuspLongitudes : []} varga={1} overlay={[progressedAsc, progressedMc, ...visiblePlanets, ...visiblePoints]} overlayTag="P" language={language} houseBasedPlacement={showBhavaCusps} preferences={{ ...preferences, showBhavaCusps }} /></div><p className="text-center text-xs text-muted-foreground">P = {progressionType[0].toUpperCase() + progressionType.slice(1)} progressed</p></> : <div className="grid aspect-square place-items-center"><div className="w-full">{loading && !error ? <CelestiaLoader compact tone="dashboard" label="Preparing natal overlay" sublabel="Placing progressed bodies on the birth chart…" activity="Building chart overlay" /> : <p className="text-center text-xs text-muted-foreground">{error ? "See the calculation error above." : "The overlay will appear after the progressed chart is ready."}</p>}</div></div>}</article>
       </div>
+
+      {progressed && showBhavaCusps && (
+        <section className="rounded-xl border border-border bg-card p-4">
+          <h3 className="text-sm font-semibold">Bhava cusp table</h3>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[620px] text-xs" aria-label="Natal and progressed cusp table">
+              <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-2">House</th><th>Natal cusp</th><th>Progressed cusp</th><th>Arc moved</th></tr></thead>
+              <tbody>
+                {data.houseCusps.map((natal, index) => {
+                  const progressedLongitude = progressedCuspLongitudes[index] ?? natal.longitude;
+                  const arc = norm360(progressedLongitude - natal.longitude);
+                  const movedSign = Math.floor(natal.longitude / 30) !== Math.floor(progressedLongitude / 30);
+                  return <tr key={natal.house ?? index} className="border-b border-border/60"><th className="py-2 text-left">House {index + 1}</th><td>{formatDms(natal.longitude)}</td><td>{formatDms(progressedLongitude)}{movedSign ? " → new sign" : ""}</td><td>{formatDms(arc).replace(/^[A-Za-z]+ /, "")}</td></tr>;
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {progressed && (() => {
         const moon = visiblePlanets.find((planet) => planet.name === "Moon");
@@ -281,7 +315,26 @@ export default function SecondaryProgressionTab({
       <section className="rounded-xl border border-border bg-card p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Progressed × Natal aspects</h3>
-          <div className="flex flex-wrap items-center gap-2 text-xs"><span>Orb</span>{[0.5,1,1.5,2,3].map((value) => <button key={value} type="button" onClick={() => setOrbChoice(value)} className={`rounded-md border px-2 py-1 ${orb === value ? "bg-primary text-primary-foreground" : ""}`}>{value}°</button>)}<label className="ml-2"><input type="checkbox" checked={minor} onChange={(event) => setMinor(event.target.checked)} /> Minor</label><button type="button" onClick={() => setView(view === "grid" ? "list" : "grid")} className="rounded-md border px-2 py-1">{view === "grid" ? "Grid" : "List"}</button></div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span>Orb</span>
+            <div
+              role="group"
+              aria-label="Aspect orb"
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === "-" || event.key === "Subtract") setOrbChoice(normalizeProgressionOrb(orb - 0.5));
+                if (event.key === "+" || event.key === "Add" || event.key === "=") setOrbChoice(normalizeProgressionOrb(orb + 0.5));
+              }}
+              className="flex items-center gap-1 rounded-lg border border-input p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
+              <button type="button" aria-label="Decrease aspect orb by 0.5 degrees" disabled={orb <= 0.5} onClick={() => setOrbChoice(normalizeProgressionOrb(orb - 0.5))} className="h-7 w-7 rounded-md border disabled:cursor-not-allowed disabled:opacity-40">−</button>
+              <strong className="min-w-12 text-center tabular-nums">{orb.toFixed(1)}°</strong>
+              <button type="button" aria-label="Increase aspect orb by 0.5 degrees" disabled={orb >= 5} onClick={() => setOrbChoice(normalizeProgressionOrb(orb + 0.5))} className="h-7 w-7 rounded-md border disabled:cursor-not-allowed disabled:opacity-40">+</button>
+            </div>
+            <button type="button" onClick={() => setOrbChoice(1)} className="rounded-md border px-2 py-1">reset</button>
+            <label className="ml-2"><input type="checkbox" checked={minor} onChange={(event) => setMinor(event.target.checked)} /> Minor</label>
+            <button type="button" onClick={() => setView(view === "grid" ? "list" : "grid")} className="rounded-md border px-2 py-1">{view === "grid" ? "Grid" : "List"}</button>
+          </div>
         </div>
         {!progressed ? (
           <div className="mx-auto max-w-lg">{loading && !error ? <CelestiaLoader compact tone="dashboard" label="Calculating progressed aspects" sublabel="Comparing progressed positions with the natal chart…" activity="Calculating aspects" /> : <p className="text-center text-xs text-muted-foreground">{error ? "Aspect contacts are unavailable until the progressed chart loads." : "Aspect contacts will appear when the progressed chart is ready."}</p>}</div>

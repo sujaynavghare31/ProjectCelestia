@@ -26,6 +26,24 @@ describe("chart settings store", () => {
     expect(useKundaliStore.getState()).toMatchObject({ zodiacMode: "sidereal", houseSystem: "equal" });
   });
 
+  it("seeds custom ayanamsa from the active chart and preserves edited offsets", () => {
+    const state = useKundaliStore.getState();
+    state.setAyanamsa("custom", 24.23786);
+    expect(useKundaliStore.getState()).toMatchObject({
+      ayanamsa: "custom",
+      customAyanamsaDegrees: 24.2379,
+      customAyanamsaInitialized: false,
+    });
+
+    useKundaliStore.getState().setCustomAyanamsaDegrees(31.123456);
+    useKundaliStore.getState().setAyanamsa("lahiri");
+    useKundaliStore.getState().setAyanamsa("custom", 22);
+    expect(useKundaliStore.getState()).toMatchObject({
+      customAyanamsaDegrees: 31.1235,
+      customAyanamsaInitialized: true,
+    });
+  });
+
   it("remembers manual house-system choices independently in each zodiac mode", () => {
     useKundaliStore.getState().setHouseSystem("placidus");
     useKundaliStore.getState().setZodiacMode("tropical");
@@ -131,6 +149,7 @@ describe("birth time rectification", () => {
   });
 
   it("formats offsets as human-readable days and minutes", () => {
+    expect(formatBtrOffset(0)).toBe("");
     expect(formatBtrOffset(86400)).toBe("+1 day");
     expect(formatBtrOffset(-86400 - 300)).toBe("-1 day 5 min");
     expect(formatBtrOffset(120)).toBe("+2 min");

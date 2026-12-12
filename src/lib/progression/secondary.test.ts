@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY_MS, LUNAR_MONTH_DAYS, exactDateEstimate, lunationPhase, progressedMc, progressedMoment } from "./secondary";
+import { DAY_MS, LUNAR_MONTH_DAYS, exactDateEstimate, lunationPhase, normalizeProgressionOrb, progressedCusps, progressedMc, progressedMoment } from "./secondary";
 
 describe("secondary progression", () => {
   it("adds one ephemeris day per year", () => {
@@ -36,5 +36,37 @@ describe("secondary progression", () => {
     const from = Date.UTC(2026, 0, 1);
     expect(exactDateEstimate(0.5, 1, from)).not.toBeNull();
     expect(exactDateEstimate(0.5, -1, from)).toBeNull();
+  });
+
+  it("calculates 12 progressed cusps and equal-house cusps", () => {
+    const cusps = progressedCusps(350, 10, 28.6, 23.44, "placidus");
+    expect(cusps).toHaveLength(12);
+    expect(cusps[9]).toBeCloseTo(10, 1);
+    for (let index = 0; index < 6; index += 1) {
+      const difference = ((cusps[index + 6] - cusps[index] + 360) % 360);
+      expect(Math.abs(difference - 180)).toBeLessThan(0.001);
+    }
+    const equal = progressedCusps(350, 100, 28.6, 23.44, "equal");
+    expect(equal).toHaveLength(12);
+    expect(equal[0]).toBe(350);
+    for (let index = 1; index < 12; index += 1) {
+      expect(Math.abs(((equal[index] - equal[index - 1] + 360) % 360) - 30)).toBeLessThan(0.001);
+    }
+  });
+
+  it("uses the progressed angular cusps for Sripati and Placidus geometry for KP", () => {
+    const placidus = progressedCusps(350, 260, 28.6, 23.44, "placidus");
+    const kp = progressedCusps(350, 260, 28.6, 23.44, "kp");
+    const sripati = progressedCusps(350, 260, 28.6, 23.44, "sripati");
+
+    expect(kp).toEqual(placidus);
+    expect(sripati).toHaveLength(12);
+    expect(sripati[0]).toBeCloseTo(335, 8);
+  });
+
+  it("normalizes progression orb to 0.5-degree steps", () => {
+    expect(normalizeProgressionOrb(1)).toBe(1);
+    expect(normalizeProgressionOrb(1.3)).toBe(1.5);
+    expect(normalizeProgressionOrb(4.9)).toBe(5);
   });
 });

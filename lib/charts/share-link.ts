@@ -1,4 +1,5 @@
 import { AYANAMSA_OPTIONS } from "@/lib/ayanamsa-options";
+import { normalizeCustomAyanamsaDegrees } from "@/lib/ayanamsa-utils";
 import type { ChartStyle, HouseSystem, ZodiacMode } from "@/lib/kundali-types";
 
 export type ShareReferenceLagna = "ascendant" | "moon" | "sun";
@@ -15,6 +16,7 @@ export type ShareChartInput = {
   timezone: string;
   zodiacMode: ZodiacMode;
   ayanamsa?: string;
+  customAyanamsaDegrees?: number;
   houseSystem: HouseSystem;
   chartStyle: ChartStyle;
   varga: number;
@@ -36,6 +38,7 @@ export type SharePayload = {
   tz: string;
   z: ZodiacMode;
   ay?: string;
+  ca?: number;
   hs: HouseSystem;
   st: ChartStyle;
   vg: number;
@@ -68,7 +71,7 @@ const TZ_PRESETS = [
   "Asia/Dhaka",
 ] as const;
 const ALLOWED_KEYS = new Set([
-  "v", "n", "s", "d", "t", "c", "la", "ln", "tz", "z", "ay", "hs",
+  "v", "n", "s", "d", "t", "c", "la", "ln", "tz", "z", "ay", "ca", "hs",
   "st", "vg", "rl", "lg", "mn", "nk",
 ]);
 const AYANAMSA_KEYS = new Set<string>(AYANAMSA_OPTIONS.map(({ value }) => value));
@@ -171,6 +174,11 @@ function decodeBase64Url(value: string): string | null {
   function ayanamsaIndex(value: string | undefined): number {
     const index = AYANAMSA_OPTIONS.findIndex(({ value: option }) => option === value);
     return index >= 0 && index < 16 ? index : 0;
+  }
+
+  function hasBinaryAyanamsa(value: string | undefined): boolean {
+    const index = AYANAMSA_OPTIONS.findIndex(({ value: option }) => option === value);
+    return index >= 0 && index < 16;
   }
 
   function signIndex(value: string | undefined): number {
@@ -348,6 +356,13 @@ function parsePayload(value: unknown): SharePayload | null {
   const name = candidate.n === undefined ? undefined : cleanText(candidate.n, MAX_NAME_LENGTH);
   if (name === null) return null;
   if (candidate.ay !== undefined && (candidate.z !== "sidereal" || !isOneOf(candidate.ay, [...AYANAMSA_KEYS]))) return null;
+  const customAyanamsaDegrees = candidate.ca === undefined
+    ? null
+    : typeof candidate.ca === "number"
+      ? normalizeCustomAyanamsaDegrees(candidate.ca)
+      : null;
+  if (candidate.ay === "custom" && (customAyanamsaDegrees === null || typeof candidate.ca !== "number" || candidate.ca < -360 || candidate.ca > 360)) return null;
+  if (candidate.ca !== undefined && candidate.ay !== "custom") return null;
   const lagnaSign = candidate.lg === undefined ? undefined : cleanText(candidate.lg, MAX_HINT_LENGTH);
   const moonSign = candidate.mn === undefined ? undefined : cleanText(candidate.mn, MAX_HINT_LENGTH);
   const nakshatra = candidate.nk === undefined ? undefined : cleanText(candidate.nk, MAX_HINT_LENGTH);
@@ -365,6 +380,7 @@ function parsePayload(value: unknown): SharePayload | null {
     tz: candidate.tz,
     z: candidate.z,
     ...(candidate.ay === undefined ? {} : { ay: candidate.ay as string }),
+    ...(customAyanamsaDegrees === null ? {} : { ca: customAyanamsaDegrees }),
     hs: candidate.hs,
     st: candidate.st,
     vg: candidate.vg,
@@ -389,6 +405,9 @@ export function encodeSharePayload(input: ShareChartInput): string {
     tz: input.timezone,
     z: input.zodiacMode,
     ...(input.zodiacMode === "sidereal" && input.ayanamsa ? { ay: input.ayanamsa } : {}),
+    ...(input.zodiacMode === "sidereal" && input.ayanamsa === "custom" && input.customAyanamsaDegrees !== undefined
+      ? { ca: input.customAyanamsaDegrees }
+      : {}),
     hs: input.houseSystem,
     st: input.chartStyle,
     vg: input.varga,
@@ -398,6 +417,9 @@ export function encodeSharePayload(input: ShareChartInput): string {
     ...(input.nakshatra ? { nk: input.nakshatra } : {}),
   });
   if (!payload) throw new TypeError("The chart inputs are not valid for sharing.");
+  if (input.zodiacMode === "sidereal" && !hasBinaryAyanamsa(input.ayanamsa)) {
+    return encodeBase64Url(JSON.stringify(payload));
+  }
   return encodeBinaryV2(input);
 }
 
@@ -426,7 +448,7 @@ function shareSummary(input: ShareChartInput) {
       ? chartName
       : "Birth Chart";
   const system = input.zodiacMode === "sidereal"
-    ? `Vedic · Nirayana · ${ayanamsaDisplayName(input.ayanamsa)}`
+    ? `Vedic · Nirayana · ${ayanamsaDisplayName(input.ayanamsa)}${input.ayanamsa === "custom" && input.customAyanamsaDegrees !== undefined ? ` (${input.customAyanamsaDegrees.toFixed(4)}°)` : ""}`
     : "Tropical · Sayana";
   const date = formatShareDate(input.date);
   const time = formatShareTime(input.time);

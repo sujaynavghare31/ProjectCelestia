@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { DashaPeriodNode, DashaSystem } from "@/lib/astrology/timing/DashaEngine";
 import { createDashaSubperiods } from "@/lib/astrology/timing/period-expansion";
+import { formatDashaDate } from "@/lib/astrology/timing/dasha-format";
 
 type FlatRow = { period: DashaPeriodNode; depth: number; key: string };
 
@@ -28,10 +29,6 @@ function flatten(
   });
 }
 
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
-}
-
 const MAX_LEVEL: Record<DashaSystem, number> = {
   vimshottari: 6,
   ashtottari: 3,
@@ -52,10 +49,16 @@ export default function DashaTable({
   periods,
   title,
   system,
+  timezone = "UTC",
+  onSelectPeriod,
+  activePeriodId,
 }: {
   periods: DashaPeriodNode[];
   title: string;
   system: DashaSystem;
+  timezone?: string;
+  onSelectPeriod?: (period: DashaPeriodNode) => void;
+  activePeriodId?: string;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [generated, setGenerated] = useState<Record<string, DashaPeriodNode[]>>({});
@@ -98,7 +101,7 @@ export default function DashaTable({
                 <tr
                   key={key}
                   aria-current={isCurrent ? "date" : undefined}
-                  className={`border-t border-border/70 transition-colors ${isCurrent ? "bg-amber-50 text-amber-950 dark:bg-amber-900/20 dark:text-amber-100" : `${nestedShade} hover:bg-muted/60`}`}
+                  className={`border-t border-border/70 transition-colors ${activePeriodId === period.id ? "bg-primary/10" : ""} ${isCurrent ? "bg-amber-50 text-amber-950 dark:bg-amber-900/20 dark:text-amber-100" : `${nestedShade} hover:bg-muted/60`}`}
                 >
                   <td className={`sticky left-0 z-[1] px-3 py-2 ${isCurrent ? "bg-amber-50 dark:bg-amber-900/20" : nestedShade || "bg-card"}`}>
                     <div className="flex min-w-0 items-center gap-1.5" style={{ paddingInlineStart: `${depth * 18}px` }}>
@@ -126,13 +129,21 @@ export default function DashaTable({
                           <ChevronDown className={`size-3.5 transition-transform ${isExpanded ? "" : "-rotate-90"}`} />
                         </button>
                       ) : <span className="w-5 shrink-0" />}
-                      <span className={`truncate ${depth ? "text-muted-foreground" : "font-semibold"}`}>{role}{period.lord}</span>
+                      {onSelectPeriod ? (
+                        <button
+                          type="button"
+                          onClick={() => onSelectPeriod(period)}
+                          className={`truncate text-left ${depth ? "text-muted-foreground" : "font-semibold"} hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40`}
+                        >
+                          {role}{period.lord}
+                        </button>
+                      ) : <span className={`truncate ${depth ? "text-muted-foreground" : "font-semibold"}`}>{role}{period.lord}</span>}
                       <span className="shrink-0 text-[10px] text-muted-foreground">{period.name.replace(" Dasha", "")}</span>
                       {isCurrent && <span className="ml-auto shrink-0 rounded-full bg-amber-200/80 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-950 dark:bg-amber-400/20 dark:text-amber-100">Now</span>}
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">{formatDate(period.start)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">{formatDate(period.end)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">{formatDashaDate(Date.parse(period.start), timezone)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">{formatDashaDate(Date.parse(period.end), timezone)}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{period.durationYears.toFixed(2)} y</td>
                 </tr>
               );

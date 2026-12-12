@@ -1,21 +1,21 @@
 // Advanced Ashtakavarga (BPHS ch. 66–70): Prastara / Kakshya, Trikona & Ekadhipatya Shodhana,
 // Shodhya Pinda (Rashi + Graha pinda), SAV house analysis and transit kakshya.
-import { BINDU_HOUSES, CONTRIBUTOR_NAMES, TARGET_NAMES } from "@/lib/astrology/ashtakavarga";
+import { BINDU_HOUSES, CONTRIBUTOR_NAMES, LAGNA_BINDU_HOUSES, TARGET_NAMES } from "@/lib/astrology/ashtakavarga";
 
-export type AvPlanet = (typeof TARGET_NAMES)[number];
+export type AvPlanet = (typeof TARGET_NAMES)[number] | "Lagna";
 type SignPosition = { name: string; sign: number };
 
 /** Kakshya order inside each sign (8 × 3°45′): Saturn, Jupiter, Mars, Sun, Venus, Mercury, Moon, Lagna. */
 export const KAKSHYA_LORDS = ["Saturn", "Jupiter", "Mars", "Sun", "Venus", "Mercury", "Moon", "Ascendant"] as const;
 export const RASHI_GUNAKARA = [7, 10, 8, 4, 10, 5, 7, 8, 9, 5, 11, 12];
-export const GRAHA_GUNAKARA: Record<AvPlanet, number> = { Sun: 5, Moon: 5, Mars: 8, Mercury: 5, Jupiter: 10, Venus: 7, Saturn: 5 };
+export const GRAHA_GUNAKARA: Record<(typeof TARGET_NAMES)[number], number> = { Sun: 5, Moon: 5, Mars: 8, Mercury: 5, Jupiter: 10, Venus: 7, Saturn: 5 };
 const mod12 = (value: number) => ((value % 12) + 12) % 12;
 
 /** Prastara: for one planet's BAV, which contributor gives a bindu in each sign (rows in kakshya order). */
 export function prastara(planet: AvPlanet, planets: SignPosition[], ascendantSign: number) {
   const signs = new Map(planets.map((p) => [p.name, p.sign]));
   signs.set("Ascendant", ascendantSign);
-  const rules = BINDU_HOUSES[planet];
+  const rules = planet === "Lagna" ? LAGNA_BINDU_HOUSES : BINDU_HOUSES[planet];
   const rows = KAKSHYA_LORDS.map((contributor) => {
     const rule = rules[CONTRIBUTOR_NAMES.indexOf(contributor)];
     const from = signs.get(contributor);
@@ -62,15 +62,15 @@ export function ekadhipatyaShodhana(bindus: number[], occupied: boolean[]) {
       continue;
     }
     const [occ, empty] = oa ? [a, b] : [b, a];
-    if (out[occ] >= out[empty]) out[empty] = 0;
-    else out[empty] = out[empty] - out[occ];
+    if (out[occ] < out[empty]) out[empty] = out[occ];
+    else out[empty] = 0;
   }
   return out;
 }
 
 export function shodhyaPinda(planet: AvPlanet, reduced: number[], planets: SignPosition[]) {
   const rashiPinda = reduced.reduce((sum, value, sign) => sum + value * RASHI_GUNAKARA[sign], 0);
-  const grahaPinda = (Object.keys(GRAHA_GUNAKARA) as AvPlanet[]).reduce((sum, name) => {
+  const grahaPinda = (Object.keys(GRAHA_GUNAKARA) as (typeof TARGET_NAMES)[number][]).reduce((sum, name) => {
     const sign = planets.find((p) => p.name === name)?.sign;
     return sign === undefined ? sum : sum + reduced[sign] * GRAHA_GUNAKARA[name];
   }, 0);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { DashaPeriodNode, DashaSystem } from "@/lib/astrology/timing/DashaEngine";
 import { formatDashaDate, formatDashaDuration } from "@/lib/astrology/timing/dasha-format";
 import { createDashaSubperiods } from "@/lib/astrology/timing/period-expansion";
@@ -15,7 +15,7 @@ const TRACKS: Record<DashaSystem, string[]> = {
 };
 
 export function getTimelineLabels(system: DashaSystem, showSookshma = false) {
-  if (system === "vimshottari") return TRACKS.vimshottari.slice(0, showSookshma ? 4 : 3);
+  if (system === "vimshottari") return TRACKS.vimshottari;
   return TRACKS[system];
 }
 
@@ -336,8 +336,6 @@ function MobileVimshottariTimeline({
   activePath,
   labels,
   timezone,
-  showSookshma,
-  onToggleSookshma,
   selectedPath,
   onSelectPath,
 }: {
@@ -345,8 +343,6 @@ function MobileVimshottariTimeline({
   activePath: DashaPeriodNode[];
   labels: string[];
   timezone: string;
-  showSookshma: boolean;
-  onToggleSookshma: () => void;
   selectedPath: DashaPeriodNode[] | null;
   onSelectPath: (path: DashaPeriodNode[]) => void;
 }) {
@@ -378,14 +374,6 @@ function MobileVimshottariTimeline({
     <section aria-label="Dasha timeline" className="space-y-4 rounded-xl border border-border bg-card px-3 py-4 text-card-foreground">
       <header className="flex flex-col items-center gap-2 text-center">
         <h3 className="text-sm font-semibold leading-5">{summary}</h3>
-        <button
-          type="button"
-          aria-pressed={showSookshma}
-          onClick={onToggleSookshma}
-          className="min-h-8 rounded-md border border-border px-2.5 py-1 text-[10px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/50"
-        >
-          {showSookshma ? "Hide Sookshma (4th level)" : "Show Sookshma (4th level)"}
-        </button>
         <span className="inline-flex rounded-full bg-accent px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-accent-foreground">Now</span>
       </header>
 
@@ -500,8 +488,7 @@ export default function CascadingDashaTimeline({
   onSelectPath?: (path: DashaPeriodNode[]) => void;
 }) {
   const activeTime = activeDate instanceof Date ? activeDate.getTime() : activeDate;
-  const [showSookshma, setShowSookshma] = useState(false);
-  const labels = getTimelineLabels(system, showSookshma);
+  const labels = getTimelineLabels(system, true);
   const { activePath, rows } = useMemo(
     () => buildTimeline(periods, system, activeTime, labels),
     [activeTime, labels.length, periods, system],
@@ -517,8 +504,6 @@ export default function CascadingDashaTimeline({
             activePath={activePath}
             labels={labels}
             timezone={timezone}
-            showSookshma={showSookshma}
-            onToggleSookshma={() => setShowSookshma((visible) => !visible)}
             selectedPath={selectedPath ?? null}
             onSelectPath={onSelectPath}
           />
@@ -528,16 +513,6 @@ export default function CascadingDashaTimeline({
         <section aria-label="Dasha timeline" className="space-y-3 rounded-xl border border-border bg-card px-3 py-4 sm:px-4">
           <div className="flex flex-col items-center gap-2 text-center">
             <h3 className="text-sm font-semibold">{summary}</h3>
-            {system === "vimshottari" && (
-              <button
-                type="button"
-                aria-pressed={showSookshma}
-                onClick={() => setShowSookshma((visible) => !visible)}
-                className="min-h-8 rounded-md border border-border px-2.5 py-1 text-[10px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/50"
-              >
-                {showSookshma ? "Hide Sookshma (4th level)" : "Show Sookshma (4th level)"}
-              </button>
-            )}
             <div className="flex items-center justify-center gap-2">
               <p className="text-[10px] text-muted-foreground">Maha window · active parent subperiods</p>
               <span className="rounded bg-accent px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-accent-foreground">Now</span>

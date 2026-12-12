@@ -227,10 +227,10 @@ export function ChartSettingsDrawer({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="z-[110] !bg-card !text-foreground shadow-md">
-                      <SelectItem value="en">English</SelectItem>
+                      <SelectItem value="en">English · Full</SelectItem>
                       <SelectItem value="hi">Hindi</SelectItem>
                       <SelectItem value="mr">Marathi</SelectItem>
-                      <SelectItem value="initials">English · initials</SelectItem>
+                      <SelectItem value="initials">English · Short</SelectItem>
                     </SelectContent>
                   </Select>
                   {draft.viewPreferences.usePlanetIcons && <span className="mt-1.5 block text-xs text-muted-foreground">Unavailable while planet glyphs are enabled.</span>}

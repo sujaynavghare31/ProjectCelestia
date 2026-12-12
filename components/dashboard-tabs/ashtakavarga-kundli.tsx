@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { EphemerisResponse } from "@/lib/kundali-types";
-import { calculateAshtakavarga, TARGET_NAMES } from "@/lib/astrology/ashtakavarga";
+import { ALL_TARGET_NAMES, calculateAshtakavarga } from "@/lib/astrology/ashtakavarga";
 import { prastara, type AvPlanet } from "@/src/lib/ashtakavarga/advanced";
 import ExpandableBox from "@/components/ui/expandable-box";
 
@@ -26,7 +26,7 @@ export default function AshtakavargaKundli({ data, style: initialStyle = "diamon
   const positions = useMemo(() => data.planets.map(({ name, sign }) => ({ name, sign })), [data.planets]);
   const asc = data.ascendant.sign;
   const result = useMemo(() => calculateAshtakavarga(positions, { name: "Ascendant", sign: asc }), [positions, asc]);
-  const values = which === "SAV" ? result.sarvashtakavarga : result.rows.find((row) => row.planet === which)?.bindus ?? [];
+  const values = which === "SAV" ? result.sarvashtakavarga : which === "Lagna" ? result.lagnaRow.bindus : result.rows.find((row) => row.planet === which)?.bindus ?? [];
   const sav = which === "SAV";
   const breakdown = selected === null ? null : sav
     ? result.rows.map((row) => ({ label: row.planet, value: row.bindus[selected] }))
@@ -65,7 +65,7 @@ export default function AshtakavargaKundli({ data, style: initialStyle = "diamon
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center gap-1 text-xs">
-        {(["SAV", ...TARGET_NAMES] as const).map((key) => <button key={key} type="button" aria-pressed={which === key} onClick={() => setWhich(key)} className={`rounded-md px-2 py-1 ${which === key ? "bg-primary text-primary-foreground" : "border border-border hover:bg-muted"}`}>{key}</button>)}
+        {(["SAV", ...ALL_TARGET_NAMES] as const).map((key) => <button key={key} type="button" aria-pressed={which === key} onClick={() => setWhich(key)} className={`rounded-md px-2 py-1 ${which === key ? "bg-primary text-primary-foreground" : "border border-border hover:bg-muted"}`}>{key}</button>)}
         <span className="mx-1 text-muted-foreground">·</span>
         {(["diamond", "south"] as const).map((s) => <button key={s} type="button" aria-pressed={style === s} onClick={() => setStyle(s)} className={`rounded-md px-2 py-1 ${style === s ? "bg-primary text-primary-foreground" : "border border-border hover:bg-muted"}`}>{s === "diamond" ? "North" : "South"}</button>)}
       </div>

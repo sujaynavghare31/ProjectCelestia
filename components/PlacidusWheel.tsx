@@ -152,6 +152,7 @@ function PlacidusWheel({
   planets,
   points,
   cusps,
+  secondaryCusps = [],
   referenceHouse,
   overlay,
   labelPlanetsAsTransit = false,
@@ -163,6 +164,7 @@ function PlacidusWheel({
   planets: PlanetPosition[];
   points: PlanetPosition[];
   cusps: EphemerisResponse["houseCusps"];
+  secondaryCusps?: number[];
   referenceHouse: number;
   overlay?: PlanetPosition[];
   labelPlanetsAsTransit?: boolean;
@@ -335,7 +337,37 @@ function PlacidusWheel({
           />
         );
       })}
-
+      {secondaryCusps.length === 12 && secondaryCusps.map((longitude, index) => {
+        const outer = polarToCartesian(longitude, HOUSE_OUTER_RADIUS + 8, referenceLongitude);
+        const inner = polarToCartesian(longitude, HOUSE_INNER_RADIUS - 4, referenceLongitude);
+        return (
+          <g key={`secondary-cusp-${index}`} data-progressed-cusp="true">
+            <line
+              x1={inner.x}
+              y1={inner.y}
+              x2={outer.x}
+              y2={outer.y}
+              stroke="hsl(var(--foreground))"
+              strokeDasharray="5 4"
+              strokeOpacity="0.82"
+              strokeWidth={index === 0 || index === 9 ? 2 : 1}
+            />
+            <text
+              x={outer.x}
+              y={outer.y - 4}
+              fill="hsl(var(--foreground))"
+              fontSize={index === 0 || index === 9 ? "11" : "9"}
+              fontWeight={index === 0 || index === 9 ? "800" : "600"}
+              textAnchor="middle"
+              stroke="hsl(var(--card))"
+              strokeWidth="3"
+              paintOrder="stroke"
+            >
+              P{index + 1}{index === 0 ? " AC" : index === 9 ? " MC" : ""}
+            </text>
+          </g>
+        );
+      })}
       <circle cx={CENTER} cy={CENTER} r={HOUSE_OUTER_RADIUS} fill="none" stroke="hsl(var(--chart-grid))" strokeWidth="1" />
       {sortedCusps.map((cusp, index) => {
         const next = sortedCusps[(index + 1) % sortedCusps.length];

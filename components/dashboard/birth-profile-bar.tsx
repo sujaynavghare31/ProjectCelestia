@@ -408,7 +408,7 @@ export default function BirthProfileBar({
               Calculate
               {chartInputsChanged && <><span className="sr-only">Chart inputs changed since calculation</span><span aria-hidden="true" className="size-1.5 rounded-full bg-amber-200" /></>}
             </button>
-            <button type="button" title="Save chart" onClick={() => onSave(effectiveProfile, validation)} disabled={savingProfile} className="inline-flex h-10 w-full min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-[#C05A3A] px-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#AA4C30] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 disabled:cursor-wait disabled:opacity-60">
+            <button type="button" title="Save chart" onClick={() => onSave(effectiveProfile, validation)} disabled={savingProfile} className="inline-flex h-10 w-full min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-stone-300 bg-card px-1.5 text-xs font-semibold text-foreground shadow-xs transition hover:border-stone-400 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 disabled:cursor-wait disabled:opacity-60 dark:border-stone-700">
               <Save aria-hidden="true" className="size-3.5 shrink-0" />
               {savingProfile ? "Saving…" : savedProfileId ? "Update" : "Save"}
             </button>

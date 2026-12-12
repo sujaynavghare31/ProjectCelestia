@@ -16,16 +16,15 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { DASHBOARD_PATHS } from "@/lib/seo/routes";
 import BirthProfileBar, { type BirthProfileDraftValidation } from "@/components/dashboard/birth-profile-bar";
 import { hasBirthProfileChartChanges, normalizeBirthProfileForCalculation } from "@/components/dashboard/birth-profile-draft";
 import DashboardTabBar from "@/components/dashboard/dashboard-tab-bar";
 import {
   ADVANCED_ANALYSIS_GROUPS,
   DASHBOARD_TABS,
+  createDashboardTabUrl,
   dashboardTabFromLocation,
   retainRecentTabs,
-  type DashaLagnaMode,
   type DashaSeed,
   type DashaSystem,
   type StrengthSubtab,
@@ -44,7 +43,7 @@ import PlanetTable from "@/components/charts/planet-positions-table";
 import HouseAnalysisTable from "@/components/charts/house-analysis-table";
 import { PanchangStrip } from "@/components/dashboard/panchang-strip";
 import { SIGNS, chartPlanetVisible, chartPointVisible, degreeToDms, formatBirthDate, formatBtrTime, getReferenceHouse, getSignHouse, getVargaSign, normalizeDegrees, normalizeSign, planetAtLongitude } from "@/components/charts/chart-display-helpers";
-import { formatBtrOffset, getBirthDateTimeDefaults, getCurrentBirthDateTime, useKundaliStore, type BirthProfile } from "@/lib/kundali-store";
+import { formatBtrOffset, getBirthDateTimeDefaults, getCurrentBirthDateTime, shiftTime, useKundaliStore, type BirthProfile } from "@/lib/kundali-store";
 import { PROFILE_DRAFT_STORAGE_KEY } from "@/lib/astrology/profile-draft";
 import { formatPlanetDegree, nakshatraName, planetName, signName } from "@/lib/astrology/localization";
 import { getBirthDateTimeError } from "@/lib/astrology/ephemeris-input";
@@ -59,6 +58,8 @@ import ShareChartMenu from "@/components/dashboard/share-chart-menu";
 import type { ShareChartInput } from "@/lib/charts/share-link";
 import { buildChartViewModel } from "@/src/lib/chart/bhava";
 import { northChartViewBox } from "@/lib/astrology/north-chart-layout";
+import { dashaPath } from "@/src/lib/kp/dasha";
+import { localDateTimeToUtc } from "@/lib/astrology/timezone";
 import dynamic from "next/dynamic";
 import { readAnalysisPreferences, writeAnalysisPreferences } from "@/lib/astrology/analysis-preferences";
 import { createMidpointReport, visibleMidpointRows, visibleMidpointTrees } from "@/lib/astrology/midpoint-chart";
@@ -329,7 +330,6 @@ export function KundaliDashboard({
   const [bhriguProgressions, setBhriguProgressions] = useState(false);
   const [dashaSystem, setDashaSystem] = useState<DashaSystem>("vimshottari");
   const [dashaSeed, setDashaSeed] = useState<DashaSeed>("moon");
-  const [dashaLagnaMode, setDashaLagnaMode] = useState<DashaLagnaMode>("maha-lord");
   const [chartMode, setChartMode] = useState<"transit" | "birth">("transit");
   const [btrOffsetSeconds, setBtrOffsetSeconds] = useState(0);
   const [transitDate, setTransitDate] = useState(() => getCurrentBirthDateTime().date);
@@ -353,6 +353,7 @@ export function KundaliDashboard({
   const initialProfileSubmitted = useRef(false);
   const immediateChartRequest = useRef(true);
   const btrFetchDebounce = useRef(false);
+  const btrBaseProfileRef = useRef<BirthProfile | null>(null);
   const openedSavedProfileId = useRef<string | null>(null);
   const sharedChartHandled = useRef(false);
   const jaiminiAutoloadKey = useRef<string | null>(null);
@@ -704,21 +705,33 @@ export function KundaliDashboard({
     if (await saveProfile(targetId, chartName, saveProfileDraftRef.current, draftValidationRef.current)) setSaveDialogOpen(false);
   };
   const adjustBirthTime = (seconds: number) => {
-    const baseProfile = draftProfileRef.current;
-    if (!baseProfile.date || !baseProfile.time) return;
-    setProfile(baseProfile);
-    adjustTime(seconds);
-    const adjustedProfile = useKundaliStore.getState().profile;
-    const name = baseProfile.name === "Current transit" ? "Birth chart" : baseProfile.name.trim() || "Birth chart";
-    setProfile({ name });
+    const currentBase = btrBaseProfileRef.current ?? draftProfileRef.current;
+    if (!currentBase.date || !currentBase.time) return;
+    if (!btrBaseProfileRef.current) btrBaseProfileRef.current = { ...currentBase };
+    const nextOffset = btrOffsetSeconds + seconds;
+    const adjusted = shiftTime(currentBase.date, currentBase.time, nextOffset);
+    const adjustedProfile = { ...currentBase, date: adjusted.date, time: adjusted.time };
+    const name = currentBase.name === "Current transit" ? "Birth chart" : currentBase.name.trim() || "Birth chart";
+    setProfile({ ...adjustedProfile, name });
     setSubmittedProfile({
-      ...baseProfile,
-      date: adjustedProfile.date,
-      time: adjustedProfile.time,
+      ...adjustedProfile,
       name,
     });
     setProfileSyncRevision((revision) => revision + 1);
-    setBtrOffsetSeconds((current) => current + seconds);
+    setBtrOffsetSeconds(nextOffset);
+    btrFetchDebounce.current = true;
+    setChartMode("birth");
+  };
+  const resetBirthTimeOffset = () => {
+    if (btrOffsetSeconds === 0) return;
+    const baseProfile = btrBaseProfileRef.current;
+    btrBaseProfileRef.current = null;
+    setBtrOffsetSeconds(0);
+    if (!baseProfile) return;
+    setProfile(baseProfile);
+    setSubmittedProfile({ ...baseProfile });
+    draftProfileRef.current = baseProfile;
+    setProfileSyncRevision((revision) => revision + 1);
     btrFetchDebounce.current = true;
     setChartMode("birth");
   };
@@ -728,12 +741,7 @@ export function KundaliDashboard({
   const selectDashboardTab = (nextTab: DashboardTab) => {
     setSelectedDashboardTab(nextTab);
     setVisitedTabs((visited) => retainRecentTabs(visited, nextTab));
-    const url = new URL(window.location.href);
-    const cleanPath = DASHBOARD_PATHS[nextTab];
-    url.searchParams.delete("tab");
-    if (cleanPath) url.pathname = cleanPath;
-    else { url.pathname = "/kundali"; url.searchParams.set("tab", nextTab); }
-    window.history.pushState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    window.history.pushState(null, "", createDashboardTabUrl(window.location.href, nextTab));
     startTabTransition(() => setDashboardTab(nextTab));
   };
 
@@ -858,6 +866,10 @@ export function KundaliDashboard({
   const primaryChartData = chartStyle === "bhava"
     ? bhavaCalculation?.error ? null : bhavaCalculation?.data ?? null
     : displayData;
+  const combustPlanetNames = useMemo(
+    () => primaryChartData?.avasthaReport?.planets.filter(({ isCombust }) => isCombust).map(({ planet }) => planet) ?? [],
+    [primaryChartData],
+  );
   const primaryChartAscendant = chartStyle === "bhava"
     ? bhavaCalculation?.error ? null : bhavaCalculation?.ascendant ?? null
     : displayData?.ascendant ?? null;
@@ -889,6 +901,18 @@ export function KundaliDashboard({
   const chartAsteroids = useMemo(() => pointState.positions.filter((position) => !position.error), [pointState.positions]);
   const unavailableAsteroids = pointState.positions.filter((position) => position.error).map((position) => position.name);
   const tableData = useMemo(() => (displayData && chartAsteroids.length ? { ...displayData, points: [...displayData.points, ...chartAsteroids] } : displayData), [displayData, chartAsteroids]);
+  const activeDashaNames = useMemo(() => {
+    if (!tableData) return { mahadasha: undefined, antardasha: undefined };
+    const moon = tableData.planets.find((planet) => planet.name === "Moon");
+    if (!moon) return { mahadasha: undefined, antardasha: undefined };
+    const birthTime = tableData.input.time.length === 5 ? `${tableData.input.time}:00` : tableData.input.time;
+    const birthUtc = localDateTimeToUtc(tableData.input.date, birthTime, tableData.input.timezone);
+    const path = dashaPath(moon.longitude, birthUtc.getTime(), new Date(), 2);
+    return {
+      mahadasha: path[0]?.lords[path[0].lords.length - 1],
+      antardasha: path[1]?.lords[path[1].lords.length - 1],
+    };
+  }, [tableData]);
   const kharaPoints = useMemo(() => {
     if (dashboardTab !== "core" || !displayData) return [];
     const references = [
@@ -1043,6 +1067,7 @@ export function KundaliDashboard({
     timezone: activeBirthProfile.timezone,
     zodiacMode,
     ayanamsa,
+    customAyanamsaDegrees,
     houseSystem,
     chartStyle,
     varga: auxiliaryType === "divisional" && auxiliaryChartId !== "BHAVA"
@@ -1150,7 +1175,6 @@ export function KundaliDashboard({
     strengthSubtab,
     dashaSystem,
     dashaSeed,
-    dashaLagnaMode,
     carterZodiac,
     ayanamsa,
     zodiacMode,
@@ -1168,7 +1192,6 @@ export function KundaliDashboard({
     onStrengthSubtabChange: setStrengthSubtab,
     onDashaSystemChange: setDashaSystem,
     onDashaSeedChange: setDashaSeed,
-    onDashaLagnaModeChange: setDashaLagnaMode,
   };
   return (
     <div id="kundali-dashboard" className="relative min-w-0 space-y-4 bg-background text-foreground">
@@ -1281,14 +1304,19 @@ export function KundaliDashboard({
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span title="Birth Time Rectification — nudge birth time to test Lagna & D9 shifts" className="inline-flex h-6 items-center rounded-md bg-[#FBE9E1] px-2 text-[10px] font-bold tracking-wide text-[#A9472A]">BTR</span>
                 {btrOffsetSeconds !== 0 && (
-                  <button
-                    type="button"
-                    title="Reset birth time adjustment"
-                    onClick={() => adjustBirthTime(-btrOffsetSeconds)}
-                    className="inline-flex h-6 items-center gap-1 rounded-full bg-[#FBE9E1] px-2 text-[10px] font-semibold tabular-nums text-[#A9472A]"
-                  >
-                    {formatBtrOffset(btrOffsetSeconds)} <span aria-hidden="true">↺</span>
-                  </button>
+                  <>
+                    <span className="inline-flex h-6 items-center rounded-full bg-[#FBE9E1] px-2 text-[10px] font-semibold tabular-nums text-[#A9472A]">
+                      {formatBtrOffset(btrOffsetSeconds)}
+                    </span>
+                    <button
+                      type="button"
+                      title="Reset birth time adjustment to the original time"
+                      onClick={resetBirthTimeOffset}
+                      className="inline-flex h-6 items-center rounded-md border border-[#C05A3A]/25 px-2 text-[10px] font-semibold text-[#A9472A] transition-colors hover:bg-[#FBE9E1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40"
+                    >
+                      Reset
+                    </button>
+                  </>
                 )}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2 min-[1240px]:flex-nowrap">
@@ -1347,6 +1375,13 @@ export function KundaliDashboard({
           {chartExportError && <p role="alert" className="mt-2 text-xs text-destructive">{chartExportError}</p>}
         </section>
 
+        {chartMode === "transit" && (
+          <div className="w-full rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+            <span className="hidden sm:inline">Showing Live Sky for {profile.city || "Mumbai"} (Current Moment) · Enter birth details above to cast a Kundali, or step time with BTR.</span>
+            <span className="sm:hidden">Live Sky · {profile.city || "Mumbai"} — enter details above or step with BTR.</span>
+          </div>
+        )}
+
         <div id="kundali-charts" data-core-dashboard-workspace className="grid w-full grid-cols-1 items-stretch gap-4 scroll-mt-4 xl:grid-cols-2 xl:gap-6">
           <div className="flex min-h-0 min-w-0">
             <section className="relative flex h-full min-h-0 w-full flex-col rounded-xl border border-border bg-card text-card-foreground shadow-sm md:rounded-2xl md:border-stone-200/80 md:shadow-[0_1px_3px_rgba(15,23,42,0.04)]" aria-label="Primary D1 chart">
@@ -1373,7 +1408,7 @@ export function KundaliDashboard({
               />
               <div className="flex w-full min-w-0 flex-col items-center justify-start bg-card px-3 pt-4 pb-3">
                 <div ref={primaryChartExportRef} className="relative mx-auto aspect-square w-full max-w-[540px]">
-                  {primaryChartData && primaryChartAscendant ? <SvgChart hideExpandButton style={chartStyle} ascendant={primaryChartAscendant} planets={primaryChartData.planets} points={chartAsteroids.length ? [...primaryChartData.points, ...chartAsteroids] : primaryChartData.points} houseCusps={primaryChartCusps} varga={1} referenceHouse={primaryReferenceHouseNumber} overlay={chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={chartMode === "transit" && overlayTransits} transitRingActive={overlayTransits} sharedNorthViewBox={sharedNorthViewBox} language={primaryChartLanguage} preferences={primaryChartPreferences} /> : primaryChartLoading ? <EphemerisLoader title={cuspSystem === "kp" && chartStyle === "bhava" ? "Calculating KP cusps" : "Calculating birth chart"} description="Finding planetary positions and house cusps…" detail={`${profile.city || "Birth chart"} · Swiss Ephemeris`} activity="Calculating chart" tone="dashboard" compact /> : <div role="alert" className="grid aspect-square w-full place-items-center px-6 text-center text-xs text-destructive">{primaryChartError ?? "Chart unavailable"}</div>}
+                  {primaryChartData && primaryChartAscendant ? <SvgChart hideExpandButton style={chartStyle} ascendant={primaryChartAscendant} planets={primaryChartData.planets} points={chartAsteroids.length ? [...primaryChartData.points, ...chartAsteroids] : primaryChartData.points} houseCusps={primaryChartCusps} varga={1} referenceHouse={primaryReferenceHouseNumber} overlay={chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={chartMode === "transit" && overlayTransits} transitRingActive={overlayTransits} sharedNorthViewBox={sharedNorthViewBox} language={primaryChartLanguage} preferences={primaryChartPreferences} combustPlanetNames={combustPlanetNames} /> : primaryChartLoading ? <EphemerisLoader title={cuspSystem === "kp" && chartStyle === "bhava" ? "Calculating KP cusps" : "Calculating birth chart"} description="Finding planetary positions and house cusps…" detail={`${profile.city || "Birth chart"} · Swiss Ephemeris`} activity="Calculating chart" tone="dashboard" compact /> : <div role="alert" className="grid aspect-square w-full place-items-center px-6 text-center text-xs text-destructive">{primaryChartError ?? "Chart unavailable"}</div>}
                   {overlayTransits && transitLoading && (
                     <div role="status" aria-live="polite" className="absolute right-5 top-5 z-10 inline-flex items-center gap-2 rounded-full border border-stone-300 bg-card/95 px-3 py-1.5 text-xs font-medium text-stone-700 shadow-sm dark:border-stone-700 dark:text-stone-300">
                       <LoaderCircle className="size-3.5 animate-spin" />
@@ -1479,7 +1514,7 @@ export function KundaliDashboard({
               <div className="flex w-full min-w-0 flex-col items-center justify-start bg-card px-3 pt-4 pb-3">
                 <div ref={companionChartExportRef} className="relative mx-auto aspect-square w-full max-w-[540px]">
                   {auxiliaryAscendant && auxiliaryPlanets
-                    ? <SvgChart hideExpandButton style={chartStyle} ascendant={auxiliaryAscendant} planets={auxiliaryPlanets} points={auxiliaryPoints ?? []} houseCusps={auxiliaryCusps ?? []} varga={auxiliaryVarga} houseBasedPlacement={isBhavaChalitChart} referenceHouse={auxiliaryReferenceHouseNumber} referencePosition={auxiliaryReferencePosition} overlay={auxiliaryType === "divisional" && chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={auxiliaryType === "divisional" && chartMode === "transit" && overlayTransits} transitRingActive={auxiliaryType === "divisional" && overlayTransits} sharedNorthViewBox={auxiliaryType === "divisional" ? sharedNorthViewBox : undefined} language={language} preferences={viewPreferences} />
+                    ? <SvgChart hideExpandButton style={chartStyle} ascendant={auxiliaryAscendant} planets={auxiliaryPlanets} points={auxiliaryPoints ?? []} houseCusps={auxiliaryCusps ?? []} varga={auxiliaryVarga} houseBasedPlacement={isBhavaChalitChart} referenceHouse={auxiliaryReferenceHouseNumber} referencePosition={auxiliaryReferencePosition} overlay={auxiliaryType === "divisional" && chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={auxiliaryType === "divisional" && chartMode === "transit" && overlayTransits} transitRingActive={auxiliaryType === "divisional" && overlayTransits} sharedNorthViewBox={auxiliaryType === "divisional" ? sharedNorthViewBox : undefined} language={language} preferences={viewPreferences} combustPlanetNames={combustPlanetNames} />
                     : displayLoading ? <EphemerisLoader title="Preparing chart view" description="Applying the selected chart settings…" detail={selectedAuxiliaryChart.label} activity="Updating chart" tone="dashboard" compact /> : <div className="grid aspect-square w-full place-items-center px-6 text-center text-xs text-muted-foreground">Auxiliary chart unavailable</div>}
                 </div>
                 <KharaStrip points={kharaPoints} language={language} />
@@ -1495,6 +1530,10 @@ export function KundaliDashboard({
               </span>
             </div>
           )}
+
+          <p className="text-xs text-muted-foreground xl:col-span-2">
+            Red border = Vargottama · ᶜ = Combust · R = Retrograde · ⊗ = Part of Fortune
+          </p>
 
           <section className={`${PANEL_CLASS} order-3 min-w-0 xl:col-span-2 xl:row-start-2`}>
             <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -1577,7 +1616,7 @@ export function KundaliDashboard({
                   tableData
                     ? tableData.input.zodiacMode === "tropical"
                       ? <TropicalPlanetTable data={tableData} rows={[tableData.ascendant, ...(tableData.mc ? [{ ...tableData.mc, name: "MC", id: "tropical-mc" }] : []), ...tableData.planets.filter((planet) => chartPlanetVisible(planet, viewPreferences)), ...tableData.points.filter((point) => chartPointVisible(point, viewPreferences))]} />
-                      : <PlanetTable data={tableData} decimal={decimalDegrees} language={language} preferences={viewPreferences} nodeType={nodeType} interceptedSigns={tableInterceptedSigns} houseSystem={houseSystem} referenceSignIndex={tableReferenceSignIndex} />
+                      : <PlanetTable data={tableData} decimal={decimalDegrees} language={language} preferences={viewPreferences} nodeType={nodeType} interceptedSigns={tableInterceptedSigns} houseSystem={houseSystem} referenceSignIndex={tableReferenceSignIndex} activeMahadasha={activeDashaNames.mahadasha} activeAntardasha={activeDashaNames.antardasha} />
                     : <div className="grid h-60 place-items-center text-xs text-muted-foreground">{displayLoading ? <span className="inline-flex items-center gap-2"><LoaderCircle className="size-4 animate-spin text-primary" /> Calculating positions</span> : "No planetary data"}</div>
                 ) : tableData ? (
                   <HouseAnalysisTable
@@ -1635,10 +1674,10 @@ export function KundaliDashboard({
             <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-muted p-2">
               {chartMaximized === "primary"
                 ? primaryChartData && primaryChartAscendant
-                  ? <div className="relative mx-auto flex aspect-square w-full max-w-[min(100%,calc(100dvh_-_11rem))] items-center [&>div]:!w-full [&>div]:!max-w-none [&>svg]:!max-w-none"><SvgChart expandable={false} style={chartStyle} ascendant={primaryChartAscendant} planets={primaryChartData.planets} points={primaryChartData.points} houseCusps={primaryChartCusps} varga={1} referenceHouse={primaryReferenceHouseNumber} overlay={chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={chartMode === "transit" && overlayTransits} transitRingActive={overlayTransits} sharedNorthViewBox={sharedNorthViewBox} language={primaryChartLanguage} preferences={primaryChartPreferences} /></div>
+                  ? <div className="relative mx-auto flex aspect-square w-full max-w-[min(100%,calc(100dvh_-_11rem))] items-center [&>div]:!w-full [&>div]:!max-w-none [&>svg]:!max-w-none"><SvgChart expandable={false} style={chartStyle} ascendant={primaryChartAscendant} planets={primaryChartData.planets} points={primaryChartData.points} houseCusps={primaryChartCusps} varga={1} referenceHouse={primaryReferenceHouseNumber} overlay={chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={chartMode === "transit" && overlayTransits} transitRingActive={overlayTransits} sharedNorthViewBox={sharedNorthViewBox} language={primaryChartLanguage} preferences={primaryChartPreferences} combustPlanetNames={combustPlanetNames} /></div>
                   : <div role={primaryChartError ? "alert" : "status"} className="grid min-h-[50vh] place-items-center px-6 text-center text-sm text-muted-foreground">{primaryChartError ?? (primaryChartLoading ? "Calculating chart…" : "Chart is unavailable.")}</div>
                 : auxiliaryAscendant && auxiliaryPlanets
-                  ? <div className="relative mx-auto flex aspect-square w-full max-w-[min(100%,calc(100dvh_-_11rem))] items-center [&>div]:!w-full [&>div]:!max-w-none [&>svg]:!max-w-none"><SvgChart expandable={false} style={chartStyle} ascendant={auxiliaryAscendant} planets={auxiliaryPlanets} points={auxiliaryPoints ?? []} houseCusps={auxiliaryCusps ?? []} varga={auxiliaryVarga} houseBasedPlacement={isBhavaChalitChart} referenceHouse={auxiliaryReferenceHouseNumber} referencePosition={auxiliaryReferencePosition} overlay={auxiliaryType === "divisional" && chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={auxiliaryType === "divisional" && chartMode === "transit" && overlayTransits} transitRingActive={auxiliaryType === "divisional" && overlayTransits} sharedNorthViewBox={auxiliaryType === "divisional" ? sharedNorthViewBox : undefined} language={language} preferences={viewPreferences} /></div>
+                  ? <div className="relative mx-auto flex aspect-square w-full max-w-[min(100%,calc(100dvh_-_11rem))] items-center [&>div]:!w-full [&>div]:!max-w-none [&>svg]:!max-w-none"><SvgChart expandable={false} style={chartStyle} ascendant={auxiliaryAscendant} planets={auxiliaryPlanets} points={auxiliaryPoints ?? []} houseCusps={auxiliaryCusps ?? []} varga={auxiliaryVarga} houseBasedPlacement={isBhavaChalitChart} referenceHouse={auxiliaryReferenceHouseNumber} referencePosition={auxiliaryReferencePosition} overlay={auxiliaryType === "divisional" && chartMode === "birth" && overlayTransits ? transitData?.planets : undefined} showTransitLabels={auxiliaryType === "divisional" && chartMode === "transit" && overlayTransits} transitRingActive={auxiliaryType === "divisional" && overlayTransits} sharedNorthViewBox={auxiliaryType === "divisional" ? sharedNorthViewBox : undefined} language={language} preferences={viewPreferences} combustPlanetNames={combustPlanetNames} /></div>
                   : <div role="status" className="grid min-h-[50vh] place-items-center px-6 text-center text-sm text-muted-foreground">{displayLoading ? "Preparing chart view…" : "Chart is unavailable."}</div>}
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{chartMaximized === "primary" ? chartStyle === "bhava" ? `Bhava Cusps · ${CUSP_SYSTEM_LABELS[cuspSystem]}` : chartStyle === "placidus" ? "Placidus · Ascendant at 9 o’clock · MC above IC" : `${chartStyle} · D1 Rasi` : `${auxiliaryChartTitle} · ${auxiliaryReferenceLabel} reference`}</span><span>{chartMode === "transit" ? "Current transit placements" : overlayTransits ? "Violet placements are current transits" : "Birth chart placements"}</span></div>

@@ -30,7 +30,7 @@ function equalCusps(ascendantLongitude: number) {
   return Array.from({ length: 12 }, (_, index) => norm360(ascendantLongitude + index * 30));
 }
 
-function sripatiCusps(ascendantLongitude: number, midheavenLongitude: number) {
+export function sripatiCusps(ascendantLongitude: number, midheavenLongitude: number) {
   const angles = [
     norm360(ascendantLongitude),
     norm360(midheavenLongitude + 180),

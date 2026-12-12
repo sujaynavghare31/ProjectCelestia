@@ -11,6 +11,7 @@ import {
   northChartViewBox,
   northHouseEdgeClearance,
   northLabelFitsHouse,
+  northPlanetTextAnchor,
   northPlanetPositions,
   northTransitCalloutLayout,
   pointInNorthHouse,
@@ -152,6 +153,20 @@ describe("North Indian chart geometry", () => {
     }
   });
 
+  it("aligns side-triangle planet labels toward the chart edge without shrinking their text", () => {
+    for (const house of [3, 5]) {
+      expect(northPlanetTextAnchor(house)).toBe("start");
+      expect(northPlanetPositions(house, 3)[0]?.[0]).toBe(8);
+    }
+    for (const house of [9, 11]) {
+      expect(northPlanetTextAnchor(house)).toBe("end");
+      expect(northPlanetPositions(house, 3)[0]?.[0]).toBe(NORTH_CHART_SIZE - 8);
+    }
+    for (const house of [1, 2, 4, 6, 7, 8, 10, 12]) {
+      expect(northPlanetTextAnchor(house)).toBe("middle");
+    }
+  });
+
   it("gives all twelve houses fixed, non-overlapping transit zones for two to four planets", () => {
     const houses = Array.from({ length: 12 }, (_, index) => index + 1);
     const sharedViewBox = northChartViewBox(true, houses);
@@ -253,6 +268,26 @@ describe("North Indian chart geometry", () => {
             && first.bottom > second.top;
           expect(overlaps, `${count}-body labels in houses ${first.house} and ${second.house}`).toBe(false);
         }
+      }
+    }
+  });
+
+  it("pads and tightens 4–5 stacked outer-corner labels without border overlap", () => {
+    for (const house of [2, 6, 8, 12]) {
+      for (const count of [4, 5]) {
+        const positions = northPlanetPositions(house, count);
+        expect(positions).toHaveLength(count);
+        for (let index = 0; index < positions.length - 1; index += 1) {
+          expect(Math.abs(positions[index + 1][1] - positions[index][1])).toBeCloseTo(12.5);
+        }
+        for (const [x, y] of positions) {
+          expect(pointInNorthHouse(house, [x, y - 10])).toBe(true);
+          expect(northHouseEdgeClearance(house, [x, y - 10])).toBeGreaterThanOrEqual(3);
+        }
+        const first = positions[0][1];
+        const last = positions[count - 1][1];
+        expect(first).toBeGreaterThanOrEqual(10);
+        expect(last).toBeLessThanOrEqual(390);
       }
     }
   });

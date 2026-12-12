@@ -329,8 +329,13 @@ export function northHouseBoundsAtY(house: number, y: number): [number, number] 
 
 export function northPlanetFontSize(house: number, count: number) {
   if (CENTRAL_HOUSES.has(house) && count >= 7) return 11.6;
-  if (SIDE_TRIANGLES.has(house) && count === 3) return 10.56;
   return 12;
+}
+
+export function northPlanetTextAnchor(house: number): "middle" | "start" | "end" {
+  if (house === 3 || house === 5) return "start";
+  if (house === 9 || house === 11) return "end";
+  return "middle";
 }
 
 export function northPlanetPositions(house: number, count: number): NorthChartPoint[] {
@@ -351,9 +356,9 @@ export function northPlanetPositions(house: number, count: number): NorthChartPo
   }
 
   if (SIDE_TRIANGLES.has(house)) {
-    const [x] = SIDE_TRIANGLE_CENTERS[house];
+    const x = house === 3 || house === 5 ? 8 : NORTH_CHART_SIZE - 8;
     const yCenter = SIDE_TRIANGLE_CENTERS[house][1];
-    const lineHeight = count >= 8 ? 12 : 14;
+    const lineHeight = count >= 4 ? 12.5 : 14;
     return Array.from({ length: count }, (_, index) => {
       const y = yCenter + (index - (count - 1) / 2) * lineHeight;
       return [x, y] as const;
@@ -366,7 +371,7 @@ export function northPlanetPositions(house: number, count: number): NorthChartPo
     const x = isRight ? 300 : 100;
     const topRows = count <= 3
       ? count === 1 ? [56] : count === 2 ? [37, 56] : [18, 37, 56]
-      : Array.from({ length: count }, (_, index) => 12 + index * 15);
+      : Array.from({ length: count }, (_, index) => 18 + index * 12.5);
     return topRows.map((row) => [x, isBottom ? 400 - row : row] as const);
   }
 

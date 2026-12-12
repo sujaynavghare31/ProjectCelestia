@@ -460,6 +460,7 @@ export default function JamakkolTab({ profile: birthProfile, data, chartMode, tr
     timezone: profile.timezone,
     zodiacMode,
     ayanamsa,
+    customAyanamsaDegrees,
     houseSystem,
     chartStyle,
     varga: 9,

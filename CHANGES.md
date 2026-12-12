@@ -456,3 +456,5 @@
 - **Jaimini**: 7- and 8-karaka (with Rahu) table and Graha arudhas, as in Jagannatha Hora.
 - **Installer**: finds a real Python (ignores the Microsoft Store alias) and points npm to it.
 - Tests: 74 files, 433 tests.
+# Update 17: Ashtakavarga and Secondary Progression updates
+> Fixed Venus BAV (Mars contributes in the 5th, not the 4th). Added Lagna and the complete Ashtakavarga detail sub-tabs, and updated Secondary Progression with bhava cusps and the ±0.5° orb stepper.

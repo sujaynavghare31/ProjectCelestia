@@ -1,4 +1,5 @@
 import type { EphemerisRequest, EphemerisResponse } from "@/lib/kundali-types";
+import { canonicalCustomAyanamsaDegrees, normalizeCustomAyanamsaDegrees } from "@/lib/ayanamsa-utils";
 
 const RESPONSE_CACHE_TTL_MS = 600_000;
 const RESPONSE_CACHE_LIMIT = 96;
@@ -67,7 +68,12 @@ export function createEphemerisUrl(input: EphemerisRequest) {
   if (input.gender !== undefined) params.gender = input.gender;
   if (input.calculationMode) params.calculationMode = input.calculationMode;
   if (input.kp !== undefined) params.kp = String(input.kp);
-  if (input.customAyanamsaDegrees !== undefined) params.customAyanamsaDegrees = String(input.customAyanamsaDegrees);
+  if (input.ayanamsa.toLowerCase() === "custom" && zodiacMode === "sidereal") {
+    if (input.customAyanamsaDegrees === undefined) {
+      throw new Error("customAyanamsaDegrees is required for a custom ayanamsa.");
+    }
+    params.customAyanamsa = canonicalCustomAyanamsaDegrees(input.customAyanamsaDegrees);
+  }
   if (input.targetAge !== undefined) params.targetAge = String(input.targetAge);
   if (input.ageMode) params.ageMode = input.ageMode;
   if (input.dashaSeed) params.dashaSeed = input.dashaSeed;
@@ -78,6 +84,20 @@ export function createEphemerisUrl(input: EphemerisRequest) {
     query.set(key, value);
   }
   return `/api/ephemeris?${query.toString()}`;
+}
+
+export function createEphemerisCacheKey(input: EphemerisRequest) {
+  const isCustomSidereal = input.zodiacMode !== "tropical" && input.ayanamsa.toLowerCase() === "custom";
+  const canonicalDegrees = isCustomSidereal && input.customAyanamsaDegrees !== undefined
+    ? normalizeCustomAyanamsaDegrees(input.customAyanamsaDegrees)
+    : null;
+  return canonicalJson({
+    ...input,
+    ...(canonicalDegrees !== null ? {
+      customAyanamsaDegrees: canonicalDegrees,
+      customAyanamsa: canonicalDegrees.toFixed(4),
+    } : {}),
+  });
 }
 
 export function fetchEphemeris(input: EphemerisRequest, signal?: AbortSignal): Promise<EphemerisResponse> {

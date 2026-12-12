@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlanetPosition } from "@/lib/kundali-types";
-import { planetChartLabelParts } from "./chart-display-helpers";
+import { planetChartCombustMarker, planetChartLabelParts } from "./chart-display-helpers";
 
 const mercury: PlanetPosition = {
   id: "mercury",
@@ -40,5 +40,10 @@ describe("planet chart label parts", () => {
       degreeText: "13°26'",
       isRetrograde: true,
     });
+  });
+
+  it("renders a subtle combustion marker without changing the base planet hover code", () => {
+    expect(planetChartCombustMarker("Me", true)).toBe("Meᶜ");
+    expect(planetChartCombustMarker("Me", false)).toBe("Me");
   });
 });

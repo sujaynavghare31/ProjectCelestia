@@ -79,6 +79,18 @@ describe("share-link codec", () => {
     });
   });
 
+  it("preserves custom degrees and ayanamsas beyond the compact binary index", () => {
+    const custom = decodeSharePayload(encodeSharePayload({
+      ...input,
+      ayanamsa: "custom",
+      customAyanamsaDegrees: 24.24004,
+    }));
+    const raman = decodeSharePayload(encodeSharePayload({ ...input, ayanamsa: "raman" }));
+
+    expect(custom).toMatchObject({ ay: "custom", ca: 24.24 });
+    expect(raman?.ay).toBe("raman");
+  });
+
   it("omits a private name and ignores notes and internal identifiers", () => {
     const privateInput = {
       ...input,

@@ -204,7 +204,7 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
   // const { resolvedTheme, setTheme } = useTheme();
   const language = useKundaliStore((state) => state.language);
   const setLanguage = useKundaliStore((state) => state.setLanguage);
-  const languageLabel = language === "initials" ? "English · initials" : language === "hi" ? "Hindi" : language === "mr" ? "Marathi" : "English";
+  const languageLabel = language === "initials" ? "English · Short" : language === "hi" ? "Hindi" : language === "mr" ? "Marathi" : "English · Full";
   const [mounted, setMounted] = useState(false);
   const [system, setSystem] = useState(false);
   const [kuaGender, setKuaGender] = useState<"male" | "female">("male");
@@ -343,10 +343,10 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
                 <span className="min-w-0 flex-1 truncate whitespace-nowrap text-left">{languageLabel}</span>
               </SelectTrigger>
               <SelectContent align="end" className="z-[100] bg-card text-card-foreground">
-                <SelectItem value="en">English</SelectItem>
+                <SelectItem value="en">English · Full</SelectItem>
                 <SelectItem value="hi">Hindi</SelectItem>
                 <SelectItem value="mr">Marathi</SelectItem>
-                <SelectItem value="initials">English · initials</SelectItem>
+                <SelectItem value="initials">English · Short</SelectItem>
               </SelectContent>
             </Select>
             <Link href="/saved-charts" title="Open saved charts" className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#C05A3A]/40 bg-[#FDF2EC] px-2.5 text-xs font-semibold text-[#B44E2F] transition hover:bg-[#FBE6DA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C05A3A]/40 xl:px-3.5">
@@ -446,10 +446,10 @@ function HomeContent({ isSignedIn, children }: { isSignedIn: boolean; children?:
                       <span className="min-w-0 flex-1 truncate text-left">{languageLabel}</span>
                     </SelectTrigger>
                     <SelectContent align="start" className="z-[110] bg-card text-card-foreground">
-                      <SelectItem value="en">English</SelectItem>
+                      <SelectItem value="en">English · Full</SelectItem>
                       <SelectItem value="hi">Hindi</SelectItem>
                       <SelectItem value="mr">Marathi</SelectItem>
-                      <SelectItem value="initials">English · initials</SelectItem>
+                      <SelectItem value="initials">English · Short</SelectItem>
                     </SelectContent>
                   </Select>
                 </section>

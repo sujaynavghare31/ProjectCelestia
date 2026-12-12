@@ -260,6 +260,12 @@ html {
 body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 svg text { font-family: var(--font-sans); }
 
+@media (max-width: 480px) {
+  .kundali-chart-planet-label:not([data-chart-density="dense"]) {
+    font-size: 15px;
+  }
+}
+
 /* Imperative cross-highlight: hover updates only a workspace DOM attribute. */
 [data-core-dashboard-workspace][data-hovered-planet="As"] [data-planet="As"],
 [data-core-dashboard-workspace][data-hovered-planet="Su"] [data-planet="Su"],

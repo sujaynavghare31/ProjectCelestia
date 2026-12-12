@@ -5,29 +5,63 @@ import { AYANAMSA_MODES } from "@/lib/server/ayanamsa-modes";
 import { withApiMetrics } from "@/lib/server/api-metrics";
 import { canonicalJson, TtlLruCache } from "@/lib/server/lru-cache";
 import { consumeRateLimit } from "@/lib/server/rate-limit";
+import { canonicalCustomAyanamsaDegrees, normalizeCustomAyanamsaDegrees } from "@/lib/ayanamsa-utils";
 
 export const runtime = "nodejs";
 export const preferredRegion = ["bom1"];
 
 const schema = z.object({
   year: z.number().int().min(1800).max(2200),
-  zodiacMode: z.enum(["sidereal", "tropical"]),
+  zodiacMode: z.enum(["sidereal", "tropical"]).default("sidereal"),
   ayanamsa: z.string().default("lahiri"),
-  customAyanamsaDegrees: z.number().optional(),
-  nodeType: z.enum(["true", "mean"]).default("mean"),
+  customAyanamsaDegrees: z.number().finite().min(-360).max(360).optional(),
+  nodeType: z.enum(["true", "mean"]).default("true"),
+  snapshotDate: z.iso.date().optional(),
+}).superRefine((input, context) => {
+  if (input.zodiacMode === "sidereal" && input.ayanamsa !== "custom" && !Object.hasOwn(AYANAMSA_MODES, input.ayanamsa)) {
+    context.addIssue({ code: "custom", message: "Unsupported ayanamsa." });
+  }
+  if (input.ayanamsa === "custom" && input.zodiacMode === "sidereal" && input.customAyanamsaDegrees === undefined) {
+    context.addIssue({ code: "custom", message: "customAyanamsaDegrees is required for a custom ayanamsa." });
+  }
+  if (input.snapshotDate && !input.snapshotDate.startsWith(`${input.year}-`)) {
+    context.addIssue({ code: "custom", message: "snapshotDate must be within the selected year." });
+  }
 });
 
 const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
 const norm = (value: number) => ((value % 360) + 360) % 360;
 type Calc = { longitude: number; longitudeSpeed: number; error?: string };
 const responseCache = new TtlLruCache<unknown>(128, 24 * 60 * 60 * 1000);
+const EDGE_CACHE_CONTROL = "public, max-age=300, s-maxage=86400, stale-while-revalidate=604800";
 
-function makeCalculator(input: z.infer<typeof schema>) {
+export type TransitCalendarInput = z.infer<typeof schema>;
+
+export function canonicalizeTransitCalendarInput(input: TransitCalendarInput): TransitCalendarInput {
+  if (input.ayanamsa !== "custom" || input.zodiacMode !== "sidereal") return input;
+  const degrees = normalizeCustomAyanamsaDegrees(input.customAyanamsaDegrees ?? Number.NaN);
+  if (degrees === null) throw new Error("customAyanamsaDegrees is required for a custom ayanamsa.");
+  return { ...input, customAyanamsaDegrees: degrees };
+}
+
+export function createTransitCalendarCacheKey(input: TransitCalendarInput) {
+  const canonicalInput = canonicalizeTransitCalendarInput(input);
+  if (canonicalInput.ayanamsa !== "custom" || canonicalInput.zodiacMode !== "sidereal") {
+    return canonicalJson(canonicalInput);
+  }
+  const { customAyanamsaDegrees, ...rest } = canonicalInput;
+  return canonicalJson({ ...rest, customAyanamsa: canonicalCustomAyanamsaDegrees(customAyanamsaDegrees!) });
+}
+
+export function makeCalculator(input: TransitCalendarInput) {
   const custom = input.zodiacMode === "sidereal" && input.ayanamsa === "custom";
+  if (custom && input.customAyanamsaDegrees === undefined) {
+    throw new Error("customAyanamsaDegrees is required for a custom ayanamsa.");
+  }
   const sidereal = input.zodiacMode === "sidereal" && !custom;
   if (sidereal) swe.swe_set_sid_mode(AYANAMSA_MODES[input.ayanamsa] ?? swe.SE_SIDM_LAHIRI, 0, 0);
   const flags = swe.SEFLG_MOSEPH | swe.SEFLG_SPEED | (sidereal ? swe.SEFLG_SIDEREAL : 0);
-  const offset = custom ? input.customAyanamsaDegrees ?? 0 : 0;
+  const offset = input.customAyanamsaDegrees ?? 0;
   const nodeCode = input.nodeType === "true" ? swe.SE_TRUE_NODE : swe.SE_MEAN_NODE;
   const codes: Record<string, number> = {
     Sun: swe.SE_SUN, Moon: swe.SE_MOON, Mars: swe.SE_MARS, Mercury: swe.SE_MERCURY, Jupiter: swe.SE_JUPITER, Venus: swe.SE_VENUS,
@@ -56,7 +90,22 @@ function bisect(f: (jd: number) => boolean, lo: number, hi: number) {
   return hi;
 }
 
-async function postTransitCalendar(request: Request) {
+function getQueryInput(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const input: Record<string, unknown> = {
+    year: Number(params.get("year")),
+    zodiacMode: params.get("zodiacMode") ?? "sidereal",
+    ayanamsa: params.get("ayanamsa") ?? "lahiri",
+    nodeType: params.get("nodeType") ?? "true",
+  };
+  const customAyanamsa = params.get("customAyanamsa") ?? params.get("customAyanamsaDegrees");
+  if (customAyanamsa !== null) input.customAyanamsaDegrees = customAyanamsa.trim() ? Number(customAyanamsa) : Number.NaN;
+  const snapshotDate = params.get("snapshotDate");
+  if (snapshotDate !== null) input.snapshotDate = snapshotDate;
+  return input;
+}
+
+async function handleTransitCalendar(request: Request, method: "GET" | "POST") {
   const limit = consumeRateLimit(request, "transit-calendar");
   if (!limit.allowed) {
     return NextResponse.json(
@@ -64,12 +113,19 @@ async function postTransitCalendar(request: Request) {
       { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
     );
   }
-  const parsed = schema.safeParse(await request.json().catch(() => null));
+  let rawInput: unknown;
+  try {
+    rawInput = method === "GET" ? getQueryInput(request) : await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid transit calendar request." }, { status: 400 });
+  }
+  const parsed = schema.safeParse(rawInput);
   if (!parsed.success) return NextResponse.json({ error: "Invalid transit calendar request." }, { status: 400 });
-  const input = parsed.data;
-  const cacheKey = canonicalJson(input);
+  const input = canonicalizeTransitCalendarInput(parsed.data);
+  const cacheKey = createTransitCalendarCacheKey(input);
+  const headers = method === "GET" ? { "Cache-Control": EDGE_CACHE_CONTROL } : undefined;
   const cached = responseCache.get(cacheKey);
-  if (cached) return NextResponse.json(cached, { headers: { "X-Celestia-Cache": "HIT" } });
+  if (cached) return NextResponse.json(cached, { headers: { ...headers, "X-Celestia-Cache": "HIT" } });
   try {
     const calc = makeCalculator(input);
     const start = swe.swe_julday(input.year, 1, 1, 0, swe.SE_GREG_CAL);
@@ -114,6 +170,24 @@ async function postTransitCalendar(request: Request) {
         }),
       };
     });
+    const snapshotDate = input.snapshotDate ?? `${input.year}-07-01`;
+    const [snapshotYear, snapshotMonth, snapshotDay] = snapshotDate.split("-").map(Number);
+    const snapshotJd = swe.swe_julday(snapshotYear, snapshotMonth, snapshotDay, 12, swe.SE_GREG_CAL);
+    const snapshotSun = calc("Sun", snapshotJd);
+    const snapshot = {
+      date: snapshotDate,
+      planets: bodies.map((name) => {
+        const p = calc(name, snapshotJd);
+        return {
+          name,
+          longitude: p.longitude,
+          sign: Math.floor(p.longitude / 30),
+          signName: SIGNS[Math.floor(p.longitude / 30)],
+          retrograde: name === "Rahu" || name === "Ketu" ? true : p.speed < 0,
+          sunDistance: Math.abs(norm(p.longitude - snapshotSun.longitude + 180) - 180),
+        };
+      }),
+    };
     // Retrograde and combustion periods (each listed once, with exact start and end).
     const COMBUST: Record<string, [number, number]> = { Mars: [17, 17], Mercury: [14, 12], Jupiter: [11, 11], Venus: [10, 8], Saturn: [15, 15] };
     const periods: Array<{ planet: string; kind: "retrograde" | "combust"; start: string; end: string; fromPrevYear: boolean; intoNextYear: boolean }> = [];
@@ -142,14 +216,27 @@ async function postTransitCalendar(request: Request) {
       }
     }
     periods.sort((a, b) => a.start.localeCompare(b.start));
-    const response = { year: input.year, zodiacMode: input.zodiacMode, ayanamsa: input.zodiacMode === "tropical" ? "tropical" : input.ayanamsa, events, monthly, periods };
+    const response = {
+      year: input.year,
+      zodiacMode: input.zodiacMode,
+      ayanamsa: input.zodiacMode === "tropical" ? "tropical" : input.ayanamsa,
+      customAyanamsaDegrees: input.customAyanamsaDegrees,
+      snapshot,
+      events,
+      monthly,
+      periods,
+    };
     responseCache.set(cacheKey, response);
-    return NextResponse.json(response);
+    return NextResponse.json(response, { headers });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Transit calendar failed." }, { status: 500 });
   }
 }
 
 export function POST(request: Request) {
-  return withApiMetrics("transit_calendar", "POST", () => postTransitCalendar(request));
+  return withApiMetrics("transit_calendar", "POST", () => handleTransitCalendar(request, "POST"));
+}
+
+export function GET(request: Request) {
+  return withApiMetrics("transit_calendar", "GET", () => handleTransitCalendar(request, "GET"));
 }

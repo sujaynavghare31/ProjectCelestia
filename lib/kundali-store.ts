@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import type { CarterZodiac, ChartSettings, ChartStyle, CelestialLanguage, HouseSystem, MidpointPreferences, NodeType, ViewPreferences, ZodiacMode } from "@/lib/kundali-types";
+import { CUSTOM_AYANAMSA_FALLBACK, normalizeCustomAyanamsaDegrees } from "@/lib/ayanamsa-utils";
 
 export interface BirthProfile {
   id: string;
@@ -29,6 +30,7 @@ interface KundaliState {
   ayanamsa: string;
   zodiacMode: ZodiacMode;
   customAyanamsaDegrees: number;
+  customAyanamsaInitialized: boolean;
   language: CelestialLanguage;
   viewPreferences: ViewPreferences;
   setProfile: (profile: Partial<BirthProfile>) => void;
@@ -41,7 +43,7 @@ interface KundaliState {
   setVarga: (varga: number) => void;
   setDecimalDegrees: (decimal: boolean) => void;
   setNodeType: (nodeType: NodeType) => void;
-  setAyanamsa: (ayanamsa: string) => void;
+  setAyanamsa: (ayanamsa: string, seedCustomAyanamsaDegrees?: number) => void;
   setZodiacMode: (zodiacMode: ZodiacMode) => void;
   setCustomAyanamsaDegrees: (degrees: number) => void;
   setLanguage: (language: CelestialLanguage) => void;
@@ -157,6 +159,7 @@ export const useKundaliStore = create<KundaliState>((set) => ({
   ayanamsa: "lahiri",
   zodiacMode: "sidereal",
   customAyanamsaDegrees: 0,
+  customAyanamsaInitialized: false,
   language: "initials",
   viewPreferences: {
     showHouseLabels: false,
@@ -189,18 +192,28 @@ export const useKundaliStore = create<KundaliState>((set) => ({
   setVarga: (varga) => set({ varga }),
   setDecimalDegrees: (decimalDegrees) => set({ decimalDegrees }),
   setNodeType: (nodeType) => set({ nodeType }),
-  setAyanamsa: (ayanamsa) => set({ ayanamsa }),
+  setAyanamsa: (ayanamsa, seedCustomAyanamsaDegrees) => set((state) => {
+    if (ayanamsa !== "custom" || state.customAyanamsaInitialized) return { ayanamsa };
+    const seed = normalizeCustomAyanamsaDegrees(seedCustomAyanamsaDegrees ?? CUSTOM_AYANAMSA_FALLBACK)
+      ?? CUSTOM_AYANAMSA_FALLBACK;
+    return { ayanamsa, customAyanamsaDegrees: seed };
+  }),
   setZodiacMode: (zodiacMode) => set((state) => ({
     zodiacMode,
     houseSystem: state.houseSystemByMode[zodiacMode] ?? (zodiacMode === "tropical" ? "placidus" : "equal"),
   })),
-  setCustomAyanamsaDegrees: (customAyanamsaDegrees) => set({ customAyanamsaDegrees }),
+  setCustomAyanamsaDegrees: (degrees) => {
+    const customAyanamsaDegrees = normalizeCustomAyanamsaDegrees(degrees);
+    if (customAyanamsaDegrees !== null) set({ customAyanamsaDegrees, customAyanamsaInitialized: true });
+  },
   setLanguage: (language) => set({ language }),
   setViewPreference: (key, value) => set((state) => ({
     viewPreferences: { ...state.viewPreferences, [key]: value },
   })),
   setChartSettings: (settings) => set((state) => ({
     ...settings,
+    customAyanamsaInitialized: state.customAyanamsaInitialized
+      || settings.customAyanamsaDegrees !== state.customAyanamsaDegrees,
     houseSystemByMode: { ...state.houseSystemByMode, [settings.zodiacMode]: settings.houseSystem },
   })),
   adjustTime: (seconds) => set((state) => {

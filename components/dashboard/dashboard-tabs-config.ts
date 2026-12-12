@@ -24,7 +24,6 @@ export type DashboardTab =
 
 export type DashaSystem = "vimshottari" | "chara" | "ashtottari" | "yogini" | "kalachakra";
 export type DashaSeed = "moon" | "ascendant" | "sun" | "ascendant-lord";
-export type DashaLagnaMode = "natural" | "maha-lord" | "antar-lord";
 export const STRENGTH_SUBTABS = [
   ["ashtakavarga", "Ashtakavarga"],
   ["shadbala", "Shadbala"],
@@ -117,6 +116,18 @@ export function dashboardTabFromLocation(
     ? value as DashboardTab
     : "core";
   return { tab, replacementSearch: null };
+}
+
+export function createDashboardTabUrl(currentHref: string, nextTab: DashboardTab) {
+  const url = new URL(currentHref);
+  url.search = "";
+  const cleanPath = DASHBOARD_PATHS[nextTab];
+  if (cleanPath) url.pathname = cleanPath;
+  else {
+    url.pathname = "/kundali";
+    url.searchParams.set("tab", nextTab);
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 export function retainRecentTabs(visited: Set<DashboardTab>, selected: DashboardTab) {
