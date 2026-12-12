@@ -11,7 +11,6 @@ import {
   ChevronDown,
   Info,
   LoaderCircle,
-  Maximize2,
   Minimize2,
   X,
 } from "lucide-react";
@@ -38,6 +37,7 @@ import SecondaryTabsHost, {
 import type { CarterZodiac, ChartSettings, ChartStyle, CelestialLanguage, CuspSystem, EphemerisResponse, HouseSystem, MidpointPreferences, PlanetPosition, ViewPreferences } from "@/lib/kundali-types";
 import ChartControls, { CoreCalculationControls } from "@/components/ChartControls";
 import { SvgChart } from "@/components/charts/kundali-svg-chart";
+import ChartCanvas from "@/components/charts/ChartCanvas";
 export { SvgChart } from "@/components/charts/kundali-svg-chart";
 import PlanetTable from "@/components/charts/planet-positions-table";
 import HouseAnalysisTable from "@/components/charts/house-analysis-table";
@@ -1414,7 +1414,6 @@ export function KundaliDashboard({
                 referenceName={referenceName}
                 onReferenceNameChange={setReferenceName}
                 onOpenSettings={() => setChartSettingsOpen(true)}
-                onMaximize={() => setChartMaximized("primary")}
                 transitDate={transitDate}
                 transitTime={transitTime}
                 transitMode={transitMode}
@@ -1423,15 +1422,17 @@ export function KundaliDashboard({
                 onTransitModeChange={handleTransitModeChange}
               />
               <div className="flex w-full min-w-0 flex-col items-center justify-start bg-card px-3 pt-4 pb-3">
-                <div ref={primaryChartExportRef} className="relative mx-auto aspect-square w-full max-w-[540px]">
-                  {primaryChartData && primaryChartAscendant ? <SvgChart hideExpandButton style={chartStyle} ascendant={primaryChartAscendant} midheaven={primaryChartData.mc} planets={primaryChartData.planets} points={chartAsteroids.length ? [...primaryChartData.points, ...chartAsteroids] : primaryChartData.points} houseCusps={primaryChartCusps} varga={1} referenceHouse={primaryReferenceHouseNumber} overlay={primaryOverlay} showTransitLabels={chartMode === "transit" && overlayTransits} transitRingActive={overlayTransits} sharedNorthViewBox={sharedNorthViewBox} language={primaryChartLanguage} preferences={primaryChartPreferences} combustPlanetNames={combustPlanetNames} /> : primaryChartLoading ? <EphemerisLoader title={cuspSystem === "kp" && chartStyle === "bhava" ? "Calculating KP cusps" : "Calculating birth chart"} description="Finding planetary positions and house cusps…" detail={`${profile.city || "Birth chart"} · Swiss Ephemeris`} activity="Calculating chart" tone="dashboard" compact /> : <div role="alert" className="grid aspect-square w-full place-items-center px-6 text-center text-xs text-destructive">{primaryChartError ?? "Chart unavailable"}</div>}
+                <ChartCanvas onExpand={() => setChartMaximized("primary")}>
+                  <div ref={primaryChartExportRef} className="relative h-full w-full">
+                    {primaryChartData && primaryChartAscendant ? <SvgChart hideExpandButton style={chartStyle} ascendant={primaryChartAscendant} midheaven={primaryChartData.mc} planets={primaryChartData.planets} points={chartAsteroids.length ? [...primaryChartData.points, ...chartAsteroids] : primaryChartData.points} houseCusps={primaryChartCusps} varga={1} referenceHouse={primaryReferenceHouseNumber} overlay={primaryOverlay} showTransitLabels={chartMode === "transit" && overlayTransits} transitRingActive={overlayTransits} sharedNorthViewBox={sharedNorthViewBox} language={primaryChartLanguage} preferences={primaryChartPreferences} combustPlanetNames={combustPlanetNames} /> : primaryChartLoading ? <EphemerisLoader title={cuspSystem === "kp" && chartStyle === "bhava" ? "Calculating KP cusps" : "Calculating birth chart"} description="Finding planetary positions and house cusps…" detail={`${profile.city || "Birth chart"} · Swiss Ephemeris`} activity="Calculating chart" tone="dashboard" compact /> : <div role="alert" className="grid aspect-square w-full place-items-center px-6 text-center text-xs text-destructive">{primaryChartError ?? "Chart unavailable"}</div>}
                   {overlayTransits && transitLoading && (
-                    <div role="status" aria-live="polite" className="absolute right-5 top-5 z-10 inline-flex items-center gap-2 rounded-full border border-stone-300 bg-card/95 px-3 py-1.5 text-xs font-medium text-stone-700 shadow-sm dark:border-stone-700 dark:text-stone-300">
+                    <div role="status" aria-live="polite" className="absolute left-5 top-5 z-10 inline-flex items-center gap-2 rounded-full border border-stone-300 bg-card/95 px-3 py-1.5 text-xs font-medium text-stone-700 shadow-sm dark:border-stone-700 dark:text-stone-300">
                       <LoaderCircle className="size-3.5 animate-spin" />
                       Updating transit positions
                     </div>
                   )}
-                </div>
+                  </div>
+                </ChartCanvas>
                 <D1SnapshotStrip data={data} language={language} onViewDasha={() => selectDashboardTab("dasha")} />
               </div>
             </section>
@@ -1440,20 +1441,9 @@ export function KundaliDashboard({
           <div className="flex min-h-0 min-w-0 xl:col-start-2 xl:row-start-1">
             <section id="auxiliary-chart" className="relative flex h-full min-h-0 w-full flex-col rounded-xl border border-border bg-card text-card-foreground shadow-sm md:rounded-2xl md:border-stone-200/80 md:shadow-[0_1px_3px_rgba(15,23,42,0.04)]" aria-label="Auxiliary chart viewer">
               <div className="flex flex-col justify-between gap-2 border-b border-border bg-muted/10 p-2.5 lg:min-h-[104px] lg:gap-2 lg:px-3 lg:py-1">
-              <div className="flex min-w-0 items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold">{auxiliaryChartTitle}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Companion chart</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setChartMaximized("auxiliary")}
-                  aria-label={`Expand ${auxiliaryChartTitle} chart to fullscreen`}
-                  title={`Expand ${auxiliaryChartTitle} chart to fullscreen`}
-                  className="grid size-9 shrink-0 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                >
-                  <Maximize2 aria-hidden="true" className="size-4" />
-                </button>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{auxiliaryChartTitle}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Companion chart</p>
               </div>
               <div className="grid flex-none grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)] lg:w-full lg:items-center lg:gap-3">
                   <label className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">
@@ -1528,11 +1518,13 @@ export function KundaliDashboard({
               )}
               </div>
               <div className="flex w-full min-w-0 flex-col items-center justify-start bg-card px-3 pt-4 pb-3">
-                <div ref={companionChartExportRef} className="relative mx-auto aspect-square w-full max-w-[540px]">
-                  {auxiliaryAscendant && auxiliaryPlanets
-                    ? <SvgChart hideExpandButton style={chartStyle} ascendant={auxiliaryAscendant} planets={auxiliaryPlanets} points={auxiliaryPoints ?? []} houseCusps={auxiliaryCusps ?? []} varga={auxiliaryVarga} houseBasedPlacement={isBhavaChalitChart} referenceHouse={auxiliaryReferenceHouseNumber} referencePosition={auxiliaryReferencePosition} overlay={auxiliaryOverlay} showTransitLabels={auxiliaryType === "divisional" && chartMode === "transit" && overlayTransits} transitRingActive={auxiliaryType === "divisional" && overlayTransits} sharedNorthViewBox={auxiliaryType === "divisional" ? sharedNorthViewBox : undefined} language={language} preferences={viewPreferences} combustPlanetNames={combustPlanetNames} />
-                    : displayLoading ? <EphemerisLoader title="Preparing chart view" description="Applying the selected chart settings…" detail={selectedAuxiliaryChart.label} activity="Updating chart" tone="dashboard" compact /> : <div className="grid aspect-square w-full place-items-center px-6 text-center text-xs text-muted-foreground">Auxiliary chart unavailable</div>}
-                </div>
+                <ChartCanvas onExpand={() => setChartMaximized("auxiliary")}>
+                  <div ref={companionChartExportRef} className="relative h-full w-full">
+                    {auxiliaryAscendant && auxiliaryPlanets
+                      ? <SvgChart hideExpandButton style={chartStyle} ascendant={auxiliaryAscendant} planets={auxiliaryPlanets} points={auxiliaryPoints ?? []} houseCusps={auxiliaryCusps ?? []} varga={auxiliaryVarga} houseBasedPlacement={isBhavaChalitChart} referenceHouse={auxiliaryReferenceHouseNumber} referencePosition={auxiliaryReferencePosition} overlay={auxiliaryOverlay} showTransitLabels={auxiliaryType === "divisional" && chartMode === "transit" && overlayTransits} transitRingActive={auxiliaryType === "divisional" && overlayTransits} sharedNorthViewBox={auxiliaryType === "divisional" ? sharedNorthViewBox : undefined} language={language} preferences={viewPreferences} combustPlanetNames={combustPlanetNames} />
+                      : displayLoading ? <EphemerisLoader title="Preparing chart view" description="Applying the selected chart settings…" detail={selectedAuxiliaryChart.label} activity="Updating chart" tone="dashboard" compact /> : <div className="grid aspect-square w-full place-items-center px-6 text-center text-xs text-muted-foreground">Auxiliary chart unavailable</div>}
+                  </div>
+                </ChartCanvas>
                 <KharaStrip points={kharaPoints} language={language} />
               </div>
             </section>

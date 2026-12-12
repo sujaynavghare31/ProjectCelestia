@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Maximize2, Settings } from "lucide-react";
+import { CalendarDays, Settings } from "lucide-react";
 import type { ChartStyle, CuspSystem, HouseSystem, ZodiacMode } from "@/lib/kundali-types";
 import { AstroDateSelect, AstroTimeSelect } from "@/components/ui/astro-date-time-select";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -55,7 +55,6 @@ export default function ChartControls({
   referenceName,
   onReferenceNameChange,
   onOpenSettings,
-  onMaximize,
   transitDate,
   transitTime,
   transitMode,
@@ -75,7 +74,6 @@ export default function ChartControls({
   referenceName: string;
   onReferenceNameChange: (value: string) => void;
   onOpenSettings: () => void;
-  onMaximize: () => void;
   transitDate: string;
   transitTime: string;
   transitMode: "current" | "specific";
@@ -193,15 +191,6 @@ export default function ChartControls({
           >
             <Settings aria-hidden="true" className="size-4 shrink-0" />
             Chart settings
-          </button>
-          <button
-            type="button"
-            onClick={onMaximize}
-            aria-label="Expand chart to fullscreen"
-            title="Expand chart to fullscreen"
-            className="grid size-11 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:size-9"
-          >
-            <Maximize2 className="size-4" />
           </button>
         </div>
       </div>

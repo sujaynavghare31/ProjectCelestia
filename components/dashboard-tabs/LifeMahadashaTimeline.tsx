@@ -41,7 +41,7 @@ function formatAge(ageYears: number) {
 
 export function formatTimelineDuration(period: DashaPeriodNode) {
   const years = Number(period.durationYears.toFixed(1));
-  if (years >= 1) return `${Number.isInteger(years) ? String(years) : years.toFixed(1)}y`;
+  if (period.durationYears >= 1) return `${Number.isInteger(years) ? String(years) : years.toFixed(1)}y`;
 
   const days = Math.max(0, (Date.parse(period.end) - Date.parse(period.start)) / DAY_MS);
   const months = Math.round(days / (DAYS_PER_YEAR / 12));
@@ -58,7 +58,7 @@ function getPlanet(period: DashaPeriodNode, system: DashaSystem) {
 }
 
 function getTimelineMinimumWidth(segmentCount: number) {
-  return Math.max(980, segmentCount * 82);
+  return segmentCount * 106;
 }
 
 export default function LifeMahadashaTimeline({
@@ -80,48 +80,69 @@ export default function LifeMahadashaTimeline({
   activePeriodId?: string;
   subtitle?: string;
 }) {
-  const segments = buildLifeTimelineSegments(periods);
+  const sourceSegments = buildLifeTimelineSegments(periods);
+  if (!sourceSegments.length) return null;
+
+  const birthMs = Date.parse(sourceSegments[0].start);
+  const yearLengthDays = sourceSegments[0].yearLengthDays || DAYS_PER_YEAR;
+  const cycleEndMs = birthMs + cycleYears * yearLengthDays * DAY_MS;
+  const segments = sourceSegments
+    .filter((period) => Date.parse(period.start) < cycleEndMs)
+    .map((sourcePeriod) => {
+      const startMs = Date.parse(sourcePeriod.start);
+      const sourceEndMs = Date.parse(sourcePeriod.end);
+      const endMs = Math.min(sourceEndMs, cycleEndMs);
+      const period = endMs < sourceEndMs
+        ? {
+          ...sourcePeriod,
+          end: new Date(endMs).toISOString(),
+          durationYears: (endMs - startMs) / (sourcePeriod.yearLengthDays * DAY_MS),
+          clipped: true,
+        }
+        : sourcePeriod;
+      return { period, sourcePeriod };
+    });
   if (!segments.length) return null;
 
-  const birthMs = Date.parse(segments[0].start);
-  const endMs = Date.parse(segments.at(-1)!.end);
-  const nowIndex = segments.findIndex((period) => {
+  const nowIndex = segments.findIndex(({ period }) => {
     const start = Date.parse(period.start);
     const end = Date.parse(period.end);
     return start <= activeDate && activeDate < end;
   });
   const nowProgress = nowIndex >= 0
-    ? calculatePeriodProgress(Date.parse(segments[nowIndex].start), Date.parse(segments[nowIndex].end), activeDate)
+    ? calculatePeriodProgress(
+      Date.parse(segments[nowIndex].period.start),
+      Date.parse(segments[nowIndex].period.end),
+      activeDate,
+    )
     : null;
-  const nowPosition = nowIndex >= 0 && nowProgress !== null
-    ? ((nowIndex + nowProgress) / segments.length) * 100
-    : null;
+  const progressPct = nowProgress === null ? null : nowProgress * 100;
   const gridStyle = { gridTemplateColumns: `repeat(${segments.length}, minmax(0, 1fr))` } satisfies CSSProperties;
   const innerStyle = { minWidth: `${getTimelineMinimumWidth(segments.length)}px` } satisfies CSSProperties;
   const systemName = system === "vimshottari" ? "Vimshottari" : system === "yogini" ? "Yogini" : system === "ashtottari" ? "Ashtottari" : system === "chara" ? "Chara" : "Kalachakra";
   const seams = [
     { timestamp: birthMs, position: 0 },
-    ...segments.map((period, index) => ({
-      timestamp: index === segments.length - 1 ? Date.parse(period.end) : Date.parse(segments[index + 1].start),
+    ...segments.map((segment, index) => ({
+      timestamp: index === segments.length - 1 ? cycleEndMs : Date.parse(segments[index + 1].period.start),
       position: ((index + 1) / segments.length) * 100,
     })),
   ];
 
   return (
     <section aria-label="Full life Mahadasha timeline" className="rounded-xl border border-border bg-card px-4 py-3">
-      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="text-sm font-semibold">Full {systemName} Timeline</h3>
-        {subtitle && <p className="min-w-0 text-[11px] text-muted-foreground">{subtitle}</p>}
+      <div className="mb-2 flex min-w-0 items-center gap-3">
+        <h3 className="shrink-0 whitespace-nowrap text-sm font-semibold">Full {systemName} Timeline</h3>
+        {subtitle && <p className="min-w-0 truncate text-[11px] text-muted-foreground">{subtitle}</p>}
         <p className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">{cycleYears}-year cycle</p>
       </div>
       <div className="overflow-x-auto">
-        <div className="relative" style={innerStyle}>
+        <div className="relative pt-4" style={innerStyle}>
           <div
             aria-label={`${segments.length} equal-width major periods`}
-            className="relative grid h-9 overflow-visible rounded-lg border border-border bg-muted/40"
+            className="relative grid h-8 overflow-visible rounded-lg border border-border bg-muted/40"
             style={gridStyle}
           >
-            {segments.map((period, index) => {
+            {segments.map(({ period, sourcePeriod }, index) => {
               const start = Date.parse(period.start);
               const end = Date.parse(period.end);
               const planet = getPlanet(period, system);
@@ -132,36 +153,41 @@ export default function LifeMahadashaTimeline({
               const active = period.id === activePeriodId;
               const shortName = ABBREV[planet] ?? period.lord.slice(0, 2);
               return (
-                <button
-                  key={period.id}
-                  type="button"
-                  aria-pressed={active}
-                  aria-label={`${period.lord}, ${formatTimelineDuration(period)}`}
-                  title={`${planet}${planet !== period.lord ? ` (${period.lord})` : ""}\n${formatDashaDate(start, timezone)} – ${formatDashaDate(end, timezone)}\n${formatDashaDuration(days)}\nAge ${formatAge(birthAge)} – ${formatAge(endAge)}`}
-                  onClick={() => onSelectPeriod(period)}
-                  className={`relative z-10 flex min-w-0 items-center justify-center overflow-hidden border-r px-1 text-[10px] font-semibold tabular-nums whitespace-nowrap transition-colors hover:brightness-[0.98] focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${index === segments.length - 1 ? "border-r-0" : ""} ${style} ${active ? "ring-2 ring-inset ring-primary" : ""}`}
-                >
-                  <span>{shortName} · {formatTimelineDuration(period)}</span>
-                </button>
+                <div key={period.id} className="relative min-w-0">
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={`${period.lord}, ${formatTimelineDuration(period)}`}
+                    title={`${planet}${planet !== period.lord ? ` (${period.lord})` : ""}\n${formatDashaDate(start, timezone)} – ${formatDashaDate(end, timezone)}\n${formatDashaDuration(days)}\nAge ${formatAge(birthAge)} – ${formatAge(endAge)}`}
+                    onClick={() => onSelectPeriod(sourcePeriod)}
+                    className={`relative z-10 flex h-full w-full min-w-0 items-center justify-center border-r px-1 text-[10px] font-semibold tabular-nums whitespace-nowrap transition-colors hover:brightness-[0.98] focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${index === segments.length - 1 ? "border-r-0" : ""} ${style} ${active ? "ring-2 ring-inset ring-primary" : ""}`}
+                  >
+                    <span>{shortName} · {formatTimelineDuration(period)}</span>
+                  </button>
+                  {index === nowIndex && progressPct !== null && (
+                    <div
+                      aria-label="NOW"
+                      data-progress={(progressPct / 100).toFixed(3)}
+                      data-progress-percent={progressPct.toFixed(3)}
+                      data-segment-index={index}
+                      className="pointer-events-none absolute inset-y-0 z-30"
+                      style={{ left: `${progressPct}%` }}
+                    >
+                      <span className={`absolute -top-4 rounded bg-[#C05A3A] px-1 text-[9px] leading-4 font-bold text-white ${index === 0 && progressPct < 25 ? "left-0 translate-x-0" : index === segments.length - 1 && progressPct > 75 ? "right-0 translate-x-0" : "left-1/2 -translate-x-1/2"}`}>NOW</span>
+                      <span className="block h-full w-px -translate-x-1/2 bg-[#C05A3A]" />
+                      <span className="absolute -bottom-1.5 left-1/2 h-0 w-0 -translate-x-1/2 border-x-[5px] border-t-[6px] border-x-transparent border-t-[#C05A3A]" />
+                    </div>
+                  )}
+                </div>
               );
             })}
-            {nowPosition !== null && nowProgress !== null && (
-              <div
-                aria-label="NOW"
-                data-progress={nowProgress.toFixed(3)}
-                className="pointer-events-none absolute inset-y-0 z-30"
-                style={{ left: `${nowPosition}%` }}
-              >
-                <span className="absolute -top-5 left-1/2 -translate-x-1/2 rounded bg-[#C05A3A] px-1 text-[9px] leading-4 font-bold text-white">NOW</span>
-                <span className="block h-full w-px -translate-x-1/2 bg-[#C05A3A]" />
-                <span className="absolute -bottom-1.5 left-1/2 h-0 w-0 -translate-x-1/2 border-x-[5px] border-t-[6px] border-x-transparent border-t-[#C05A3A]" />
-              </div>
-            )}
           </div>
           <div aria-label="Mahadasha transition dates and ages" className="relative mt-2 h-12">
             {seams.map((seam, index) => {
               const date = formatDashaDate(seam.timestamp, timezone);
-              const age = formatAge((seam.timestamp - birthMs) / DAY_MS / DAYS_PER_YEAR);
+              const age = index === segments.length
+                ? formatAge(cycleYears)
+                : formatAge((seam.timestamp - birthMs) / DAY_MS / DAYS_PER_YEAR);
               const alignment = index === 0
                 ? "left-0 text-left"
                 : index === segments.length
@@ -175,13 +201,15 @@ export default function LifeMahadashaTimeline({
                   className={`absolute top-0 ${alignment}`}
                   style={index === segments.length ? undefined : { left: `${seam.position}%` }}
                 >
-                  <div className="flex h-3 items-start">
+                  <div className={`flex h-3 items-start ${index === 0 ? "justify-start" : index === segments.length ? "justify-end" : "justify-center"}`}>
                     {index === 0
-                      ? <span className="text-[9px] leading-3 font-semibold text-muted-foreground">Born</span>
-                      : <span aria-hidden="true" className="h-1.5 w-px bg-border" />}
+                      ? <span className="text-[10px] leading-3 font-semibold text-foreground/80">Born</span>
+                      : index === segments.length
+                        ? <span className="text-[9.5px] leading-3 text-muted-foreground">Cycle end</span>
+                        : <span className="flex items-center gap-1 whitespace-nowrap text-[9.5px] leading-3 text-muted-foreground"><span aria-hidden="true" className="h-1.5 w-px bg-border" />Dasha changed</span>}
                   </div>
-                  <p className="mt-0.5 whitespace-nowrap text-[10px] leading-3 tabular-nums text-muted-foreground">{date}</p>
-                  <p className="mt-0.5 whitespace-nowrap text-[10px] leading-3 tabular-nums text-muted-foreground">{age}</p>
+                  <p className="mt-0.5 whitespace-nowrap text-[10.5px] leading-3 font-medium tabular-nums">{date}</p>
+                  <p className="mt-0.5 whitespace-nowrap text-[10px] leading-3 text-muted-foreground">{age}</p>
                 </div>
               );
             })}

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { DashaPeriodNode, DashaSystem } from "@/lib/astrology/timing/DashaEngine";
 import { formatDashaDate } from "@/lib/astrology/timing/dasha-format";
-import LifeMahadashaTimeline, { buildLifeTimelineSegments, calculatePeriodProgress } from "./LifeMahadashaTimeline";
+import LifeMahadashaTimeline, { buildLifeTimelineSegments, calculatePeriodProgress, formatTimelineDuration } from "./LifeMahadashaTimeline";
 
 const year = 365.2425 * 86_400_000;
 const birth = Date.UTC(1985, 8, 6);
@@ -46,7 +46,7 @@ function renderTimeline(periods: DashaPeriodNode[], system: DashaSystem = "vimsh
 
 describe("LifeMahadashaTimeline", () => {
   const vimshottari = periodsFor(
-    [2.8, 10, 7, 18, 16, 19, 17, 7, 20, 3.2],
+    [3.8, 10, 7, 18, 16, 19, 17, 7, 20, 2.2],
     ["Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury", "Ketu", "Venus", "Sun"],
   );
 
@@ -54,8 +54,8 @@ describe("LifeMahadashaTimeline", () => {
     const markup = renderTimeline(vimshottari);
 
     expect(markup).toContain("repeat(10, minmax(0, 1fr))");
-    expect(markup).toContain("min-width:980px");
-    for (const label of ["Su · 2.8y", "Mo · 10y", "Ma · 7y", "Ra · 18y", "Ju · 16y", "Sa · 19y", "Me · 17y", "Ke · 7y", "Ve · 20y", "Su · 3.2y"]) {
+    expect(markup).toContain("min-width:1060px");
+    for (const label of ["Su · 3.8y", "Mo · 10y", "Ma · 7y", "Ra · 18y", "Ju · 16y", "Sa · 19y", "Me · 17y", "Ke · 7y", "Ve · 20y", "Su · 2.2y"]) {
       expect(markup).toContain(label);
     }
     expect(buildLifeTimelineSegments(vimshottari)).toHaveLength(10);
@@ -84,10 +84,26 @@ describe("LifeMahadashaTimeline", () => {
 
     expect(markup).toContain("Born</span>");
     expect(markup).toContain(`>${birthDate}</p><p`);
-    expect(markup).toContain(`Transition ${firstTransitionDate}, age 2.8 yrs`);
-    expect(markup).toContain(`Transition ${secondTransitionDate}, age 12.8 yrs`);
+    expect(markup).toContain(`Transition ${firstTransitionDate}, age 3.8 yrs`);
+    expect(markup).toContain(`Transition ${secondTransitionDate}, age 13.8 yrs`);
     expect(markup).toContain(`Transition ${cycleEndDate}, age 120 yrs`);
+    expect(markup).toContain("Cycle end");
+    expect(markup).toContain("Dasha changed");
+    expect(markup).toContain("0 yrs");
     expect(markup.match(/data-seam-index=/g)).toHaveLength(vimshottari.length + 1);
+  });
+
+  it("trims a final spillover segment at the active system's cycle end", () => {
+    const overrun = periodsFor(
+      [2.5, 10, 7, 18, 16, 19, 17, 7, 20, 6],
+      ["Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury", "Ketu", "Venus", "Sun"],
+    );
+    const cycleEnd = birth + 120 * year;
+    const markup = renderTimeline(overrun);
+
+    expect(markup).toContain("Su · 3.5y");
+    expect(markup).not.toContain("Su · 6y");
+    expect(markup).toContain(`Transition ${formatDashaDate(cycleEnd, "UTC")}, age 120 yrs`);
   });
 
   it("places NOW within its equal-width segment using clamped intra-period progress", () => {
@@ -102,7 +118,26 @@ describe("LifeMahadashaTimeline", () => {
     expect(calculatePeriodProgress(secondStart, secondEnd, midpoint)).toBeCloseTo(0.5);
     expect(calculatePeriodProgress(secondStart, secondStart, midpoint)).toBe(0);
     expect(markup).toContain('data-progress="0.500"');
-    expect(markup).toContain("left:15%");
+    expect(markup).toContain("left:50%");
+    expect(markup).toContain('data-progress-percent="50.000"');
+  });
+
+  it("keeps NOW fully visible at the left edge of the birth-balance segment", () => {
+    const markup = renderTimeline(vimshottari, "vimshottari", birth);
+
+    expect(markup).toContain('data-progress="0.000"');
+    expect(markup).toContain('data-progress-percent="0.000"');
+    expect(markup).toContain('data-segment-index="0"');
+    expect(markup).toContain("left:0%");
+    expect(markup).toContain("left-0 translate-x-0");
+    expect(markup).toContain("pt-4");
+    expect(markup).not.toContain("overflow-hidden");
+  });
+
+  it("formats sub-year durations as months or days rather than rounding up to a year", () => {
+    const periods = periodsFor([0.98], ["Sun"]);
+
+    expect(formatTimelineDuration(periods[0])).toBe("12m");
   });
 
   it("places the nakshatra metadata in the compact timeline header", () => {
@@ -110,6 +145,6 @@ describe("LifeMahadashaTimeline", () => {
 
     expect(markup).toContain("Moon in Krittika · 53.38% elapsed · 46.62% remaining");
     expect(markup).toContain("120-year cycle");
-    expect(markup).toContain("h-9");
+    expect(markup).toContain("h-8");
   });
 });
