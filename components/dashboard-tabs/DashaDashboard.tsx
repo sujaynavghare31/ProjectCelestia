@@ -241,16 +241,12 @@ export default function DashaDashboard({
             cycleYears={result.cycleYears}
             activeDate={now}
             timezone={data?.input.timezone ?? "UTC"}
+            subtitle={result.nakshatra ? `${formatSeed(seed)} in ${result.nakshatra.name} · ${(result.nakshatra.progress * 100).toFixed(2)}% elapsed · ${(result.nakshatra.remaining * 100).toFixed(2)}% remaining` : undefined}
             onSelectPeriod={selectMahadasha}
             activePeriodId={mahaForCharts?.id}
           />
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,64fr)_minmax(285px,36fr)]">
           <div className="min-w-0 space-y-4">
-            {result.nakshatra && (
-              <p className="text-[11px] text-muted-foreground">
-                {formatSeed(seed)} in {result.nakshatra.name} · {(result.nakshatra.progress * 100).toFixed(2)}% elapsed · {(result.nakshatra.remaining * 100).toFixed(2)}% remaining
-              </p>
-            )}
             <CascadingDashaTimeline
               periods={result.periods}
               system={system}
